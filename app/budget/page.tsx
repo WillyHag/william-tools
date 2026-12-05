@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
+import { useState, useEffect, useCallback } from "react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -123,12 +124,10 @@ function DonutChart({ slices, size = 200 }: { slices: DonutSlice[]; size?: numbe
     );
   }
 
-  let cumAngle = -Math.PI / 2;
   const paths = slices.map((slice, i) => {
     const frac = slice.value / total;
-    const startAngle = cumAngle;
-    const endAngle = cumAngle + frac * 2 * Math.PI;
-    cumAngle = endAngle;
+    const startAngle = -Math.PI / 2 + slices.slice(0, i).reduce((sum, previous) => sum + (previous.value / total) * 2 * Math.PI, 0);
+    const endAngle = startAngle + frac * 2 * Math.PI;
 
     const x1 = cx + r * Math.cos(startAngle);
     const y1 = cy + r * Math.sin(startAngle);
@@ -197,8 +196,8 @@ function DonutChart({ slices, size = 200 }: { slices: DonutSlice[]; size?: numbe
 interface TrendsDataPoint { month: string; amount: number; }
 
 function TrendsChart({ data, width = 500, height = 200 }: { data: TrendsDataPoint[]; width?: number; height?: number }) {
-    if (!data || data.length === 0) return <div className="text-slate-500 text-sm">Ingen trenddata</div>;
     const [hovered, setHovered] = useState<number | null>(null);
+    if (!data || data.length === 0) return <div className="text-slate-500 text-sm">Ingen trenddata</div>;
     const maxAmount = Math.max(...data.map(d => d.amount)); const padding = 40; const chartHeight = height - padding * 2; const chartWidth = width - padding * 2; const xStep = chartWidth / (data.length - 1); const points = data.map((d, i) => ({ x: padding + i * xStep, y: padding + chartHeight - (d.amount / maxAmount) * chartHeight }));
     const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' '); const areaPath = `${linePath} L ${points[points.length - 1].x} ${height - padding} L ${padding} ${height - padding} Z`;
     return (<svg width={width} height={height} className="overflow-visible"><path d={areaPath} fill="url(#trendGrad)" opacity="0.2" /><path d={linePath} fill="none" stroke="#6366f1" strokeWidth="2" />{points.map((p, i) => (<circle key={i} cx={p.x} cy={p.y} r="4" fill="#6366f1" onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)} className="transition cursor-pointer" />))}{hovered !== null && (<g><rect x={points[hovered].x - 50} y={points[hovered].y - 45} width="100" height="35" rx="6" fill="#1e293b" stroke="#475569" /><text x={points[hovered].x} y={points[hovered].y - 28} textAnchor="middle" fill="#f1f5f9" fontSize="11" fontWeight="600">{data[hovered].month}</text><text x={points[hovered].x} y={points[hovered].y - 15} textAnchor="middle" fill="#6366f1" fontSize="12" fontWeight="700">{formatKr(data[hovered].amount)}</text></g>)}<defs><linearGradient id="trendGrad" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#6366f1" /><stop offset="100%" stopColor="#6366f1" stopOpacity="0" /></linearGradient></defs></svg>);
@@ -540,6 +539,7 @@ export default function BudgetPage() {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [data, setData] = useState<BudgetData>(DEFAULT_DATA);
   const [loaded, setLoaded] = useState(false);
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
 
   // Modals
   const [showAddExpense, setShowAddExpense] = useState(false);
@@ -564,10 +564,18 @@ export default function BudgetPage() {
   // ── Persistence ───────────────────────────────────────────────────────────
 
   useEffect(() => {
+    // The clock is read only after mount to keep the server and initial client render in sync.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCurrentTime(Date.now());
+  }, []);
+
+  useEffect(() => {
     try {
       const raw = localStorage.getItem("budget-v2");
       if (raw) {
         const parsed = JSON.parse(raw) as BudgetData;
+        // Browser storage is only available after mount; hydrate the saved budget once.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setData(parsed);
       }
     } catch {
@@ -682,8 +690,8 @@ export default function BudgetPage() {
               ₣
             </div>
             <div>
-              <div className="text-base font-bold leading-none tracking-tight">BudsjettPro</div>
-              <div className="mt-0.5 text-xs text-slate-500">Personlig økonomi</div>
+              <div className="text-base font-bold leading-none tracking-tight">Budsjettplanlegger</div>
+              <div className="mt-0.5 text-xs text-slate-500">William Hagen · personlig verktøy</div>
             </div>
           </div>
 
@@ -736,6 +744,13 @@ export default function BudgetPage() {
 
       {/* ── Content ── */}
       <main className="mx-auto max-w-5xl px-4 py-8">
+        <Link href="/" className="mb-4 inline-flex text-xs text-slate-400 underline decoration-slate-600 underline-offset-4 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400">
+          ← Verktøykassa
+        </Link>
+        <aside className="mb-7 rounded-2xl border border-slate-700/70 bg-slate-800/40 px-5 py-4 text-sm leading-6 text-slate-300" aria-label="Om tallene og lagringen">
+          <p><strong className="font-semibold text-slate-100">Eksempeltall:</strong> Startverdiene er laget for å vise hvordan verktøyet fungerer. Endre dem til dine egne tall.</p>
+          <p className="mt-1 text-xs text-slate-400">Budsjettet lagres lokalt i nettleseren på denne enheten.</p>
+        </aside>
 
         {/* ═══════════════════════════════ DASHBOARD ═══════════════════════════════ */}
         {tab === "dashboard" && (
@@ -773,28 +788,12 @@ export default function BudgetPage() {
               />
             </div>
 
-            {/* 💡 FINANCIAL HEALTH SCORE - DOPAMIN RUSH! */}
-<div className="rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-indigo-950/40 to-purple-950/40 p-6">
-  <div className="mb-4 flex items-center justify-between">
-    <h3 className="text-lg font-semibold text-slate-100">💪 Financial Health</h3>
-    <div className="text-3xl font-bold" style={{ color: savingsRate >= 20 ? "#10b981" : savingsRate >= 10 ? "#f59e0b" : "#ef4444" }}>
-      {Math.min(100, Math.round((savingsRate >= 20 ? 40 : savingsRate * 2) + (data.savingsGoals.filter(g => g.saved >= g.target).length * 20) + (totalExpenses > 0 && totalExpenses < data.monthlyIncome * 0.7 ? 30 : 0)))}/100
-    </div>
-  </div>
-  <div className="h-3 overflow-hidden rounded-full bg-slate-800">
-    <div 
-      className="h-full transition-all duration-1000 ease-out" 
-      style={{ 
-        width: `${Math.min(100, Math.round((savingsRate >= 20 ? 40 : savingsRate * 2) + (data.savingsGoals.filter(g => g.saved >= g.target).length * 20) + (totalExpenses > 0 && totalExpenses < data.monthlyIncome * 0.7 ? 30 : 0)))}%`,
-        background: savingsRate >= 20 ? "linear-gradient(90deg, #10b981, #059669)" : savingsRate >= 10 ? "linear-gradient(90deg, #f59e0b, #d97706)" : "linear-gradient(90deg, #ef4444, #dc2626)"
-      }}
-    />
-  </div>
-  <div className="mt-3 flex gap-2 text-xs text-slate-400">
-    <span>✓ Sparerate: {savingsRate.toFixed(0)}%</span>
-    <span>✓ Mål: {data.savingsGoals.filter(g => g.saved >= g.target).length}/{data.savingsGoals.length}</span>
-  </div>
-</div>
+            <aside className="rounded-2xl border border-slate-700/70 bg-slate-800/40 p-5" aria-labelledby="savings-rate-note">
+              <h2 id="savings-rate-note" className="text-sm font-semibold text-slate-100">Sparerate som referanse</h2>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
+                Spareraten viser hvor mye som står igjen av inntekten etter de registrerte utgiftene. 20 % er et valgfritt utgangspunkt, ikke en fasit — tilpass målet til din situasjon.
+              </p>
+            </aside>
 
             {/* Chart + legend */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
@@ -1005,8 +1004,8 @@ export default function BudgetPage() {
               {data.savingsGoals.map((g) => {
                 const pct = g.target > 0 ? Math.min((g.saved / g.target) * 100, 100) : 0;
                 const remaining = g.target - g.saved;
-                const daysLeft = g.deadline
-                  ? Math.ceil((new Date(g.deadline).getTime() - Date.now()) / 86400000)
+                const daysLeft = g.deadline && currentTime !== null
+                  ? Math.ceil((new Date(g.deadline).getTime() - currentTime) / 86400000)
                   : null;
                 const monthsLeft = daysLeft !== null ? daysLeft / 30 : null;
                 const monthlyNeeded =

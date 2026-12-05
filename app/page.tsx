@@ -1,79 +1,98 @@
+import Link from "next/link";
+
+const tools = [
+  {
+    number: "01",
+    label: "HVERDAGSØKONOMI",
+    title: "Budsjettplanlegger",
+    description:
+      "Få oversikt over inntekter, utgifter, sparemål og mulige endringer i månedsbudsjettet.",
+    href: "/budget",
+    action: "Åpne planleggeren",
+    accent: "bg-[#52654b] text-[#f2f0e9]",
+  },
+  {
+    number: "02",
+    label: "INVESTERINGER",
+    title: "Porteføljen min",
+    description:
+      "Et øyeblikksbilde av investeringene mine, med fordeling og notater om hvordan jeg tenker.",
+    href: "/portfolio",
+    action: "Se porteføljen",
+    accent: "bg-[#e8e6de] text-[#171916]",
+  },
+];
+
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-zinc-950 text-white">
-      {/* Hero */}
-      <div className="relative overflow-hidden border-b border-zinc-800">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-950/40 via-zinc-950 to-zinc-950" />
-        <div className="relative max-w-5xl mx-auto px-6 py-24 text-center">
-          <div className="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-500/20 rounded-full px-4 py-1.5 text-sm text-blue-400 mb-8">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-            William Hagen Tools
-          </div>
-          <h1 className="text-5xl sm:text-6xl font-bold tracking-tight mb-6 bg-gradient-to-br from-white to-zinc-400 bg-clip-text text-transparent">
-            Verktøy som jobber<br />for deg
-          </h1>
-          <p className="text-xl text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            Personlige verktøy for økonomi, investering og planlegging – bygget for daglig bruk.
-          </p>
-        </div>
-      </div>
-
-      {/* Tools grid */}
-      <div className="max-w-5xl mx-auto px-6 py-16">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-zinc-500 mb-8">Tilgjengelige verktøy</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-
-          {/* Budsjettplanlegger */}
-          <a
-            href="/budget"
-            className="group relative bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 rounded-2xl p-6 transition-all duration-200 hover:shadow-xl hover:shadow-zinc-950/50 hover:-translate-y-0.5"
-          >
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-4 text-xl">
-              💰
-            </div>
-            <h3 className="text-lg font-semibold mb-2 group-hover:text-white transition-colors">Budsjettplanlegger</h3>
-            <p className="text-sm text-zinc-400 leading-relaxed">Interaktiv oversikt over inntekter, utgifter og sparing.</p>
-            <div className="mt-4 flex items-center gap-1 text-xs text-zinc-500 group-hover:text-zinc-300 transition-colors">
-              Åpne verktøy
-              <svg className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-              </svg>
-            </div>
-          </a>
-
-          
-        {/* Porteføljestyring */}
+    <main className="min-h-screen bg-[#f2f0e9] text-[#171916]">
+      <header className="mx-auto flex min-h-[84px] w-[min(100%-40px,1120px)] items-center justify-between border-b border-[#171916]/20">
+        <Link href="/" className="text-lg font-semibold tracking-[-0.06em]">
+          WILLIAMHAGEN<span className="text-[#52654b]">.NO</span>
+          <span className="ml-3 hidden text-xs font-normal tracking-normal text-[#62665c] sm:inline">VERKTØYROM</span>
+        </Link>
         <a
-          href="/portfolio"
-          className="group relative bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 rounded-2xl p-6 transition-all duration-200 hover:shadow-xl hover:shadow-zinc-950/50 hover:-translate-y-0.5"
+          href="https://www.williamhagen.no"
+          className="text-xs text-[#52654b] underline decoration-[#52654b]/40 underline-offset-4 transition hover:decoration-[#52654b] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#52654b]"
         >
-          <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mb-4 text-xl">
-            📊
-          </div>
-          <h3 className="text-lg font-semibold mb-2 group-hover:text-white transition-colors">Porteføljestyring</h3>
-          <p className="text-sm text-zinc-400 leading-relaxed">Oversikt over investeringsporteføljen min med aksjer og fordeling.</p>
-          <div className="mt-4 flex items-center gap-1 text-xs text-zinc-500 group-hover:text-zinc-300 transition-colors">
-            Åpne verktøy
-            <svg className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 517 7-7 7" />
-            </svg>
-          </div>
+          Til williamhagen.no <span aria-hidden="true">↗</span>
         </a>
+      </header>
 
-          {/* Placeholder kort */}
-          <div className="relative bg-zinc-900/50 border border-zinc-800/50 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center min-h-[180px]">
-            <div className="w-10 h-10 rounded-xl bg-zinc-800 flex items-center justify-center mb-3 text-zinc-600 text-xl">＋</div>
-            <p className="text-sm text-zinc-600">Flere verktøy kommer</p>
-          </div>
-
+      <section className="mx-auto grid min-h-[470px] w-[min(100%-40px,1120px)] grid-cols-1 items-end gap-12 py-16 sm:py-20 md:grid-cols-[1.5fr_.5fr] md:gap-16 md:py-24">
+        <div>
+          <p className="mb-8 text-[11px] uppercase tracking-[.17em] text-[#62665c]">
+            Et personlig verktøyrom · under utvikling
+          </p>
+          <h1 className="max-w-4xl text-[clamp(3.5rem,11vw,8.75rem)] font-medium leading-[.84] tracking-[-.095em]">
+            Små verktøy,<br />
+            <span className="font-serif font-normal italic text-[#52654b]">bedre oversikt.</span>
+          </h1>
         </div>
-      </div>
+        <p className="max-w-sm pb-2 text-base leading-7 text-[#555950]">
+          Her samler jeg digitale hjelpemidler for økonomi og investering. De er laget for å gjøre det enklere å utforske tall og egne valg.
+        </p>
+      </section>
 
-      {/* Footer */}
-      <div className="border-t border-zinc-800/50 max-w-5xl mx-auto px-6 py-8 flex items-center justify-between">
-        <span className="text-xs text-zinc-600">William Hagen Tools</span>
-        <span className="text-xs text-zinc-700">tools.williamhagen.no</span>
-      </div>
+      <section className="bg-[#52654b] text-[#f2f0e9]">
+        <div className="mx-auto w-[min(100%-40px,1120px)] py-14 sm:py-20">
+          <div className="mb-10 flex items-end justify-between border-b border-[#f2f0e9]/30 pb-5">
+            <h2 className="text-xs uppercase tracking-[.14em] text-[#f2f0e9]/75">Verktøykassa</h2>
+            <span className="text-xs text-[#f2f0e9]/65">02 verktøy</span>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {tools.map((tool) => (
+              <Link
+                href={tool.href}
+                key={tool.number}
+                className={`group flex min-h-[310px] flex-col p-6 transition duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f2f0e9] sm:p-8 ${tool.accent}`}
+              >
+                <div className="flex items-center justify-between text-[10px] tracking-[.14em] opacity-70">
+                  <span>{tool.label}</span>
+                  <span>{tool.number}</span>
+                </div>
+                <div className="mt-auto pt-14">
+                  <h3 className="text-3xl font-medium tracking-[-.06em] sm:text-4xl">{tool.title}</h3>
+                  <p className="mt-3 max-w-md text-sm leading-6 opacity-75">{tool.description}</p>
+                  <span className="mt-8 inline-flex items-center gap-4 border-b border-current/40 pb-2 text-xs transition-all group-hover:gap-6 group-hover:border-current">
+                    {tool.action}<span aria-hidden="true">↗</span>
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <aside className="mx-auto grid w-[min(100%-40px,1120px)] gap-3 border-b border-[#171916]/20 py-8 text-sm leading-6 text-[#555950] sm:grid-cols-[1fr_auto] sm:items-center">
+        <p>Budsjettplanleggeren bruker eksempelverdier ved første besøk. Tall du legger inn, lagres lokalt i nettleseren din.</p>
+        <p className="text-xs">Porteføljen er sist oppdatert april 2026.</p>
+      </aside>
+
+      <footer className="mx-auto flex min-h-[100px] w-[min(100%-40px,1120px)] flex-wrap items-center justify-between gap-4 text-xs text-[#62665c]">
+        <span>William Hagen · Verktøy under utvikling</span>
+        <a className="transition hover:text-[#52654b]" href="https://www.williamhagen.no">Til hovedsiden ↗</a>
+      </footer>
     </main>
   );
 }

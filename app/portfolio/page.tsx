@@ -1,9 +1,6 @@
-"use client";
-
-import { useState } from "react";
+import Link from "next/link";
 
 interface Stock {
-  id: string;
   name: string;
   ticker: string;
   percentage: number;
@@ -11,128 +8,79 @@ interface Stock {
   category: string;
 }
 
-const INITIAL_STOCKS: Stock[] = [
-  {
-    id: "1",
-    name: "Constellation Energy",
-    ticker: "CEG",
-    percentage: 19.93,
-    status: "Bygger",
-    category: "Energi / kraft",
-  },
-  {
-    id: "2",
-    name: "NVIDIA",
-    ticker: "NVDA",
-    percentage: 19.77,
-    status: "Bygger",
-    category: "AI / halvledere",
-  },
-  {
-    id: "3",
-    name: "Vistra Corp",
-    ticker: "VST",
-    percentage: 13.97,
-    status: "Bygger",
-    category: "Energi",
-  },
-  {
-    id: "4",
-    name: "Alphabet",
-    ticker: "GOOGL",
-    percentage: 12.86,
-    status: "Holder",
-    category: "Tech / AI",
-  },
-  {
-    id: "5",
-    name: "Taiwan Semiconductor",
-    ticker: "TSM",
-    percentage: 12.85,
-    status: "Bygger",
-    category: "Chip-produksjon",
-  },
-  {
-    id: "6",
-    name: "Vertiv Holdings",
-    ticker: "VRT",
-    percentage: 12.46,
-    status: "Bygger",
-    category: "Datacenter",
-  },
+const stocks: Stock[] = [
+  { name: "Constellation Energy", ticker: "CEG", percentage: 19.93, status: "Bygger", category: "Energi / kraft" },
+  { name: "NVIDIA", ticker: "NVDA", percentage: 19.77, status: "Bygger", category: "AI / halvledere" },
+  { name: "Vistra Corp", ticker: "VST", percentage: 13.97, status: "Bygger", category: "Energi" },
+  { name: "Alphabet", ticker: "GOOGL", percentage: 12.86, status: "Holder", category: "Teknologi / AI" },
+  { name: "Taiwan Semiconductor", ticker: "TSM", percentage: 12.85, status: "Bygger", category: "Chip-produksjon" },
+  { name: "Vertiv Holdings", ticker: "VRT", percentage: 12.46, status: "Bygger", category: "Datasenter" },
 ];
 
 export default function PortfolioPage() {
-  const [stocks] = useState<Stock[]>(INITIAL_STOCKS);
-
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-950/40 via-zinc-950 to-zinc-950 text-white">
-      <div className="relative overflow-hidden border-b border-zinc-800">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-950/40 via-zinc-950 to-zinc-950" />
-        <div className="relative max-w-5xl mx-auto px-6 py-24 text-center">
-          <div className="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-500/20 rounded-full px-4 py-1.5 text-sm text-blue-400 mb-8">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-            Fokus: AI, energi og infrastruktur
-          </div>
-          <h1 className="text-5xl sm:text-6xl font-bold tracking-tight mb-6 bg-gradient-to-br from-white to-zinc-400 bg-clip-text text-transparent">
-            Porteføljen min
+    <main className="min-h-screen bg-[#f2f0e9] text-[#171916]">
+      <header className="mx-auto flex min-h-[84px] w-[min(100%-40px,1120px)] items-center justify-between border-b border-[#171916]/20">
+        <Link href="/" className="text-lg font-semibold tracking-[-0.06em]">
+          WILLIAMHAGEN<span className="text-[#52654b]">.NO</span>
+        </Link>
+        <Link href="/" className="text-xs text-[#52654b] underline decoration-[#52654b]/40 underline-offset-4 hover:decoration-[#52654b]">
+          ← Verktøykassa
+        </Link>
+      </header>
+
+      <section className="mx-auto grid min-h-[390px] w-[min(100%-40px,1120px)] grid-cols-1 items-end gap-10 py-16 sm:py-20 md:grid-cols-[1.3fr_.7fr] md:gap-16 md:py-24">
+        <div>
+          <p className="mb-8 text-[11px] uppercase tracking-[.16em] text-[#62665c]">Personlig oversikt · oppdatert april 2026</p>
+          <h1 className="text-[clamp(3.5rem,10vw,8rem)] font-medium leading-[.86] tracking-[-.09em]">
+            Porteføljen<br /><span className="font-serif font-normal italic text-[#52654b]">min.</span>
           </h1>
-          <p className="text-xl text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            Dette er et konkret eksempel på en investeringsportefølje jeg bygger fra vanlig inntekt.
-            Jeg viser hva jeg eier, hvordan det er fordelt, og hvordan det utvikler seg over tid.
-          </p>
-          <p className="text-lg text-zinc-500 mt-4">
-            Oppdatert: April 2026
-          </p>
         </div>
-      </div>
-
-      <div className="max-w-5xl mx-auto px-6 py-16">
-        <h2 className="text-3xl font-semibold mb-8">Enkeltaksjer</h2>
-        <p className="text-zinc-400 mb-8">
-          Dette er den aktive delen av porteføljen min, hvor jeg tar høyere risiko.
+        <p className="max-w-md pb-2 text-base leading-7 text-[#555950]">
+          Et øyeblikksbilde av enkeltaksjene jeg hadde i porteføljen ved siste oppdatering. Fordelingen kan ha endret seg siden.
         </p>
-        <p className="text-sm text-zinc-500 mb-12">
-          Fokus: AI, energi og infrastruktur
-        </p>
+      </section>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {stocks.map((stock) => (
-            <div
-              key={stock.id}
-              className="group relative bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 rounded-2xl p-6 transition-all duration-200 hover:shadow-xl hover:shadow-zinc-900/50"
-            >
-              <h3 className="text-xl font-semibold mb-2">
-                {stock.name} ({stock.ticker})
-              </h3>
-              <div className="space-y-2">
-                <p className="text-sm">
-                  <span className="text-zinc-400">Andel:</span>{" "}
-                  <span className="text-white font-medium">{stock.percentage}%</span>
-                </p>
-                <p className="text-sm">
-                  <span className="text-zinc-400">Status:</span>{" "}
-                  <span className="text-white font-medium">{stock.status}</span>
-                </p>
-                <p className="text-sm text-zinc-400">{stock.category}</p>
-              </div>
-            </div>
-          ))}
+      <section className="bg-[#52654b] text-[#f2f0e9]">
+        <div className="mx-auto w-[min(100%-40px,1120px)] py-12 sm:py-16">
+          <div className="mb-8 flex items-center justify-between border-b border-[#f2f0e9]/30 pb-5">
+            <h2 className="text-xs uppercase tracking-[.14em]">Enkeltaksjer</h2>
+            <span className="text-xs text-[#f2f0e9]/70">06 posisjoner</span>
+          </div>
+          <div className="divide-y divide-[#f2f0e9]/25 border-t border-[#f2f0e9]/25">
+            {stocks.map((stock, index) => (
+              <article key={stock.ticker} className="grid gap-3 py-5 sm:grid-cols-[44px_1fr_150px] sm:items-center sm:gap-5 sm:py-6">
+                <span className="text-xs text-[#f2f0e9]/55">{String(index + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3 className="text-xl font-medium tracking-[-.04em] sm:text-2xl">{stock.name} <span className="text-sm font-normal text-[#f2f0e9]/65">{stock.ticker}</span></h3>
+                  <p className="mt-1 text-xs text-[#f2f0e9]/65">{stock.category} · {stock.status}</p>
+                  <div className="mt-3 h-px w-full bg-[#f2f0e9]/20" aria-hidden="true">
+                    <div className="h-px bg-[#d3d9c6]" style={{ width: `${stock.percentage}%` }} />
+                  </div>
+                </div>
+                <p className="text-sm tabular-nums text-[#f2f0e9]/85 sm:text-right">{stock.percentage.toLocaleString("nb-NO", { minimumFractionDigits: 2 })} %</p>
+              </article>
+            ))}
+          </div>
+          <p className="mt-5 text-xs leading-5 text-[#f2f0e9]/70">Visningen beskriver mine egne valg på oppgitt dato. Den er ikke en anbefaling om hva andre bør kjøpe.</p>
         </div>
+      </section>
 
-        <div className="mt-16 p-8 bg-zinc-900 border border-zinc-800 rounded-2xl">
-          <p className="text-zinc-400 mb-4">
-            Jeg bygger posisjoner gradvis, med mål om langsiktig vekst.
-          </p>
-          <p className="text-sm text-zinc-500">
-            Store deler av aksjede len er eksponert mot samme makrotrend:
-            økende behov for AI → økende behov for datakraft → økende behov for strøm og infrastruktur
-          </p>
-          <p className="text-sm text-zinc-500 mt-4">
-            Dette gir høy oppside, men også høy risiko.
-          </p>
+      <aside className="mx-auto grid w-[min(100%-40px,1120px)] gap-6 py-12 sm:grid-cols-[1fr_auto] sm:items-center sm:py-16">
+        <div>
+          <p className="text-[11px] uppercase tracking-[.14em] text-[#62665c]">Slik tenker jeg</p>
+          <h2 className="mt-3 text-2xl font-medium tracking-[-.05em]">AI, energi og infrastruktur</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#555950]">Dette var områdene jeg fulgte med på da oversikten sist ble oppdatert. En slik konsentrasjon gir også risiko, og verdiene kan svinge mye.</p>
         </div>
-      </div>
+        <Link href="/" className="inline-flex items-center gap-4 border-b border-[#52654b]/50 pb-2 text-xs text-[#344432] transition-all hover:gap-6 hover:border-[#52654b]">
+          Tilbake til verktøykassa <span aria-hidden="true">↗</span>
+        </Link>
+      </aside>
+
+      <footer className="mx-auto flex min-h-[90px] w-[min(100%-40px,1120px)] items-center justify-between border-t border-[#171916]/20 text-xs text-[#62665c]">
+        <span>William Hagen · egne notater</span>
+        <Link href="https://www.williamhagen.no" className="hover:text-[#52654b]">Hovedsiden ↗</Link>
+      </footer>
     </main>
   );
 }

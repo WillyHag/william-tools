@@ -15,8 +15,11 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Budsjettplanlegger",
-  description: "Bygg oversikt over økonomien din.",
+  title: {
+    default: "William Hagen · Verktøy",
+    template: "%s · William Hagen",
+  },
+  description: "Små verktøy for bedre oversikt over hverdagsøkonomi og investeringer.",
 };
 
 export default function RootLayout({
