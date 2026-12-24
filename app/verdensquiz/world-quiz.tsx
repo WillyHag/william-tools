@@ -64,6 +64,9 @@ export default function WorldQuiz() {
     setPhase("running");
   }
 
+  function canContinueCountryName(value: string, currentCountryId: string) {
+    return activeCountries.some((country) => country.id !== currentCountryId && [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name).startsWith(value)));
+  }
   function handleGuessChange(value: string) {
     setGuess(value);
     if (phase !== "running") return;
@@ -72,8 +75,9 @@ export default function WorldQuiz() {
     const match = activeCountries.find((country) => [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name) === normalized));
     if (!match) return;
     if (answers.includes(match.id)) {
-      setMessage(match.norwegian + " er allerede med!");
-      setGuess("");
+      const canContinue = canContinueCountryName(normalized, match.id);
+      setMessage(match.norwegian + " er allerede med!" + (canContinue ? " Fortsett å skrive." : ""));
+      if (!canContinue) setGuess("");
       return;
     }
     setAnswers((current) => current.includes(match.id) ? current : [...current, match.id]);
@@ -91,8 +95,9 @@ export default function WorldQuiz() {
       return;
     }
     if (found.has(match.id)) {
-      setMessage(`${match.norwegian} er allerede med!`);
-      setGuess("");
+      const canContinue = canContinueCountryName(value, match.id);
+      setMessage(match.norwegian + " er allerede med!" + (canContinue ? " Fortsett å skrive." : ""));
+      if (!canContinue) setGuess("");
       return;
     }
     setAnswers((current) => [...current, match.id]);
