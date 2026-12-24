@@ -6,7 +6,6 @@ William Tools is William Hagen's workshop for useful digital helpers, experiment
 
 - **Budsjettplanlegger** — plan monthly income and expenses. Entries are stored in the visitor's browser.
 - **Valgkompass** — compare two alternatives against weighted criteria. Scores are calculated in the browser and not saved.
-- The portfolio snapshot has moved to the journal at [williamhagen.no](https://www.williamhagen.no/portefoljen-min-april-2026).
 
 ## Run locally
 
