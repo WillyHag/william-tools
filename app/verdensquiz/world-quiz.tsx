@@ -257,7 +257,7 @@ export default function WorldQuiz() {
                 return <section key={continent.id} className="min-h-36 border border-white/[.08] bg-white/[.025] p-3">
                   <div className="mb-3 flex items-center justify-between"><h3 className="text-[10px] uppercase tracking-[.16em] text-[#c5f06b]/80">{labels[continent.id]}</h3><span className="font-mono text-[10px] text-white/45">{count}/{list.length}</span></div>
                   <div className="flex flex-wrap gap-1.5">
-                    {list.map((country) => found.has(country.id) ? <span key={country.id} className="animate-[pop_.22s_ease-out] border border-[#c5f06b]/35 bg-[#c5f06b]/10 px-2 py-1 text-[10px] text-[#d7f6a2]">{country.norwegian}</span> : <span key={country.id} aria-label="Ikke funnet" className="h-[22px] min-w-7 border border-white/[.06] bg-white/[.025] px-2 py-1 text-[10px] text-transparent">•••</span>)}
+                    {list.map((country) => found.has(country.id) ? <span key={country.id} className="animate-[pop_.22s_ease-out] border border-[#c5f06b]/35 bg-[#c5f06b]/10 px-2 py-1 text-[10px] text-[#d7f6a2]">{country.norwegian}</span> : phase === "finished" ? <span key={country.id} className="border border-[#ffad99]/30 bg-[#ffad99]/[.08] px-2 py-1 text-[10px] text-[#ffc1b1]">{country.norwegian}</span> : <span key={country.id} aria-label="Ikke funnet" className="h-[22px] min-w-7 border border-white/[.06] bg-white/[.025] px-2 py-1 text-[10px] text-transparent">•••</span>)}
                   </div>
                 </section>;
               })}
