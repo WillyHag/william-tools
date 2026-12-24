@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { continents, countries } from "../lib/countries";
 import WorldMap from "./world-map";
 
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 const labels: Record<string, string> = { "Africa": "AFRIKA", "Asia": "ASIA", "Europe": "EUROPA", "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", "Oceania": "OSEANIA" };
+type LeaderboardEntry = { name: string; mode: string; found: number; total: number; percent: number; seconds: number; createdAt: string };
 
 export default function WorldQuiz() {
   const [selection, setSelection] = useState<string>("World");
@@ -18,6 +19,13 @@ export default function WorldQuiz() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [best, setBest] = useState<number | null>(null);
+  const [playerName, setPlayerName] = useState("");
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardNotice, setLeaderboardNotice] = useState("");
+  const [savingScore, setSavingScore] = useState(false);
+  const [scoreSaved, setScoreSaved] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const activeCountries = useMemo(() => selection === "World" ? countries : countries.filter((country) => country.continent === selection), [selection]);
   const found = new Set(answers);
@@ -31,6 +39,28 @@ export default function WorldQuiz() {
     setBest(value > 0 ? value : null);
   }, [bestKey]);
 
+  useEffect(() => {
+    if (phase !== "running") return;
+    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [phase]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLeaderboardLoading(true);
+    setLeaderboardNotice("");
+    fetch("/api/leaderboard?mode=" + encodeURIComponent(selection), { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Topplisten er ikke tilgjengelig.");
+        setLeaderboard(data.entries as LeaderboardEntry[]);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setLeaderboardNotice(error instanceof Error ? error.message : "Topplisten er ikke tilgjengelig.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setLeaderboardLoading(false); });
+    return () => controller.abort();
+  }, [selection]);
   useEffect(() => {
     if (phase !== "running" || startedAt === null) return;
     const interval = window.setInterval(() => {
@@ -59,11 +89,34 @@ export default function WorldQuiz() {
     setAnswers([]);
     setGuess("");
     setMessage("");
+    setScoreSaved(false);
+    setLeaderboardNotice("");
     setSeconds(0);
     setStartedAt(Date.now());
     setPhase("running");
   }
 
+  async function saveScore(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingScore || !playerName.trim()) return;
+    setSavingScore(true);
+    setLeaderboardNotice("");
+    try {
+      const response = await fetch("/api/leaderboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: playerName.trim(), mode: selection, found: answers.length, total: activeCountries.length, seconds }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Kunne ikke lagre resultatet.");
+      setLeaderboard(data.entries as LeaderboardEntry[]);
+      setScoreSaved(true);
+    } catch (error) {
+      setLeaderboardNotice(error instanceof Error ? error.message : "Kunne ikke lagre resultatet.");
+    } finally {
+      setSavingScore(false);
+    }
+  }
   function canContinueCountryName(value: string, currentCountryId: string) {
     return activeCountries.some((country) => country.id !== currentCountryId && [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name).startsWith(value)));
   }
@@ -181,7 +234,7 @@ export default function WorldQuiz() {
             <form onSubmit={submit} className="mt-7">
               <label htmlFor="country-guess" className="text-[10px] uppercase tracking-[.2em] text-white/45">Skriv et land · svar registreres automatisk</label>
               <div className="mt-2 flex border border-white/15 bg-[#071113] focus-within:border-[#c5f06b]/70">
-                <input id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} disabled={phase !== "running"} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder={phase === "running" ? "f.eks. Norge / Norway" : "Start en runde først"} className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25 disabled:opacity-50"/>
+                <input ref={inputRef} id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} disabled={phase !== "running"} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder={phase === "running" ? "f.eks. Norge / Norway" : "Start en runde først"} className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25 disabled:opacity-50"/>
                 
               </div>
             </form>
