@@ -240,7 +240,7 @@ export default function WorldQuiz() {
     }
     if (found.has(match.id)) {
       const canContinue = canContinueCountryName(value, match.id);
-      setMessage(match.norwegian + " er allerede med!" + (canContinue ? " Fortsett å skrive." : ""));
+      setMessage(countryName(match) + (displayLanguage === "no" ? " er allerede med!" : " is already in!") + (canContinue ? (displayLanguage === "no" ? " Fortsett å skrive." : " Keep typing.") : ""));
       if (!canContinue) setGuess("");
       return;
     }
