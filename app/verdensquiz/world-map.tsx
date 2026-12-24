@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { PointerEvent, WheelEvent } from "react";
 import { countries, type Country } from "../lib/countries";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 type Geo={type:string;arcs:unknown;properties?:{name?:string}};
@@ -26,7 +27,43 @@ function pathsFrom(top:Topo):Shape[] {
 }
 export default function WorldMap({activeCountries,found}:{activeCountries:Country[];found:Set<string>}) {
   const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
+  const [view,setView]=useState({x:0,y:0,width:1000,height:500});
+  const [dragging,setDragging]=useState(false);
+  const dragOrigin=useRef<{pointerX:number;pointerY:number;x:number;y:number;width:number;height:number}|null>(null);
   useEffect(()=>{const c=new AbortController();fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",{signal:c.signal}).then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Topo>}).then(data=>{setShapes(pathsFrom(data));setStatus("ready")}).catch(()=>{if(!c.signal.aborted)setStatus("error")});return()=>c.abort()},[]);
+  function zoomBy(factor:number,focusX?:number,focusY?:number) {
+    setView(current=>{
+      const width=Math.max(180,Math.min(1000,current.width*factor));
+      const height=width/2;
+      const pointX=focusX??current.x+current.width/2;
+      const pointY=focusY??current.y+current.height/2;
+      const x=pointX-((pointX-current.x)/current.width)*width;
+      const y=pointY-((pointY-current.y)/current.height)*height;
+      return {x:Math.max(0,Math.min(1000-width,x)),y:Math.max(0,Math.min(500-height,y)),width,height};
+    });
+  }
+  function beginPan(event:PointerEvent<SVGSVGElement>) {
+    if(event.button!==0)return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragOrigin.current={pointerX:event.clientX,pointerY:event.clientY,x:view.x,y:view.y,width:view.width,height:view.height};
+    setDragging(true);
+  }
+  function movePan(event:PointerEvent<SVGSVGElement>) {
+    const origin=dragOrigin.current;
+    if(!origin)return;
+    const rect=event.currentTarget.getBoundingClientRect();
+    const dx=(event.clientX-origin.pointerX)/rect.width*origin.width;
+    const dy=(event.clientY-origin.pointerY)/rect.height*origin.height;
+    setView(current=>({...current,x:Math.max(0,Math.min(1000-current.width,origin.x-dx)),y:Math.max(0,Math.min(500-current.height,origin.y-dy))}));
+  }
+  function endPan() { dragOrigin.current=null; setDragging(false); }
+  function wheelZoom(event:WheelEvent<SVGSVGElement>) {
+    event.preventDefault();
+    const rect=event.currentTarget.getBoundingClientRect();
+    const focusX=view.x+(event.clientX-rect.left)/rect.width*view.width;
+    const focusY=view.y+(event.clientY-rect.top)/rect.height*view.height;
+    zoomBy(event.deltaY<0?0.8:1.25,focusX,focusY);
+  }
   const active=new Set(activeCountries.map(c=>c.id));
   return <div className="mt-5 overflow-hidden border border-white/10 bg-[#081416]">
     <div className="flex justify-between border-b border-white/10 px-3 py-2 text-[9px] uppercase tracking-[.18em] text-white/45"><span>Verdenskart · 195 land</span><span className="text-[#c5f06b]/80">{status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"}</span></div>
