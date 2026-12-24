@@ -231,6 +231,24 @@ export default function WorldQuiz() {
                 </section>;
               })}
             </div>
+            {phase === "finished" && percent < 100 && <section className="mt-5 border border-[#ffad99]/20 bg-[#ffad99]/[.04] p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-medium text-[#ffad99]">Land du manglet</h3>
+                <span className="text-[10px] text-white/40">{activeCountries.length - answers.length} igjen til neste runde</span>
+              </div>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                {(selection === "World" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
+                  const missing = activeCountries.filter((country) => country.continent === continent.id && !found.has(country.id));
+                  if (!missing.length) return null;
+                  return <div key={continent.id}>
+                    <p className="mb-1.5 text-[10px] uppercase tracking-[.16em] text-white/40">{labels[continent.id]}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {missing.map((country) => <span key={country.id} className="border border-[#ffad99]/15 bg-[#ffad99]/[.05] px-2 py-1 text-[10px] text-white/70">{country.norwegian}</span>)}
+                    </div>
+                  </div>;
+                })}
+              </div>
+            </section>}
                         {phase === "finished" && <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"><p className="text-lg">{progressLabel} <span className="font-mono text-[#c5f06b]">{percent}%</span>{percent === 100 && <span className="ml-3 text-sm text-white/55">Fullført på <span className="font-mono text-[#c5f06b]">{formatDuration(seconds)}</span></span>}</p></div>}
           </section>
 
