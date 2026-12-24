@@ -25,10 +25,22 @@ function pathsFrom(top:Topo):Shape[] {
     return d?[{id:id??null,name,d}]:[];
   });
 }
+const continentViews: Record<string,{x:number;y:number;width:number;height:number}> = {
+  World:{x:0,y:0,width:1000,height:500},
+  Africa:{x:350,y:145,width:400,height:200},
+  Asia:{x:300,y:35,width:700,height:350},
+  Europe:{x:360,y:20,width:360,height:180},
+  "North America":{x:0,y:10,width:500,height:250},
+  "South America":{x:145,y:190,width:370,height:185},
+  Oceania:{x:600,y:160,width:400,height:200},
+};
 export default function WorldMap({activeCountries,found}:{activeCountries:Country[];found:Set<string>}) {
   const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
   const [view,setView]=useState({x:0,y:0,width:1000,height:500});
   const [dragging,setDragging]=useState(false);
+  const scope=activeCountries.length===countries.length?"World":activeCountries[0]?.continent??"World";
+  useEffect(()=>{setView(continentViews[scope]??continentViews.World)},[scope]);
+  const borderWeight=Math.max(0.14,0.9*Math.pow(view.width/1000,1.35));
   const dragOrigin=useRef<{pointerX:number;pointerY:number;x:number;y:number;width:number;height:number}|null>(null);
   useEffect(()=>{const c=new AbortController();fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",{signal:c.signal}).then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Topo>}).then(data=>{setShapes(pathsFrom(data));setStatus("ready")}).catch(()=>{if(!c.signal.aborted)setStatus("error")});return()=>c.abort()},[]);
   function zoomBy(factor:number,focusX?:number,focusY?:number) {
@@ -79,7 +91,7 @@ export default function WorldMap({activeCountries,found}:{activeCountries:Countr
     <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role="img" aria-label="Verdenskart som kan zoomes og flyttes" onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan} onWheel={wheelZoom} className={"block h-auto w-full select-none touch-none "+(dragging?"cursor-grabbing":"cursor-grab")}>
       <defs><pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#a7c1a4" strokeOpacity=".06"/></pattern></defs>
       <rect width="1000" height="500" fill="#081416"/><rect width="1000" height="500" fill="url(#atlas-grid)"/><path d="M0 250H1000M500 0V500" stroke="#c5f06b" strokeOpacity=".08" strokeDasharray="3 8"/>
-      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),c=s.id?countries.find(x=>x.id===s.id):undefined;return <path key={s.name+i} d={s.d} fill={hit?"#c5f06b":on?"#20434a":"#101f22"} stroke={on?"#5e8580":"#26383a"} strokeWidth=".9" strokeLinejoin="round" opacity={on?1:.48} className="transition-colors duration-300"><title>{c?c.norwegian+" / "+c.english:s.name}</title></path>})}
+      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),c=s.id?countries.find(x=>x.id===s.id):undefined;return <path key={s.name+i} d={s.d} fill={hit?"#c5f06b":on?"#20434a":"#101f22"} stroke={on?"#5e8580":"#26383a"} strokeWidth={borderWeight} strokeLinejoin="round" opacity={on?1:.48} className="transition-colors duration-300"><title>{c?c.norwegian+" / "+c.english:s.name}</title></path>})}
     </svg>
     {status==="error"&&<p className="border-t border-white/10 px-3 py-2 text-[10px] text-[#ffad99]">Kartdata kunne ikke lastes. Prøv å oppdatere siden.</p>}
   </div>;
