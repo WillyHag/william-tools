@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { PointerEvent, WheelEvent } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent, WheelEvent } from "react";
 import { countries, type Country } from "../lib/countries";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 type Geo={type:string;arcs:unknown;properties?:{name?:string}};
@@ -76,10 +76,16 @@ export default function WorldMap({activeCountries,found}:{activeCountries:Countr
     const focusY=view.y+(event.clientY-rect.top)/rect.height*view.height;
     zoomBy(event.deltaY<0?0.8:1.25,focusX,focusY);
   }
+  function doubleClickZoom(event:ReactMouseEvent<SVGSVGElement>) {
+    const rect=event.currentTarget.getBoundingClientRect();
+    const focusX=view.x+(event.clientX-rect.left)/rect.width*view.width;
+    const focusY=view.y+(event.clientY-rect.top)/rect.height*view.height;
+    zoomBy(0.65,focusX,focusY);
+  }
   const active=new Set(activeCountries.map(c=>c.id));
   return <div className="mt-5 overflow-hidden border border-white/10 bg-[#081416]">
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-[9px] uppercase tracking-[.18em] text-white/45">
-      <span>Verdenskart · 195 land</span>
+      <span>Verdenskart · dobbeltklikk for å zoome</span>
       <div className="flex items-center gap-1.5">
         <span className="mr-1 font-mono normal-case tracking-normal text-white/60">{Math.round(1000/view.width)}%</span>
         <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width<=180} aria-label="Zoom inn på kartet" className="h-7 w-7 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35">+</button>
@@ -88,7 +94,7 @@ export default function WorldMap({activeCountries,found}:{activeCountries:Countr
       </div>
       <span className="text-[#c5f06b]/80">{status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"}</span>
     </div>
-    <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role="img" aria-label="Verdenskart som kan zoomes og flyttes" onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan} onWheel={wheelZoom} className={"block h-auto w-full select-none touch-none "+(dragging?"cursor-grabbing":"cursor-grab")}>
+    <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role="img" aria-label="Verdenskart som kan zoomes og flyttes" onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan} onWheel={wheelZoom} onDoubleClick={doubleClickZoom} className={"block h-auto w-full select-none touch-none "+(dragging?"cursor-grabbing":"cursor-grab")}>
       <defs><pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#a7c1a4" strokeOpacity=".06"/></pattern></defs>
       <rect width="1000" height="500" fill="#081416"/><rect width="1000" height="500" fill="url(#atlas-grid)"/><path d="M0 250H1000M500 0V500" stroke="#c5f06b" strokeOpacity=".08" strokeDasharray="3 8"/>
       {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),c=s.id?countries.find(x=>x.id===s.id):undefined;return <path key={s.name+i} d={s.d} fill={hit?"#c5f06b":on?"#20434a":"#101f22"} stroke={on?"#5e8580":"#26383a"} strokeWidth={borderWeight} strokeLinejoin="round" opacity={on?1:.48} className="transition-colors duration-300"><title>{c?c.norwegian+" / "+c.english:s.name}</title></path>})}
