@@ -33,6 +33,7 @@ export default function WorldQuiz() {
   const bestKey = `william-world-quiz-best-${selection}`;
   const remaining = Math.max(0, limit - seconds);
   const percent = activeCountries.length ? Math.round((answers.length / activeCountries.length) * 100) : 0;
+  const formatDuration = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
   useEffect(() => {
     const value = Number(window.localStorage.getItem(bestKey));
@@ -77,13 +78,16 @@ export default function WorldQuiz() {
 
   useEffect(() => {
     if (phase === "finished") {
+      if (answers.length === activeCountries.length && startedAt !== null) {
+        setSeconds(Math.floor((Date.now() - startedAt) / 1000));
+      }
       const score = Math.round((answers.length / Math.max(activeCountries.length, 1)) * 100);
       if (best === null || score > best) {
         setBest(score);
         window.localStorage.setItem(bestKey, String(score));
       }
     }
-  }, [phase, answers.length, activeCountries.length, best, bestKey]);
+  }, [phase, answers.length, activeCountries.length, best, bestKey, startedAt]);
 
   function start() {
     setAnswers([]);
@@ -227,12 +231,30 @@ export default function WorldQuiz() {
                 </section>;
               })}
             </div>
-                        {phase === "finished" && <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"><p className="text-lg">{progressLabel} <span className="font-mono text-[#c5f06b]">{percent}%</span></p></div>}
+            {phase === "finished" && percent < 100 && <section className="mt-5 border border-[#ffad99]/20 bg-[#ffad99]/[.04] p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-medium text-[#ffad99]">Land du manglet</h3>
+                <span className="text-[10px] text-white/40">{activeCountries.length - answers.length} igjen til neste runde</span>
+              </div>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                {(selection === "World" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
+                  const missing = activeCountries.filter((country) => country.continent === continent.id && !found.has(country.id));
+                  if (!missing.length) return null;
+                  return <div key={continent.id}>
+                    <p className="mb-1.5 text-[10px] uppercase tracking-[.16em] text-white/40">{labels[continent.id]}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {missing.map((country) => <span key={country.id} className="border border-[#ffad99]/15 bg-[#ffad99]/[.05] px-2 py-1 text-[10px] text-white/70">{country.norwegian}</span>)}
+                    </div>
+                  </div>;
+                })}
+              </div>
+            </section>}
+                        {phase === "finished" && <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"><p className="text-lg">{progressLabel} <span className="font-mono text-[#c5f06b]">{percent}%</span>{percent === 100 && <span className="ml-3 text-sm text-white/55">Fullført på <span className="font-mono text-[#c5f06b]">{formatDuration(seconds)}</span></span>}</p></div>}
           </section>
 
           <aside className="flex flex-col border border-white/10 bg-[#101e20]/90 p-5 sm:p-6">
             <div className="flex items-start justify-between">
-              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">På klokka</p><p className={`mt-2 font-mono text-5xl tabular-nums tracking-[-.06em] ${remaining <= 30 && phase === "running" ? "text-[#ff8d72]" : "text-[#f1efe4]"}`}>{minutes}:{secs}</p></div>
+              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">På klokka</p><p className={`mt-2 font-mono text-5xl tabular-nums tracking-[-.06em] ${remaining <= 30 && phase === "running" ? "text-[#ff8d72]" : "text-[#f1efe4]"}`}>{phase === "finished" && percent === 100 ? formatDuration(seconds) : `${minutes}:${secs}`}</p></div>
               <div className="pt-1 text-right"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Funnet</p><p className="mt-1 font-mono text-xl text-[#c5f06b]">{answers.length}</p></div>
             </div>
             <div className="mt-4 h-1 overflow-hidden bg-white/10"><div className="h-full bg-[#c5f06b] transition-all duration-500" style={{ width: `${percent}%` }}/></div>
@@ -262,7 +284,7 @@ export default function WorldQuiz() {
           </form>
           {leaderboardNotice && <p role="status" className="mt-3 text-xs text-[#ffad99]">{leaderboardNotice}</p>}
           <div className="mt-6 border-t border-white/10">
-            {leaderboardLoading ? <p className="py-5 text-sm text-white/45">Laster topplisten…</p> : leaderboard.length ? leaderboard.slice(0, 20).map((entry, index) => <div key={entry.name + entry.createdAt + index} className="grid grid-cols-[30px_1fr_auto] items-center gap-3 border-b border-white/[.07] py-3 text-sm"><span className="font-mono text-white/35">{String(index + 1).padStart(2, "0")}</span><span className="truncate">{entry.name}<small className="ml-2 text-[10px] text-white/35">{entry.found}/{entry.total} land</small></span><span className="font-mono tabular-nums text-[#c5f06b]">{entry.percent}%</span></div>) : !leaderboardNotice && <p className="py-5 text-sm text-white/45">Ingen resultater ennå. Bli den første på lista!</p>}
+            {leaderboardLoading ? <p className="py-5 text-sm text-white/45">Laster topplisten…</p> : leaderboard.length ? leaderboard.slice(0, 20).map((entry, index) => <div key={entry.name + entry.createdAt + index} className="grid grid-cols-[30px_1fr_auto] items-center gap-3 border-b border-white/[.07] py-3 text-sm"><span className="font-mono text-white/35">{String(index + 1).padStart(2, "0")}</span><span className="truncate">{entry.name}<small className="ml-2 text-[10px] text-white/35">{entry.found}/{entry.total} land{entry.percent === 100 ? ` · ${formatDuration(entry.seconds)}` : ""}</small></span><span className="font-mono tabular-nums text-[#c5f06b]">{entry.percent}%</span></div>) : !leaderboardNotice && <p className="py-5 text-sm text-white/45">Ingen resultater ennå. Bli den første på lista!</p>}
           </div>
         </section>}
         <p className="mt-5 text-center text-[10px] tracking-[.12em] text-white/30">COUNTRIES · 195 · NORWEGIAN + ENGLISH · WILLIAM TOOLS</p>
