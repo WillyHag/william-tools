@@ -154,8 +154,8 @@ function DonutChart({ slices, size = 200 }: { slices: DonutSlice[]; size?: numbe
     const d = `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${ir} ${ir} 0 ${large} 0 ${ix2} ${iy2} Z`;
     const scale = hovered === i ? 1.04 : 1;
     const midAngle = startAngle + (endAngle - startAngle) / 2;
-    const tx = (cx - cx) * (scale - 1) + cx + Math.cos(midAngle) * (scale - 1) * ((r + ir) / 2);
-    const ty = (cy - cy) * (scale - 1) + cy + Math.sin(midAngle) * (scale - 1) * ((r + ir) / 2);
+    const tx = Math.cos(midAngle) * (scale - 1) * ((r + ir) / 2);
+    const ty = Math.sin(midAngle) * (scale - 1) * ((r + ir) / 2);
 
     return (
       <path
