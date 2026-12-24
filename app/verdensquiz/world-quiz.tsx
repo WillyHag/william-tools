@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { continents, countries, isInContinent } from "../lib/countries";
 import WorldMap from "./world-map";
@@ -34,7 +34,6 @@ export default function WorldQuiz() {
   const inputRef = useRef<HTMLInputElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
   const boardRef = useRef<HTMLElement>(null);
-  const [keyboardInset, setKeyboardInset] = useState(0);
   const lastAnswerAt = useRef<number | null>(null);
   const finishTimeRef = useRef<number | null>(null);
 
@@ -80,45 +79,19 @@ export default function WorldQuiz() {
     setBestTime(time > 0 ? time : null);
   }, [bestKey]);
 
-  const measureKeyboardInset = useCallback(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
-    const inset = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
-    setKeyboardInset(inset > 100 ? inset : 0);
-  }, []);
-
   useEffect(() => {
-    if (phase !== "running") {
-      setKeyboardInset(0);
-      return;
-    }
+    if (phase !== "running") return;
     const frame = window.requestAnimationFrame(() => {
       const mobile = window.matchMedia("(max-width: 1023px)").matches;
       if (mobile) {
         boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         mobileInputRef.current?.focus({ preventScroll: true });
-        window.setTimeout(measureKeyboardInset, 80);
       } else {
         inputRef.current?.focus();
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [phase, measureKeyboardInset]);
-
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    measureKeyboardInset();
-    viewport.addEventListener("resize", measureKeyboardInset);
-    viewport.addEventListener("scroll", measureKeyboardInset);
-    window.addEventListener("resize", measureKeyboardInset);
-    return () => {
-      viewport.removeEventListener("resize", measureKeyboardInset);
-      viewport.removeEventListener("scroll", measureKeyboardInset);
-      window.removeEventListener("resize", measureKeyboardInset);
-    };
-  }, [measureKeyboardInset]);
+  }, [phase]);
 
   useEffect(() => {
     if (isPractice || !dailyDate && selection === "Daily") {
@@ -343,7 +316,7 @@ export default function WorldQuiz() {
           {phase === "running" && <span className="shrink-0 text-[10px] uppercase tracking-[.16em] text-[#c5f06b]">Skriv nå · ingen Enter</span>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <section ref={boardRef} className={`scroll-mt-3 border border-white/10 bg-[#0d1b1d]/90 p-3 sm:p-5 lg:p-7 ${phase === "running" ? "order-1" : "order-2 lg:order-1"}`} aria-label="Spillbrett">
+          <section ref={boardRef} className={`scroll-mt-28 border border-white/10 bg-[#0d1b1d]/90 p-3 sm:p-5 lg:scroll-mt-3 lg:p-7 ${phase === "running" ? "order-1" : "order-2 lg:order-1"}`} aria-label="Spillbrett">
             <div className="mb-5 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
               <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? (isPractice ? "Øvingen er i gang" : "Kartet fylles ut") : phase === "paused" ? "Runden er pauset" : "Runden er over"}</h2></div>
               <span key={answers.length} className="animate-[score-pop_.18s_ease-out] font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
@@ -383,7 +356,7 @@ export default function WorldQuiz() {
                         {phase === "finished" && <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"><p className="text-lg">{progressLabel} <span className="font-mono text-[#c5f06b]">{percent}%</span>{percent === 100 && <span className="ml-3 text-sm text-white/55">Fullført på <span className="font-mono text-[#c5f06b]">{formatDuration(seconds)}</span></span>}</p></div>}
           </section>
 
-          <aside className={`flex flex-col border border-white/10 bg-[#101e20]/90 p-4 sm:p-6 ${phase === "running" ? "order-2 lg:order-2" : "order-1 lg:order-2"}`}>
+          <aside className={`flex-col border border-white/10 bg-[#101e20]/90 p-4 sm:p-6 ${phase === "running" ? "hidden lg:flex lg:order-2" : "order-1 flex lg:order-2"}`}>
             <div className="flex items-start justify-between">
               <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">{phase === "paused" ? "Pauset · tiden står stille" : "På klokka"}</p><p className={`mt-2 font-mono text-4xl tabular-nums tracking-[-.06em] sm:text-5xl ${remaining <= 10 && phase === "running" ? "motion-safe:animate-pulse text-[#ff6b52] drop-shadow-[0_0_12px_rgba(255,107,82,.45)]" : remaining <= 30 && phase === "running" ? "text-[#ff8d72]" : "text-[#f1efe4]"}`}>{phase === "finished" && percent === 100 ? formatDuration(seconds) : `${minutes}:${secs}`}</p></div>
               <div className="pt-1 text-right"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Funnet</p><p className="mt-1 font-mono text-xl text-[#c5f06b]">{answers.length}</p></div>
@@ -403,15 +376,15 @@ export default function WorldQuiz() {
             </div>
           </aside>
         </div>
-        {phase === "running" && <form onSubmit={submit} className="fixed inset-x-0 z-40 border-t border-[#c5f06b]/25 bg-[#081316]/95 px-3 pt-2 shadow-[0_-12px_40px_rgba(0,0,0,.35)] backdrop-blur-xl lg:hidden" style={{ bottom: `${keyboardInset}px`, paddingBottom: "max(.6rem, env(safe-area-inset-bottom))" }}>
-          <div className="mx-auto flex max-w-3xl items-center gap-3">
+        {phase === "running" && <form onSubmit={submit} className="fixed inset-x-0 top-0 z-40 border-b border-[#c5f06b]/25 bg-[#081316]/97 px-3 pb-2 shadow-[0_12px_40px_rgba(0,0,0,.35)] backdrop-blur-xl lg:hidden" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
+          <div className="mx-auto flex max-w-3xl items-end gap-2">
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center justify-between text-[10px]"><label htmlFor="country-guess-mobile" className="truncate text-white/55">Land · svar registreres automatisk</label><span className="shrink-0 font-mono text-[#c5f06b]">{answers.length}/{activeCountries.length} · {minutes}:{secs}</span></div>
-              <input ref={mobileInputRef} id="country-guess-mobile" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="Norge / Norway" onFocus={() => window.setTimeout(measureKeyboardInset, 80)} className="w-full border border-white/15 bg-[#071113] px-3 py-3 text-base outline-none focus:border-[#c5f06b]/70 placeholder:text-white/25"/>
+              <div className="mb-1 flex items-center justify-between text-[9px]"><label htmlFor="country-guess-mobile" className="truncate text-white/55">Land · svar registreres automatisk</label><span className="shrink-0 font-mono text-[#c5f06b]">{answers.length}/{activeCountries.length} · {minutes}:{secs}</span></div>
+              <input ref={mobileInputRef} id="country-guess-mobile" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="Skriv land · Norge / Norway" className="w-full appearance-none border border-white/15 bg-[#071113] px-3 py-2.5 text-base text-[#f1efe4] caret-[#c5f06b] outline-none focus:border-[#c5f06b]/70 placeholder:text-white/40"/>
             </div>
-            <button type="button" onClick={pause} className="mt-5 min-h-11 shrink-0 border border-[#c5f06b]/35 px-3 text-xs text-[#c5f06b]">Ⅱ Pause</button>
+            <button type="button" onClick={pause} className="min-h-10 shrink-0 border border-[#c5f06b]/35 px-3 text-xs text-[#c5f06b]">Ⅱ Pause</button>
           </div>
-          <div className="mx-auto mt-2 h-1 max-w-3xl bg-white/10"><div className="h-full bg-[#c5f06b] transition-all" style={{ width: `${percent}%` }}/></div>
+          <div className="mx-auto mt-2 h-0.5 max-w-3xl bg-white/10"><div className="h-full bg-[#c5f06b] transition-all" style={{ width: `${percent}%` }}/></div>
         </form>}
         {phase === "finished" && isPractice && <section className="mt-5 border border-[#c5f06b]/20 bg-[#101e20]/90 p-5 sm:p-7"><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Øvingsrunde ferdig</p><h2 className="mt-2 text-2xl font-medium">{answers.length === activeCountries.length ? "Nå sitter de!" : `Du lærte ${answers.length} av ${activeCountries.length} land.`}</h2><p className="mt-1 text-sm text-white/50">Ta en ny runde når du vil teste hele kartet igjen.</p></section>}
         {phase === "finished" && !isPractice && <section className="relative mt-5 overflow-hidden border border-white/10 bg-[#101e20]/90 p-5 sm:p-7">
