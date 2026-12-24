@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { continents, countries, isInContinent } from "../lib/countries";
 import WorldMap from "./world-map";
@@ -80,13 +80,13 @@ export default function WorldQuiz() {
     setBestTime(time > 0 ? time : null);
   }, [bestKey]);
 
-  function measureKeyboardInset() {
+  const measureKeyboardInset = useCallback(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
     const inset = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
     setKeyboardInset(inset > 100 ? inset : 0);
-  }
+  }, []);
 
   useEffect(() => {
     if (phase !== "running") {
@@ -118,7 +118,7 @@ export default function WorldQuiz() {
       viewport.removeEventListener("scroll", measureKeyboardInset);
       window.removeEventListener("resize", measureKeyboardInset);
     };
-  }, []);
+  }, [measureKeyboardInset]);
 
   useEffect(() => {
     if (isPractice || !dailyDate && selection === "Daily") {
