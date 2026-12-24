@@ -251,7 +251,7 @@ export default function WorldQuiz() {
             </div>
             <WorldMap activeCountries={activeCountries} found={found}/>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {(selection === "World" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
+              {(selection === "World" || selection === "Daily" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
                 const list = activeCountries.filter((country) => country.continent === continent.id);
                 const count = list.filter((country) => found.has(country.id)).length;
                 return <section key={continent.id} className="min-h-36 border border-white/[.08] bg-white/[.025] p-3">
