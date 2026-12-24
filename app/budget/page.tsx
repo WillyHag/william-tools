@@ -501,6 +501,12 @@ function generateInsights(data: BudgetData): { icon: string; text: string; type:
     insights.push({ icon: "📊", text: `${topCat} er din største utgiftspost (${pct}% av totalen, ${formatKr(topAmt)}/mnd).`, type: "info" });
   }
 
+  const recurringTotal = data.expenses.filter((expense) => expense.recurring).reduce((sum, expense) => sum + expense.amount, 0);
+  if (recurringTotal > 0) {
+    const recurringShare = totalExp > 0 ? Math.round((recurringTotal / totalExp) * 100) : 0;
+    insights.push({ icon: "↻", text: `Faste poster er ${formatKr(recurringTotal)} per måned (${recurringShare}% av registrerte utgifter).`, type: "info" });
+  }
+
   // Housing ratio
   const housingAmt = byCat["Bolig"] ?? 0;
   const housingRatio = data.monthlyIncome > 0 ? housingAmt / data.monthlyIncome : 0;
@@ -874,7 +880,7 @@ export default function BudgetPage() {
 
           <div className="rounded-2xl border border-[#171916]/10 bg-white/60 p-6 lg:col-span-3">
             <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-[#60665C]">Slik leser du oversikten</h2>
-            <p className="text-sm leading-6 text-[#60665C]">Alle postene summeres som månedsbeløp. Datoen er kun en merknad på posten. Her vises ikke historiske kontobevegelser eller bankdata.</p>
+            <p className="text-sm leading-6 text-[#60665C]">Alle postene summeres som månedsbeløp. Marker faste kostnader som gjentas hver måned. Datoen er kun en merknad på posten; her vises ikke historiske kontobevegelser eller bankdata.</p>
           </div>
               </div>
             </div>
