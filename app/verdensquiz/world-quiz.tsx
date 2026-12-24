@@ -21,6 +21,9 @@ export default function WorldQuiz() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [best, setBest] = useState<number | null>(null);
+  const [bestTime, setBestTime] = useState<number | null>(null);
+  const [newRecord, setNewRecord] = useState(false);
+  const [combo, setCombo] = useState(0);
   const [playerName, setPlayerName] = useState("");
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
@@ -28,6 +31,8 @@ export default function WorldQuiz() {
   const [savingScore, setSavingScore] = useState(false);
   const [scoreSaved, setScoreSaved] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const lastAnswerAt = useRef<number | null>(null);
+  const finishTimeRef = useRef<number | null>(null);
 
   useEffect(() => setDailyDate(new Date().toISOString().slice(0, 10)), []);
 
@@ -57,11 +62,15 @@ export default function WorldQuiz() {
   const bestKey = `william-world-quiz-best-${selection}${selection === "Daily" ? "-" + dailyDate : ""}${isPractice ? "-practice" : ""}`;
   const remaining = Math.max(0, limit - seconds);
   const percent = activeCountries.length ? Math.round((answers.length / activeCountries.length) * 100) : 0;
+  const nextMilestone = [25, 50, 75, 100].find((milestone) => percent < milestone) ?? 100;
+  const countriesToMilestone = Math.max(1, Math.ceil(activeCountries.length * nextMilestone / 100) - answers.length);
   const formatDuration = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
   useEffect(() => {
     const value = Number(window.localStorage.getItem(bestKey));
+    const time = Number(window.localStorage.getItem(bestKey + "-time"));
     setBest(value > 0 ? value : null);
+    setBestTime(time > 0 ? time : null);
   }, [bestKey]);
 
   useEffect(() => {
@@ -96,6 +105,10 @@ export default function WorldQuiz() {
     const interval = window.setInterval(() => {
       const elapsed = Math.floor((Date.now() - startedAt) / 1000);
       setSeconds(elapsed);
+      if (lastAnswerAt.current !== null && Date.now() - lastAnswerAt.current > 8000) {
+        lastAnswerAt.current = null;
+        setCombo(0);
+      }
       if (elapsed >= limit) setPhase("finished");
     }, 250);
     return () => window.clearInterval(interval);
@@ -107,16 +120,23 @@ export default function WorldQuiz() {
 
   useEffect(() => {
     if (phase === "finished") {
-      if (answers.length === activeCountries.length && startedAt !== null) {
-        setSeconds(Math.floor((Date.now() - startedAt) / 1000));
-      }
       const score = Math.round((answers.length / Math.max(activeCountries.length, 1)) * 100);
       if (best === null || score > best) {
         setBest(score);
         window.localStorage.setItem(bestKey, String(score));
       }
+      if (score === 100 && startedAt !== null) {
+        const finishTime = finishTimeRef.current ?? Math.floor((Date.now() - startedAt) / 1000);
+        finishTimeRef.current = finishTime;
+        setSeconds(finishTime);
+        if (bestTime === null || finishTime < bestTime) {
+          setBestTime(finishTime);
+          setNewRecord(true);
+          window.localStorage.setItem(bestKey + "-time", String(finishTime));
+        }
+      }
     }
-  }, [phase, answers.length, activeCountries.length, best, bestKey, startedAt]);
+  }, [phase, answers.length, activeCountries.length, best, bestKey, bestTime, startedAt]);
 
   function start() {
     setAnswers([]);
@@ -125,6 +145,10 @@ export default function WorldQuiz() {
     setScoreSaved(false);
     setLeaderboardNotice("");
     setSeconds(0);
+    setCombo(0);
+    lastAnswerAt.current = null;
+    finishTimeRef.current = null;
+    setNewRecord(false);
     setStartedAt(Date.now());
     setPhase("running");
   }
@@ -153,6 +177,16 @@ export default function WorldQuiz() {
   function canContinueCountryName(value: string, currentCountryId: string) {
     return activeCountries.some((country) => country.id !== currentCountryId && [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name).startsWith(value)));
   }
+  function acceptAnswer(country: (typeof countries)[number]) {
+    const now = Date.now();
+    const nextCombo = lastAnswerAt.current !== null && now - lastAnswerAt.current <= 8000 ? combo + 1 : 1;
+    lastAnswerAt.current = now;
+    setCombo(nextCombo);
+    setAnswers((current) => current.includes(country.id) ? current : [...current, country.id]);
+    setMessage(nextCombo >= 5 ? `${nextCombo} riktige på rad! ${country.norwegian} ✦` : "Riktig! " + country.norwegian + " ✦");
+    setGuess("");
+  }
+
   function handleGuessChange(value: string) {
     setGuess(value);
     if (phase !== "running") return;
@@ -166,9 +200,7 @@ export default function WorldQuiz() {
       if (!canContinue) setGuess("");
       return;
     }
-    setAnswers((current) => current.includes(match.id) ? current : [...current, match.id]);
-    setMessage("Riktig! " + match.norwegian + " ✦");
-    setGuess("");
+    acceptAnswer(match);
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -186,9 +218,7 @@ export default function WorldQuiz() {
       if (!canContinue) setGuess("");
       return;
     }
-    setAnswers((current) => [...current, match.id]);
-    setMessage(`Riktig! ${match.norwegian} ✦`);
-    setGuess("");
+    acceptAnswer(match);
   }
 
   function pickContinent(id: string) {
@@ -203,7 +233,7 @@ export default function WorldQuiz() {
 
   const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
   const secs = String(remaining % 60).padStart(2, "0");
-  const progressLabel = phase === "finished" ? (percent === 100 ? "Hele utfordringen er din." : `Du manglet ${activeCountries.length - answers.length} land.`) : "Skriv navn på norsk eller engelsk.";
+  const progressLabel = phase === "finished" ? (percent === 100 ? (newRecord ? "Ny rekord! Hele utfordringen er din." : "Hele utfordringen er din.") : `Du manglet ${activeCountries.length - answers.length} land.`) : "Skriv navn på norsk eller engelsk.";
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#081316] text-[#f1efe4]">
@@ -226,7 +256,7 @@ export default function WorldQuiz() {
             <div className="pointer-events-none absolute -right-1 -top-7 h-40 w-40 rounded-full border border-dashed border-[#c5f06b]/15" />
             <div className="relative flex items-start justify-between gap-6">
               <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Din utfordring</p><p className="mt-2 text-2xl font-medium tracking-[-.04em]">{isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-white/50">{activeCountries.length} land · {selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p></div>
-              <div className="text-right"><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Personlig rekord</p><p className="mt-2 font-mono text-2xl tabular-nums text-[#c5f06b]">{best === null ? "—" : `${best}%`}</p></div>
+              <div className="text-right"><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Personlig rekord</p><p className="mt-2 font-mono text-2xl tabular-nums text-[#c5f06b]">{best === null ? "—" : `${best}%`}</p>{best === 100 && bestTime !== null && <p className="mt-1 text-[10px] text-white/40">Raskeste tid · {formatDuration(bestTime)}</p>}</div>
             </div>
             <div className="mt-6 flex flex-wrap gap-2">
               <button onClick={() => pickContinent("Daily")} disabled={phase === "running"} aria-pressed={selection === "Daily"} className={`border px-3 py-2 text-[11px] transition ${selection === "Daily" ? "border-[#c5f06b] bg-[#c5f06b] text-[#081316]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40 hover:text-white"} disabled:opacity-40`}><span className="mr-1.5" aria-hidden="true">✦</span>Dagens utfordring</button>
@@ -284,10 +314,11 @@ export default function WorldQuiz() {
 
           <aside className="flex flex-col border border-white/10 bg-[#101e20]/90 p-5 sm:p-6">
             <div className="flex items-start justify-between">
-              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">På klokka</p><p className={`mt-2 font-mono text-5xl tabular-nums tracking-[-.06em] ${remaining <= 30 && phase === "running" ? "text-[#ff8d72]" : "text-[#f1efe4]"}`}>{phase === "finished" && percent === 100 ? formatDuration(seconds) : `${minutes}:${secs}`}</p></div>
+              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">På klokka</p><p className={`mt-2 font-mono text-5xl tabular-nums tracking-[-.06em] ${remaining <= 10 && phase === "running" ? "motion-safe:animate-pulse text-[#ff6b52] drop-shadow-[0_0_12px_rgba(255,107,82,.45)]" : remaining <= 30 && phase === "running" ? "text-[#ff8d72]" : "text-[#f1efe4]"}`}>{phase === "finished" && percent === 100 ? formatDuration(seconds) : `${minutes}:${secs}`}</p></div>
               <div className="pt-1 text-right"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Funnet</p><p className="mt-1 font-mono text-xl text-[#c5f06b]">{answers.length}</p></div>
             </div>
-            <div className="mt-4 h-1 overflow-hidden bg-white/10"><div className="h-full bg-[#c5f06b] transition-all duration-500" style={{ width: `${percent}%` }}/></div>
+            <div className="relative mt-4 h-2 bg-white/10"><div className="absolute inset-y-0 left-0 bg-[#c5f06b] transition-all duration-500" style={{ width: `${percent}%` }}/>{[25, 50, 75].map((mark) => <span key={mark} aria-hidden="true" className="absolute -top-0.5 h-3 w-px bg-[#081316]/80" style={{ left: `${mark}%` }}/>)}</div>
+            <div className="mt-2 flex items-center justify-between text-[10px]"><span className="text-white/40">{percent < 100 ? `Neste mål · ${nextMilestone}% (${countriesToMilestone} land)` : "Alle land funnet"}</span>{phase === "running" && combo >= 3 && <span key={combo} className="animate-[pop_.22s_ease-out] font-semibold tracking-[.12em] text-[#c5f06b]">{combo} PÅ RAD</span>}</div>
             {phase === "running" ? <form onSubmit={submit} className="mt-7">
               <label htmlFor="country-guess" className="text-[10px] uppercase tracking-[.2em] text-white/45">Skriv et land · svar registreres automatisk</label>
               <div className="mt-2 flex border border-white/15 bg-[#071113] focus-within:border-[#c5f06b]/70">
