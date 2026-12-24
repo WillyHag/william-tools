@@ -306,7 +306,7 @@ export default function WorldQuiz() {
           {phase === "running" && <span className="shrink-0 text-[10px] uppercase tracking-[.16em] text-[#c5f06b]">Skriv nå · ingen Enter</span>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <section className="border border-white/10 bg-[#0d1b1d]/90 p-5 sm:p-7" aria-label="Spillbrett">
+          <section className="order-2 border border-white/10 bg-[#0d1b1d]/90 p-3 sm:p-5 lg:order-1 lg:p-7" aria-label="Spillbrett">
             <div className="mb-5 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
               <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? (isPractice ? "Øvingen er i gang" : "Kartet fylles ut") : phase === "paused" ? "Runden er pauset" : "Runden er over"}</h2></div>
               <span key={answers.length} className="animate-[score-pop_.18s_ease-out] font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
@@ -346,21 +346,21 @@ export default function WorldQuiz() {
                         {phase === "finished" && <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"><p className="text-lg">{progressLabel} <span className="font-mono text-[#c5f06b]">{percent}%</span>{percent === 100 && <span className="ml-3 text-sm text-white/55">Fullført på <span className="font-mono text-[#c5f06b]">{formatDuration(seconds)}</span></span>}</p></div>}
           </section>
 
-          <aside className="flex flex-col border border-white/10 bg-[#101e20]/90 p-5 sm:p-6">
+          <aside className="order-1 flex flex-col border border-white/10 bg-[#101e20]/90 p-4 sm:p-6 lg:order-2">
             <div className="flex items-start justify-between">
-              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">{phase === "paused" ? "Pauset · tiden står stille" : "På klokka"}</p><p className={`mt-2 font-mono text-5xl tabular-nums tracking-[-.06em] ${remaining <= 10 && phase === "running" ? "motion-safe:animate-pulse text-[#ff6b52] drop-shadow-[0_0_12px_rgba(255,107,82,.45)]" : remaining <= 30 && phase === "running" ? "text-[#ff8d72]" : "text-[#f1efe4]"}`}>{phase === "finished" && percent === 100 ? formatDuration(seconds) : `${minutes}:${secs}`}</p></div>
+              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">{phase === "paused" ? "Pauset · tiden står stille" : "På klokka"}</p><p className={`mt-2 font-mono text-4xl tabular-nums tracking-[-.06em] sm:text-5xl ${remaining <= 10 && phase === "running" ? "motion-safe:animate-pulse text-[#ff6b52] drop-shadow-[0_0_12px_rgba(255,107,82,.45)]" : remaining <= 30 && phase === "running" ? "text-[#ff8d72]" : "text-[#f1efe4]"}`}>{phase === "finished" && percent === 100 ? formatDuration(seconds) : `${minutes}:${secs}`}</p></div>
               <div className="pt-1 text-right"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Funnet</p><p className="mt-1 font-mono text-xl text-[#c5f06b]">{answers.length}</p></div>
             </div>
             <div className="relative mt-4 h-2 bg-white/10"><div className="absolute inset-y-0 left-0 bg-[#c5f06b] transition-all duration-500" style={{ width: `${percent}%` }}/>{[25, 50, 75].map((mark) => <span key={mark} aria-hidden="true" className="absolute -top-0.5 h-3 w-px bg-[#081316]/80" style={{ left: `${mark}%` }}/>)}</div>
             <div className="mt-2 flex items-center justify-between text-[10px]"><span className="text-white/40">{percent < 100 ? `Neste mål · ${nextMilestone}% (${countriesToMilestone} land)` : "Alle land funnet"}</span>{phase === "running" && combo >= 3 && <span key={combo} className="animate-[pop_.22s_ease-out] rounded-full border border-[#c5f06b]/30 bg-[#c5f06b]/10 px-2.5 py-1 font-semibold tracking-[.12em] text-[#d7f6a2] shadow-[0_0_20px_rgba(197,240,107,.12)]">✦ {combo} PÅ RAD</span>}</div>
-            {phase === "running" ? <form onSubmit={submit} className="mt-7">
+            {phase === "running" ? <form onSubmit={submit} className="mt-4 sm:mt-7">
               <label htmlFor="country-guess" className="text-[10px] uppercase tracking-[.2em] text-white/45">Skriv et land · svar registreres automatisk</label>
               <div className="mt-2 flex border border-white/15 bg-[#071113] focus-within:border-[#c5f06b]/70">
                 <input ref={inputRef} id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="f.eks. Norge / Norway" className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25"/>
               </div>
-            </form> : <button onClick={phase === "paused" ? resume : start} className="mt-7 w-full bg-[#c5f06b] px-5 py-4 text-sm font-semibold text-[#081316] transition hover:bg-[#d6ff7d]">{phase === "ready" ? "Start quizzen" : phase === "paused" ? "Fortsett runden" : "Én runde til"} <span aria-hidden="true">↗</span></button>}
+            </form> : <button onClick={phase === "paused" ? resume : start} className="mt-4 w-full sm:mt-7 bg-[#c5f06b] px-5 py-4 text-sm font-semibold text-[#081316] transition hover:bg-[#d6ff7d]">{phase === "ready" ? "Start quizzen" : phase === "paused" ? "Fortsett runden" : "Én runde til"} <span aria-hidden="true">↗</span></button>}
             <p aria-live="polite" className={`mt-3 min-h-6 text-xs ${message.startsWith("Riktig") ? "text-[#c5f06b]" : "text-white/55"}`}>{message || progressLabel}</p>
-            <div className="mt-auto pt-8">
+            <div className="mt-auto pt-4 sm:pt-8">
               <div className="border-t border-white/10 pt-5"><div className="flex items-center justify-between text-xs"><span className="text-white/45">Framdrift</span><span className="font-mono text-white/75">{percent}%</span></div><div className="mt-2 h-1 bg-white/10"><div className="h-full bg-[#c5f06b] transition-all" style={{ width: `${percent}%` }}/></div></div>
               {phase === "running" && <div className="mt-5 flex gap-4"><button onClick={pause} className="text-xs text-[#c5f06b]/75 underline underline-offset-4 hover:text-[#c5f06b]">Ⅱ Pause</button><button onClick={() => setPhase("finished")} className="text-xs text-white/45 underline underline-offset-4 hover:text-white">Avslutt runden</button></div>}
             </div>
