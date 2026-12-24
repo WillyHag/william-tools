@@ -316,8 +316,8 @@ export default function WorldQuiz() {
           {phase === "running" && <span className="shrink-0 text-[10px] uppercase tracking-[.16em] text-[#c5f06b]">Skriv nå · ingen Enter</span>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <section ref={boardRef} className={`scroll-mt-28 border border-white/10 bg-[#0d1b1d]/90 p-3 sm:p-5 lg:scroll-mt-3 lg:p-7 ${phase === "running" ? "order-1" : "order-2 lg:order-1"}`} aria-label="Spillbrett">
-            <div className="mb-5 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
+          <section ref={boardRef} className={`-mx-3 scroll-mt-28 border-0 bg-transparent p-0 sm:mx-0 sm:border sm:border-white/10 sm:bg-[#0d1b1d]/90 sm:p-5 lg:scroll-mt-3 lg:p-7 ${phase === "running" ? "order-1" : "order-2 lg:order-1"}`} aria-label="Spillbrett">
+            <div className="mb-5 hidden items-end justify-between gap-4 border-b border-white/10 pb-4 lg:flex">
               <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? (isPractice ? "Øvingen er i gang" : "Kartet fylles ut") : phase === "paused" ? "Runden er pauset" : "Runden er over"}</h2></div>
               <span key={answers.length} className="animate-[score-pop_.18s_ease-out] font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
             </div>
