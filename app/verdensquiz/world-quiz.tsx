@@ -104,7 +104,7 @@ export default function WorldQuiz() {
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [phase]);
+  }, [phase, measureKeyboardInset]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
