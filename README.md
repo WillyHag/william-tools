@@ -25,3 +25,8 @@ npm run start
 ```
 
 The project uses Next.js App Router, React, and Tailwind CSS. Production deployments are managed through Vercel.
+
+
+## Map data
+
+Country outlines use the [World Atlas country dataset](https://github.com/topojson/world-atlas), derived from Natural Earth. The quiz fetches map outlines from jsDelivr.
