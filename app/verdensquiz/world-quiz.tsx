@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { continents, countries } from "../lib/countries";
 import WorldMap from "./world-map";
 
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 const labels: Record<string, string> = { "Africa": "AFRIKA", "Asia": "ASIA", "Europe": "EUROPA", "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", "Oceania": "OSEANIA" };
+type LeaderboardEntry = { name: string; mode: string; found: number; total: number; percent: number; seconds: number; createdAt: string };
 
 export default function WorldQuiz() {
   const [selection, setSelection] = useState<string>("World");
@@ -18,6 +19,13 @@ export default function WorldQuiz() {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [best, setBest] = useState<number | null>(null);
+  const [playerName, setPlayerName] = useState("");
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardNotice, setLeaderboardNotice] = useState("");
+  const [savingScore, setSavingScore] = useState(false);
+  const [scoreSaved, setScoreSaved] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const activeCountries = useMemo(() => selection === "World" ? countries : countries.filter((country) => country.continent === selection), [selection]);
   const found = new Set(answers);
@@ -31,6 +39,28 @@ export default function WorldQuiz() {
     setBest(value > 0 ? value : null);
   }, [bestKey]);
 
+  useEffect(() => {
+    if (phase !== "running") return;
+    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [phase]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLeaderboardLoading(true);
+    setLeaderboardNotice("");
+    fetch("/api/leaderboard?mode=" + encodeURIComponent(selection), { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Topplisten er ikke tilgjengelig.");
+        setLeaderboard(data.entries as LeaderboardEntry[]);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setLeaderboardNotice(error instanceof Error ? error.message : "Topplisten er ikke tilgjengelig.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setLeaderboardLoading(false); });
+    return () => controller.abort();
+  }, [selection]);
   useEffect(() => {
     if (phase !== "running" || startedAt === null) return;
     const interval = window.setInterval(() => {
@@ -59,11 +89,34 @@ export default function WorldQuiz() {
     setAnswers([]);
     setGuess("");
     setMessage("");
+    setScoreSaved(false);
+    setLeaderboardNotice("");
     setSeconds(0);
     setStartedAt(Date.now());
     setPhase("running");
   }
 
+  async function saveScore(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingScore || !playerName.trim()) return;
+    setSavingScore(true);
+    setLeaderboardNotice("");
+    try {
+      const response = await fetch("/api/leaderboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: playerName.trim(), mode: selection, found: answers.length, total: activeCountries.length, seconds }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Kunne ikke lagre resultatet.");
+      setLeaderboard(data.entries as LeaderboardEntry[]);
+      setScoreSaved(true);
+    } catch (error) {
+      setLeaderboardNotice(error instanceof Error ? error.message : "Kunne ikke lagre resultatet.");
+    } finally {
+      setSavingScore(false);
+    }
+  }
   function canContinueCountryName(value: string, currentCountryId: string) {
     return activeCountries.some((country) => country.id !== currentCountryId && [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name).startsWith(value)));
   }
@@ -149,7 +202,13 @@ export default function WorldQuiz() {
           </div>
         </div>
 
-        <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="mt-5 flex flex-col items-start justify-between gap-3 border border-[#c5f06b]/25 bg-[#c5f06b]/[.06] px-4 py-3 sm:flex-row sm:items-center">
+          <p className="text-xs text-white/60">{phase === "ready" ? "Klar? Skriv landene så snart runden starter." : phase === "running" ? "Quizzen er i gang — skriv svarene med én gang." : "Runden er ferdig. Spill igjen eller legg resultatet på topplisten."}</p>
+          {phase === "ready" && <button onClick={start} className="shrink-0 bg-[#c5f06b] px-6 py-3 text-sm font-semibold text-[#081316] transition hover:bg-[#d6ff7d]">Start quizzen <span aria-hidden="true">↗</span></button>}
+          {phase === "running" && <span className="shrink-0 text-[10px] uppercase tracking-[.16em] text-[#c5f06b]">Skriv nå · ingen Enter</span>}
+          {phase === "finished" && <button onClick={start} className="shrink-0 bg-[#c5f06b] px-5 py-3 text-sm font-semibold text-[#081316]">Spill igjen ↗</button>}
+        </div>
+        <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section className="border border-white/10 bg-[#0d1b1d]/90 p-5 sm:p-7" aria-label="Spillbrett">
             <div className="mb-5 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
               <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? "Kartet fylles ut" : "Runden er over"}</h2></div>
@@ -168,8 +227,7 @@ export default function WorldQuiz() {
                 </section>;
               })}
             </div>
-            {phase === "ready" && <div className="mt-5 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-5 sm:flex-row sm:items-center"><p className="max-w-lg text-sm leading-6 text-white/55">Finn så mange land du klarer før klokka stopper. Svar godtas på norsk og engelsk, inkludert noen vanlige kortformer.</p><button onClick={start} className="shrink-0 bg-[#c5f06b] px-6 py-3 text-sm font-semibold text-[#081316] transition hover:bg-[#d6ff7d]">Start quizzen <span aria-hidden="true">↗</span></button></div>}
-            {phase === "finished" && <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"><p className="text-lg">{progressLabel} <span className="font-mono text-[#c5f06b]">{percent}%</span></p><button onClick={start} className="bg-[#c5f06b] px-5 py-3 text-sm font-semibold text-[#081316]">Spill igjen ↗</button></div>}
+                        {phase === "finished" && <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"><p className="text-lg">{progressLabel} <span className="font-mono text-[#c5f06b]">{percent}%</span></p></div>}
           </section>
 
           <aside className="flex flex-col border border-white/10 bg-[#101e20]/90 p-5 sm:p-6">
@@ -181,7 +239,7 @@ export default function WorldQuiz() {
             <form onSubmit={submit} className="mt-7">
               <label htmlFor="country-guess" className="text-[10px] uppercase tracking-[.2em] text-white/45">Skriv et land · svar registreres automatisk</label>
               <div className="mt-2 flex border border-white/15 bg-[#071113] focus-within:border-[#c5f06b]/70">
-                <input id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} disabled={phase !== "running"} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder={phase === "running" ? "f.eks. Norge / Norway" : "Start en runde først"} className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25 disabled:opacity-50"/>
+                <input ref={inputRef} id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} disabled={phase !== "running"} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder={phase === "running" ? "f.eks. Norge / Norway" : "Start en runde først"} className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25 disabled:opacity-50"/>
                 
               </div>
             </form>
@@ -192,6 +250,21 @@ export default function WorldQuiz() {
             </div>
           </aside>
         </div>
+        {phase === "finished" && <section className="mt-5 border border-white/10 bg-[#101e20]/90 p-5 sm:p-7">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-4">
+            <div><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Global toppliste · {selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="mt-2 text-3xl font-medium tracking-[-.05em]">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-white/45">Navn og resultat vises for alle som spiller.</p></div>
+            <span className="font-mono text-3xl text-[#c5f06b]">{percent}%</span>
+          </div>
+          <form onSubmit={saveScore} className="mt-5 flex flex-col gap-2 sm:flex-row">
+            <label className="sr-only" htmlFor="leaderboard-name">Navn på topplisten</label>
+            <input id="leaderboard-name" maxLength={24} value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="Skriv navnet ditt" className="min-w-0 flex-1 border border-white/15 bg-[#071113] px-3 py-3 text-sm outline-none placeholder:text-white/30 focus:border-[#c5f06b]/70"/>
+            <button type="submit" disabled={savingScore || scoreSaved || !playerName.trim()} className="bg-[#c5f06b] px-5 py-3 text-sm font-semibold text-[#081316] disabled:opacity-40">{scoreSaved ? "Resultat lagt til ✓" : savingScore ? "Lagrer…" : "Legg til resultat"}</button>
+          </form>
+          {leaderboardNotice && <p role="status" className="mt-3 text-xs text-[#ffad99]">{leaderboardNotice}</p>}
+          <div className="mt-6 border-t border-white/10">
+            {leaderboardLoading ? <p className="py-5 text-sm text-white/45">Laster topplisten…</p> : leaderboard.length ? leaderboard.slice(0, 20).map((entry, index) => <div key={entry.name + entry.createdAt + index} className="grid grid-cols-[30px_1fr_auto] items-center gap-3 border-b border-white/[.07] py-3 text-sm"><span className="font-mono text-white/35">{String(index + 1).padStart(2, "0")}</span><span className="truncate">{entry.name}<small className="ml-2 text-[10px] text-white/35">{entry.found}/{entry.total} land</small></span><span className="font-mono tabular-nums text-[#c5f06b]">{entry.percent}%</span></div>) : !leaderboardNotice && <p className="py-5 text-sm text-white/45">Ingen resultater ennå. Bli den første på lista!</p>}
+          </div>
+        </section>}
         <p className="mt-5 text-center text-[10px] tracking-[.12em] text-white/30">COUNTRIES · 195 · NORWEGIAN + ENGLISH · WILLIAM TOOLS</p>
       </section>
       <style jsx global>{`@keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }`}</style>
