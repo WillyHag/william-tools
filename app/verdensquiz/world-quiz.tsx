@@ -27,7 +27,7 @@ export default function WorldQuiz() {
 
   useEffect(() => {
     const value = Number(window.localStorage.getItem(bestKey));
-    if (value > 0) setBest(value);
+    setBest(value > 0 ? value : null);
   }, [bestKey]);
 
   useEffect(() => {
