@@ -383,7 +383,7 @@ export default function WorldQuiz() {
             {leaderboardLoading ? <p className="py-5 text-sm text-white/45">Laster topplisten…</p> : leaderboard.length ? leaderboard.slice(0, 20).map((entry, index) => <div key={entry.name + entry.createdAt + index} className="grid grid-cols-[30px_1fr_auto] items-center gap-3 border-b border-white/[.07] py-3 text-sm"><span className="font-mono text-white/35">{String(index + 1).padStart(2, "0")}</span><span className="truncate">{entry.name}<small className="ml-2 text-[10px] text-white/35">{entry.found}/{entry.total} land{entry.percent === 100 ? ` · ${formatDuration(entry.seconds)}` : ""}</small></span><span className="font-mono tabular-nums text-[#c5f06b]">{entry.percent}%</span></div>) : !leaderboardNotice && <p className="py-5 text-sm text-white/45">Ingen resultater ennå. Bli den første på lista!</p>}
           </div>
         </section>}
-        <p className="mt-5 text-center text-[10px] tracking-[.12em] text-white/30">COUNTRIES · ${countries.length} · NORWEGIAN + ENGLISH · WILLIAM TOOLS</p>
+        <p className="mt-5 text-center text-[10px] tracking-[.12em] text-white/30">COUNTRIES · {countries.length} · NORWEGIAN + ENGLISH · WILLIAM TOOLS</p>
       </section>
       <style jsx global>{`@keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
         @keyframes score-pop { 0% { transform: scale(.82); color: #c5f06b; } 100% { transform: scale(1); } }
