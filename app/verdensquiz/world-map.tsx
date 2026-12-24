@@ -1,0 +1,40 @@
+"use client";
+import { useEffect, useState } from "react";
+import { countries, type Country } from "../lib/countries";
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+type Geo={type:string;arcs:unknown;properties?:{name?:string}};
+type Topo={arcs:number[][][];transform:{scale:[number,number];translate:[number,number]};objects:{countries:{geometries:Geo[]}}};
+type Shape={id:string|null;name:string;d:string};
+const mapAliases:Record<string,string>={"united states of america":"United States","dem rep congo":"Democratic Republic of the Congo","central african rep":"Central African Republic","eq guinea":"Equatorial Guinea","s sudan":"South Sudan","bosnia and herz":"Bosnia and Herzegovina","macedonia":"North Macedonia","solomon is":"Solomon Islands"};
+function pathsFrom(top:Topo):Shape[] {
+  const scale=top.transform?.scale??[1,1], translate=top.transform?.translate??[0,0], cache=new Map<number,Array<[number,number]>>();
+  const getArc=(ref:number):Array<[number,number]>=>{const rev=ref<0, i=rev?~ref:ref;let pts=cache.get(i);if(!pts){let x=0,y=0;pts=top.arcs[i].map(([dx,dy])=>{x+=dx;y+=dy;return [x*scale[0]+translate[0],y*scale[1]+translate[1]] as [number,number]});cache.set(i,pts)}return rev?[...pts].reverse():pts};
+  const lookup=new Map<string,string>();
+  countries.forEach(c=>[c.english,c.norwegian,...(c.aliases??[])].forEach(n=>lookup.set(norm(n),c.id)));
+  return top.objects.countries.geometries.flatMap((g,index)=>{
+    const name=g.properties?.name??"Land";if(name==="Antarctica"||name==="Fr. S. Antarctic Lands"||name==="N. Cyprus")return [];
+    const key=norm(name), id=lookup.get(key)??lookup.get(norm(mapAliases[key]??""));
+    const polys=(g.type==="Polygon"?[g.arcs]:g.arcs) as number[][][];
+    const d=polys.flatMap(poly=>poly.map(ring=>{
+      const points:Array<[number,number]>=[];ring.forEach((ref,n)=>{const a=getArc(ref);points.push(...(n?a.slice(1):a))});
+      if(!points.length)return "";let out="",prev=points[0][0];
+      points.forEach(([lon,lat],n)=>{const x=(lon+180)/360*1000,y=(90-lat)/180*500;if(!n)out+="M"+x.toFixed(1)+","+y.toFixed(1);else if(Math.abs(lon-prev)>180)out+="Z M"+x.toFixed(1)+","+y.toFixed(1);else out+="L"+x.toFixed(1)+","+y.toFixed(1);prev=lon});
+      return out+"Z";
+    })).join("");
+    return d?[{id:id??null,name,d}]:[];
+  });
+}
+export default function WorldMap({activeCountries,found}:{activeCountries:Country[];found:Set<string>}) {
+  const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
+  useEffect(()=>{const c=new AbortController();fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",{signal:c.signal}).then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Topo>}).then(data=>{setShapes(pathsFrom(data));setStatus("ready")}).catch(()=>{if(!c.signal.aborted)setStatus("error")});return()=>c.abort()},[]);
+  const active=new Set(activeCountries.map(c=>c.id));
+  return <div className="mt-5 overflow-hidden border border-white/10 bg-[#081416]">
+    <div className="flex justify-between border-b border-white/10 px-3 py-2 text-[9px] uppercase tracking-[.18em] text-white/45"><span>Verdenskart · 195 land</span><span className="text-[#c5f06b]/80">{status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"}</span></div>
+    <svg viewBox="0 0 1000 500" role="img" aria-label="Verdenskart der landene fylles inn når du finner dem" className="block h-auto w-full">
+      <defs><pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#a7c1a4" strokeOpacity=".06"/></pattern></defs>
+      <rect width="1000" height="500" fill="#081416"/><rect width="1000" height="500" fill="url(#atlas-grid)"/><path d="M0 250H1000M500 0V500" stroke="#c5f06b" strokeOpacity=".08" strokeDasharray="3 8"/>
+      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),c=s.id?countries.find(x=>x.id===s.id):undefined;return <path key={s.name+i} d={s.d} fill={hit?"#c5f06b":on?"#20434a":"#101f22"} stroke={on?"#5e8580":"#26383a"} strokeWidth=".9" strokeLinejoin="round" opacity={on?1:.48} className="transition-colors duration-300"><title>{c?c.norwegian+" / "+c.english:s.name}</title></path>})}
+    </svg>
+    {status==="error"&&<p className="border-t border-white/10 px-3 py-2 text-[10px] text-[#ffad99]">Kartdata kunne ikke lastes. Prøv å oppdatere siden.</p>}
+  </div>;
+}
