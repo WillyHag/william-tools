@@ -255,6 +255,7 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
   const [amount, setAmount] = useState(initial?.amount.toString() ?? "");
   const [category, setCategory] = useState<Category>(initial?.category ?? "Annet");
   const [date, setDate] = useState(initial?.date ?? new Date().toISOString().slice(0, 10));
+  const [recurring, setRecurring] = useState(initial?.recurring ?? false);
   const [error, setError] = useState("");
 
   const handleSubmit = () => {
@@ -269,6 +270,7 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
       amount: amt,
       category,
       date,
+      recurring,
     });
     onClose();
   };
@@ -311,6 +313,18 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
           ))}
         </select>
       </div>
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#171916]/10 bg-white/50 px-4 py-3">
+        <input
+          type="checkbox"
+          checked={recurring}
+          onChange={(e) => setRecurring(e.target.checked)}
+          className="mt-1 h-4 w-4 accent-[#52654B]"
+        />
+        <span>
+          <span className="block text-sm font-medium text-[#41463E]">Fast utgift hver måned</span>
+          <span className="mt-0.5 block text-xs leading-5 text-[#73786E]">For eksempel husleie eller abonnement.</span>
+        </span>
+      </label>
       <div>
         <label htmlFor="expense-date" className="mb-1.5 block text-sm font-medium text-[#60665C]">Dato (merknad)</label>
         <input
@@ -792,7 +806,7 @@ export default function BudgetPage() {
                 icon="📤"
                 label="Utgifter"
                 value={formatKr(totalExpenses)}
-                sub={`${data.expenses.length} poster`}
+                sub={`${data.expenses.length} månedsbeløp`}
                 color="#B24736"
               />
               <StatCard
@@ -966,6 +980,7 @@ export default function BudgetPage() {
                         {e.category}
                       </span>
                       <span>{formatDate(e.date)}</span>
+                      {e.recurring && <span className="rounded-full bg-[#52654B]/10 px-1.5 py-0.5 text-[#52654B]">Fast hver måned</span>}
                     </div>
                   </div>
                   <div className="text-right">
