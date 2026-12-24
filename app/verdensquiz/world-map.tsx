@@ -118,7 +118,7 @@ export default function WorldMap({activeCountries,found,language,scope}:{activeC
   }
   const active=new Set(activeCountries.map(c=>c.id));
   return <div className="mt-2 overflow-hidden border border-white/10 bg-[#081416] sm:mt-5">
-    <div className="flex items-center justify-between gap-2 border-b border-white/10 px-2 py-2 text-[9px] uppercase tracking-[.12em] text-white/45 sm:flex-wrap sm:gap-2 sm:px-3 sm:text-[.18em]">
+    <div className="flex items-center justify-between gap-2 border-b border-white/10 px-2 py-2 text-[9px] uppercase tracking-[.12em] text-white/45 sm:flex-wrap sm:gap-2 sm:px-3 sm:tracking-[.18em]">
       <span className="hidden sm:inline">Verdenskart · {countries.length} land · dobbeltklikk for å zoome</span>
       <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">
         <span className="mr-1 font-mono normal-case tracking-normal text-white/60">{Math.round(1000/view.width)}%</span>
