@@ -35,7 +35,7 @@ export function isInContinent(country: Country, continent: string): boolean {
 
 export const continents: Array<{ id: Continent | "World"; label: string; norwegian: string; symbol: string }> = [
   { id: "World", label: "Hele verden", norwegian: "Alle land", symbol: "◎" },
-  { id: "Africa", label: "Africa", norwegian: "Afrika", symbol: "✳" },
+  { id: "Africa", label: "Africa", norwegian: "Afrika", symbol: "✣" },
   { id: "Asia", label: "Asia", norwegian: "Asia", symbol: "◈" },
   { id: "Europe", label: "Europe", norwegian: "Europa", symbol: "✦" },
   { id: "North America", label: "North America", norwegian: "Nord-Amerika", symbol: "◌" },
