@@ -117,16 +117,16 @@ export default function WorldMap({activeCountries,found,language,scope}:{activeC
     zoomBy(0.65,focusX,focusY);
   }
   const active=new Set(activeCountries.map(c=>c.id));
-  return <div className="mt-5 overflow-hidden border border-white/10 bg-[#081416]">
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 text-[9px] uppercase tracking-[.18em] text-white/45">
-      <span>Verdenskart · {countries.length} land · dobbeltklikk for å zoome</span>
-      <div className="flex items-center gap-1.5">
+  return <div className="mt-2 overflow-hidden border border-white/10 bg-[#081416] sm:mt-5">
+    <div className="flex items-center justify-between gap-2 border-b border-white/10 px-2 py-2 text-[9px] uppercase tracking-[.12em] text-white/45 sm:flex-wrap sm:gap-2 sm:px-3 sm:text-[.18em]">
+      <span className="hidden sm:inline">Verdenskart · {countries.length} land · dobbeltklikk for å zoome</span>
+      <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">
         <span className="mr-1 font-mono normal-case tracking-normal text-white/60">{Math.round(1000/view.width)}%</span>
-        <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width<=180} aria-label="Zoom inn på kartet" className="h-7 w-7 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35">+</button>
-        <button type="button" onClick={()=>zoomBy(1.25)} disabled={view.width>=1000} aria-label="Zoom ut på kartet" className="h-7 w-7 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35">−</button>
+        <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width<=180} aria-label="Zoom inn på kartet" className="h-8 w-8 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35 sm:h-7 sm:w-7">+</button>
+        <button type="button" onClick={()=>zoomBy(1.25)} disabled={view.width>=1000} aria-label="Zoom ut på kartet" className="h-8 w-8 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35 sm:h-7 sm:w-7">−</button>
         <button type="button" onClick={()=>setView({x:0,y:0,width:1000,height:500})} disabled={view.width===1000} className="ml-1 border border-white/15 px-2 py-1 text-[8px] text-white/60 hover:border-white/40 hover:text-white disabled:opacity-35">Nullstill</button>
+        <span className="ml-2 hidden text-[#c5f06b]/80 sm:inline">{status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"}</span>
       </div>
-      <span className="text-[#c5f06b]/80">{status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"}</span>
     </div>
     <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role="img" aria-label="Verdenskart som kan zoomes og flyttes" onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan} onWheel={wheelZoom} onDoubleClick={doubleClickZoom} className={"block h-auto w-full select-none touch-none "+(dragging?"cursor-grabbing":"cursor-grab")}>
       <defs><linearGradient id="map-atmosphere" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#12282a"/><stop offset="100%" stopColor="#071113"/></linearGradient><filter id="country-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#a7c1a4" strokeOpacity=".06"/></pattern></defs>
