@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { continents, countries, isInContinent } from "../lib/countries";
 import WorldMap from "./world-map";
@@ -80,6 +80,14 @@ export default function WorldQuiz() {
     setBestTime(time > 0 ? time : null);
   }, [bestKey]);
 
+  const measureKeyboardInset = useCallback(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
+    const inset = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
+    setKeyboardInset(inset > 100 ? inset : 0);
+  }, []);
+
   useEffect(() => {
     if (phase !== "running") {
       setKeyboardInset(0);
@@ -90,30 +98,27 @@ export default function WorldQuiz() {
       if (mobile) {
         boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         mobileInputRef.current?.focus({ preventScroll: true });
+        window.setTimeout(measureKeyboardInset, 80);
       } else {
         inputRef.current?.focus();
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [phase]);
+  }, [phase, measureKeyboardInset]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const updateInset = () => {
-      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      setKeyboardInset(inset > 100 ? inset : 0);
-    };
-    updateInset();
-    viewport.addEventListener("resize", updateInset);
-    viewport.addEventListener("scroll", updateInset);
-    window.addEventListener("resize", updateInset);
+    measureKeyboardInset();
+    viewport.addEventListener("resize", measureKeyboardInset);
+    viewport.addEventListener("scroll", measureKeyboardInset);
+    window.addEventListener("resize", measureKeyboardInset);
     return () => {
-      viewport.removeEventListener("resize", updateInset);
-      viewport.removeEventListener("scroll", updateInset);
-      window.removeEventListener("resize", updateInset);
+      viewport.removeEventListener("resize", measureKeyboardInset);
+      viewport.removeEventListener("scroll", measureKeyboardInset);
+      window.removeEventListener("resize", measureKeyboardInset);
     };
-  }, []);
+  }, [measureKeyboardInset]);
 
   useEffect(() => {
     if (isPractice || !dailyDate && selection === "Daily") {
@@ -402,7 +407,7 @@ export default function WorldQuiz() {
           <div className="mx-auto flex max-w-3xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center justify-between text-[10px]"><label htmlFor="country-guess-mobile" className="truncate text-white/55">Land · svar registreres automatisk</label><span className="shrink-0 font-mono text-[#c5f06b]">{answers.length}/{activeCountries.length} · {minutes}:{secs}</span></div>
-              <input ref={mobileInputRef} id="country-guess-mobile" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="Norge / Norway" className="w-full border border-white/15 bg-[#071113] px-3 py-3 text-base outline-none focus:border-[#c5f06b]/70 placeholder:text-white/25"/>
+              <input ref={mobileInputRef} id="country-guess-mobile" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="Norge / Norway" onFocus={() => window.setTimeout(measureKeyboardInset, 80)} className="w-full border border-white/15 bg-[#071113] px-3 py-3 text-base outline-none focus:border-[#c5f06b]/70 placeholder:text-white/25"/>
             </div>
             <button type="button" onClick={pause} className="mt-5 min-h-11 shrink-0 border border-[#c5f06b]/35 px-3 text-xs text-[#c5f06b]">Ⅱ Pause</button>
           </div>
