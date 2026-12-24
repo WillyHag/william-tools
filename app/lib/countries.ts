@@ -18,9 +18,9 @@ const rows: Array<[Continent, string, string, string?]> = [
   ["Oceania","Australia","Australia"],["Oceania","Fiji","Fiji"],["Oceania","Kiribati","Kiribati"],["Oceania","Marshall Islands","Marshalløyene"],["Oceania","Federated States of Micronesia","Mikronesia","Micronesia"],["Oceania","Nauru","Nauru"],["Oceania","New Zealand","New Zealand"],["Oceania","Palau","Palau"],["Oceania","Papua New Guinea","Papua Ny-Guinea"],["Oceania","Samoa","Samoa"],["Oceania","Solomon Islands","Salomonøyene","Solomon Is."],["Oceania","Tonga","Tonga"],["Oceania","Tuvalu","Tuvalu"],["Oceania","Vanuatu","Vanuatu"],
 ];
 
-export const crossContinental: Record<string, Continent[]> = { Russia: ["Asia"], "Türkiye": ["Europe"] };
+const crossContinental: Record<string, Continent[]> = { Russia: ["Asia"], "Türkiye": ["Europe"] };
 
-const countries: Country[] = rows.map(([continent, english, norwegian, extra = ""]) => ({
+export const countries: Country[] = rows.map(([continent, english, norwegian, extra = ""]) => ({
   id: english.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
   continent,
   additionalContinents: crossContinental[english] ?? [],
