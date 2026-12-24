@@ -82,8 +82,8 @@ export default function WorldMap({activeCountries,found}:{activeCountries:Countr
       <span>Verdenskart · 195 land</span>
       <div className="flex items-center gap-1.5">
         <span className="mr-1 font-mono normal-case tracking-normal text-white/60">{Math.round(1000/view.width)}%</span>
-        <button type="button" onClick={()=>zoomBy(1.25)} disabled={view.width<=180} aria-label="Zoom inn på kartet" className="h-7 w-7 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35">+</button>
-        <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width>=1000} aria-label="Zoom ut på kartet" className="h-7 w-7 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35">−</button>
+        <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width<=180} aria-label="Zoom inn på kartet" className="h-7 w-7 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35">+</button>
+        <button type="button" onClick={()=>zoomBy(1.25)} disabled={view.width>=1000} aria-label="Zoom ut på kartet" className="h-7 w-7 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35">−</button>
         <button type="button" onClick={()=>setView({x:0,y:0,width:1000,height:500})} disabled={view.width===1000} className="ml-1 border border-white/15 px-2 py-1 text-[8px] text-white/60 hover:border-white/40 hover:text-white disabled:opacity-35">Nullstill</button>
       </div>
       <span className="text-[#c5f06b]/80">{status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"}</span>
