@@ -255,6 +255,7 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
   const [amount, setAmount] = useState(initial?.amount.toString() ?? "");
   const [category, setCategory] = useState<Category>(initial?.category ?? "Annet");
   const [date, setDate] = useState(initial?.date ?? new Date().toISOString().slice(0, 10));
+  const [recurring, setRecurring] = useState(initial?.recurring ?? false);
   const [error, setError] = useState("");
 
   const handleSubmit = () => {
@@ -269,6 +270,7 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
       amount: amt,
       category,
       date,
+      recurring,
     });
     onClose();
   };
@@ -311,6 +313,18 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
           ))}
         </select>
       </div>
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#171916]/10 bg-white/50 px-4 py-3">
+        <input
+          type="checkbox"
+          checked={recurring}
+          onChange={(e) => setRecurring(e.target.checked)}
+          className="mt-1 h-4 w-4 accent-[#52654B]"
+        />
+        <span>
+          <span className="block text-sm font-medium text-[#41463E]">Fast utgift hver måned</span>
+          <span className="mt-0.5 block text-xs leading-5 text-[#73786E]">For eksempel husleie eller abonnement.</span>
+        </span>
+      </label>
       <div>
         <label htmlFor="expense-date" className="mb-1.5 block text-sm font-medium text-[#60665C]">Dato (merknad)</label>
         <input
@@ -485,6 +499,12 @@ function generateInsights(data: BudgetData): { icon: string; text: string; type:
     const [topCat, topAmt] = sortedCats[0];
     const pct = totalExp > 0 ? ((topAmt / totalExp) * 100).toFixed(0) : "0";
     insights.push({ icon: "📊", text: `${topCat} er din største utgiftspost (${pct}% av totalen, ${formatKr(topAmt)}/mnd).`, type: "info" });
+  }
+
+  const recurringTotal = data.expenses.filter((expense) => expense.recurring).reduce((sum, expense) => sum + expense.amount, 0);
+  if (recurringTotal > 0) {
+    const recurringShare = totalExp > 0 ? Math.round((recurringTotal / totalExp) * 100) : 0;
+    insights.push({ icon: "↻", text: `Faste poster er ${formatKr(recurringTotal)} per måned (${recurringShare}% av registrerte utgifter).`, type: "info" });
   }
 
   // Housing ratio
@@ -792,7 +812,7 @@ export default function BudgetPage() {
                 icon="📤"
                 label="Utgifter"
                 value={formatKr(totalExpenses)}
-                sub={`${data.expenses.length} poster`}
+                sub={`${data.expenses.length} månedsbeløp`}
                 color="#B24736"
               />
               <StatCard
@@ -860,7 +880,7 @@ export default function BudgetPage() {
 
           <div className="rounded-2xl border border-[#171916]/10 bg-white/60 p-6 lg:col-span-3">
             <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-[#60665C]">Slik leser du oversikten</h2>
-            <p className="text-sm leading-6 text-[#60665C]">Alle postene summeres som månedsbeløp. Datoen er kun en merknad på posten. Her vises ikke historiske kontobevegelser eller bankdata.</p>
+            <p className="text-sm leading-6 text-[#60665C]">Alle postene summeres som månedsbeløp. Marker faste kostnader som gjentas hver måned. Datoen er kun en merknad på posten; her vises ikke historiske kontobevegelser eller bankdata.</p>
           </div>
               </div>
             </div>
@@ -966,6 +986,7 @@ export default function BudgetPage() {
                         {e.category}
                       </span>
                       <span>{formatDate(e.date)}</span>
+                      {e.recurring && <span className="rounded-full bg-[#52654B]/10 px-1.5 py-0.5 text-[#52654B]">Fast hver måned</span>}
                     </div>
                   </div>
                   <div className="text-right">
