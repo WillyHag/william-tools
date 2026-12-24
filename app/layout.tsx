@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     default: "William Hagen · Verktøy",
     template: "%s · William Hagen",
   },
-  description: "Små verktøy for bedre oversikt over hverdagsøkonomi og investeringer.",
+  description: "Nyttige verktøy, små eksperimenter og litt lek laget av William Hagen.",
 };
 
 export default function RootLayout({
