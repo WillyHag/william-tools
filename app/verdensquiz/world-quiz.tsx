@@ -64,7 +64,23 @@ export default function WorldQuiz() {
     setPhase("running");
   }
 
-  function handleGuessChange(value: string) {\n    setGuess(value);\n    if (phase !== "running") return;\n    const normalized = normalize(value);\n    if (!normalized) return;\n    const match = activeCountries.find((country) => [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name) === normalized));\n    if (!match) return;\n    if (answers.includes(match.id)) {\n      setMessage(match.norwegian + " er allerede med!");\n      setGuess("");\n      return;\n    }\n    setAnswers((current) => current.includes(match.id) ? current : [...current, match.id]);\n    setMessage("Riktig! " + match.norwegian + " ✦");\n    setGuess("");\n  }\n  function submit(event: FormEvent<HTMLFormElement>) {
+  function handleGuessChange(value: string) {
+    setGuess(value);
+    if (phase !== "running") return;
+    const normalized = normalize(value);
+    if (!normalized) return;
+    const match = activeCountries.find((country) => [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name) === normalized));
+    if (!match) return;
+    if (answers.includes(match.id)) {
+      setMessage(match.norwegian + " er allerede med!");
+      setGuess("");
+      return;
+    }
+    setAnswers((current) => current.includes(match.id) ? current : [...current, match.id]);
+    setMessage("Riktig! " + match.norwegian + " ✦");
+    setGuess("");
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (phase !== "running") return;
     const value = normalize(guess);
