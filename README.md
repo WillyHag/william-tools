@@ -30,3 +30,8 @@ The project uses Next.js App Router, React, and Tailwind CSS. Production deploym
 ## Map data
 
 Country outlines use the [World Atlas country dataset](https://github.com/topojson/world-atlas), derived from Natural Earth. The quiz fetches map outlines from jsDelivr.
+
+
+## Global quiz leaderboard
+
+The world quiz leaderboard uses Upstash Redis. Connect an Upstash Redis database to the Vercel project through the Vercel Marketplace. The route reads `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, and also supports Vercel Marketplace `KV_REST_API_URL` and `KV_REST_API_TOKEN` variables.
