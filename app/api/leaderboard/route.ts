@@ -13,6 +13,10 @@ const totals: Record<string, number> = {
   "South America": 12,
   Oceania: 14,
 };
+function expectedTotal(mode: string): number | null {
+  if (Object.hasOwn(totals, mode)) return totals[mode];
+  return /^Daily-\d{4}-\d{2}-\d{2}$/.test(mode) ? 30 : null;
+}
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
 
@@ -36,7 +40,7 @@ function errorResponse(error: unknown) {
 
 export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode") ?? "World";
-  if (!(mode in totals)) return NextResponse.json({ error: "Ukjent quizmodus." }, { status: 400 });
+  if (expectedTotal(mode) === null) return NextResponse.json({ error: "Ukjent quizmodus." }, { status: 400 });
   try {
     const result = await command(["zrevrange", "william:world-quiz:" + mode, "0", "19", "withscores"]);
     const values = Array.isArray(result) ? result.map(String) : [];
@@ -62,7 +66,8 @@ export async function POST(request: NextRequest) {
     const found = Number(body.found);
     const total = Number(body.total);
     const seconds = Number(body.seconds);
-    if (!(mode in totals) || total !== totals[mode]) {
+    const expected = expectedTotal(mode);
+    if (expected === null || total !== expected) {
       return NextResponse.json({ error: "Quizmodusen stemmer ikke." }, { status: 400 });
     }
     if (!name || name.length > 24 || /[^\p{L}\p{N} ._'’\-]/u.test(name)) {
