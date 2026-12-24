@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const totals: Record<string, number> = {
   World: 197,
   Africa: 54,
-  Asia: 48,
+  Asia: 49,
   Europe: 47,
   "North America": 23,
   "South America": 12,
