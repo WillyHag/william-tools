@@ -211,8 +211,8 @@ export default function WorldQuiz() {
       <div className="pointer-events-none fixed -right-40 -top-48 h-[560px] w-[560px] rounded-full bg-[#365f53]/20 blur-[100px]" />
       <header className="relative z-10 mx-auto flex min-h-[76px] w-[min(100%-36px,1180px)] items-center justify-between border-b border-white/10">
         <Link href="/" className="text-sm font-semibold tracking-[-.04em]">WILLIAM<span className="text-[#c5f06b]">TOOLS</span></Link>
-        <span className="text-[10px] uppercase tracking-[.22em] text-white/45">Geography arcade · 01</span>
-        <Link href="/" className="text-xs text-white/65 underline underline-offset-4">Tilbake</Link>
+        <span className="hidden text-[10px] uppercase tracking-[.22em] text-white/45 sm:inline">Geography arcade · 01</span>
+        <nav className="flex items-center gap-4 text-xs"><Link href="/verdensquiz/toppliste" className="text-[#c5f06b] underline underline-offset-4">Toppliste</Link><Link href="/" className="text-white/65 underline underline-offset-4">Tilbake</Link></nav>
       </header>
 
       <section className="relative z-10 mx-auto w-[min(100%-36px,1180px)] pb-12 pt-10 sm:pt-16">
@@ -238,10 +238,8 @@ export default function WorldQuiz() {
         </div>
 
         <div className="mt-5 flex flex-col items-start justify-between gap-3 border border-[#c5f06b]/25 bg-[#c5f06b]/[.06] px-4 py-3 sm:flex-row sm:items-center">
-          <p className="text-xs text-white/60">{phase === "ready" ? "Klar? Skriv landene så snart runden starter." : phase === "running" ? "Quizzen er i gang — skriv svarene med én gang." : "Runden er ferdig. Spill igjen eller legg resultatet på topplisten."}</p>
-          {phase === "ready" && <button onClick={start} className="shrink-0 bg-[#c5f06b] px-6 py-3 text-sm font-semibold text-[#081316] transition hover:bg-[#d6ff7d]">Start quizzen <span aria-hidden="true">↗</span></button>}
+          <p className="text-xs text-white/60">{phase === "ready" ? "Start når du er klar. Svarfeltet åpnes automatisk." : phase === "running" ? "Quizzen er i gang — skriv svarene med én gang." : "Runden er ferdig. Se hva du manglet, eller ta én runde til."}</p>
           {phase === "running" && <span className="shrink-0 text-[10px] uppercase tracking-[.16em] text-[#c5f06b]">Skriv nå · ingen Enter</span>}
-          {phase === "finished" && <button onClick={start} className="shrink-0 bg-[#c5f06b] px-5 py-3 text-sm font-semibold text-[#081316]">Én runde til ↗</button>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section className="border border-white/10 bg-[#0d1b1d]/90 p-5 sm:p-7" aria-label="Spillbrett">
@@ -290,13 +288,12 @@ export default function WorldQuiz() {
               <div className="pt-1 text-right"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Funnet</p><p className="mt-1 font-mono text-xl text-[#c5f06b]">{answers.length}</p></div>
             </div>
             <div className="mt-4 h-1 overflow-hidden bg-white/10"><div className="h-full bg-[#c5f06b] transition-all duration-500" style={{ width: `${percent}%` }}/></div>
-            <form onSubmit={submit} className="mt-7">
+            {phase === "running" ? <form onSubmit={submit} className="mt-7">
               <label htmlFor="country-guess" className="text-[10px] uppercase tracking-[.2em] text-white/45">Skriv et land · svar registreres automatisk</label>
               <div className="mt-2 flex border border-white/15 bg-[#071113] focus-within:border-[#c5f06b]/70">
-                <input ref={inputRef} id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} disabled={phase !== "running"} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder={phase === "running" ? "f.eks. Norge / Norway" : "Start en runde først"} className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25 disabled:opacity-50"/>
-                
+                <input ref={inputRef} id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="f.eks. Norge / Norway" className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25"/>
               </div>
-            </form>
+            </form> : <button onClick={start} className="mt-7 w-full bg-[#c5f06b] px-5 py-4 text-sm font-semibold text-[#081316] transition hover:bg-[#d6ff7d]">{phase === "ready" ? "Start quizzen" : "Én runde til"} <span aria-hidden="true">↗</span></button>}
             <p aria-live="polite" className={`mt-3 min-h-6 text-xs ${message.startsWith("Riktig") ? "text-[#c5f06b]" : "text-white/55"}`}>{message || progressLabel}</p>
             <div className="mt-auto pt-8">
               <div className="border-t border-white/10 pt-5"><div className="flex items-center justify-between text-xs"><span className="text-white/45">Framdrift</span><span className="font-mono text-white/75">{percent}%</span></div><div className="mt-2 h-1 bg-white/10"><div className="h-full bg-[#c5f06b] transition-all" style={{ width: `${percent}%` }}/></div></div>
