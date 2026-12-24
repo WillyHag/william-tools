@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { continents, countries } from "../lib/countries";
+import { continents, countries, isInContinent } from "../lib/countries";
 import WorldMap from "./world-map";
 
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
@@ -58,12 +58,12 @@ export default function WorldQuiz() {
     if (practiceCountries) return practiceCountries;
     if (selection === "World") return countries;
     if (selection === "Daily") return dailyCountries;
-    return countries.filter((country) => country.continent === selection);
+    return countries.filter((country) => isInContinent(country, selection));
   }, [selection, dailyCountries, practiceCountries]);
   const leaderboardMode = selection === "Daily" ? "Daily-" + dailyDate : selection;
   const found = new Set(answers);
   const limit = selection === "Daily" ? 90 : selection === "World" ? 15 * 60 : 6 * 60;
-  const bestKey = `william-world-quiz-best-${selection}${selection === "Daily" ? "-" + dailyDate : ""}${isPractice ? "-practice" : ""}`;
+  const bestKey = `william-world-quiz-best${["World", "Asia", "Europe", "Daily"].includes(selection) ? "-v2" : ""}-${selection}${selection === "Daily" ? "-" + dailyDate : ""}${isPractice ? "-practice" : ""}`;
   const remaining = Math.max(0, limit - seconds);
   const percent = activeCountries.length ? Math.round((answers.length / activeCountries.length) * 100) : 0;
   const nextMilestone = [25, 50, 75, 100].find((milestone) => percent < milestone) ?? 100;
@@ -311,10 +311,10 @@ export default function WorldQuiz() {
               <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? (isPractice ? "Øvingen er i gang" : "Kartet fylles ut") : phase === "paused" ? "Runden er pauset" : "Runden er over"}</h2></div>
               <span key={answers.length} className="animate-[score-pop_.18s_ease-out] font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
             </div>
-            <WorldMap activeCountries={activeCountries} found={found} language={displayLanguage}/>
+            <WorldMap activeCountries={activeCountries} found={found} language={displayLanguage} scope={selection === "World" || selection === "Daily" ? "World" : selection}/>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {(selection === "World" || selection === "Daily" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
-                const list = activeCountries.filter((country) => country.continent === continent.id);
+                const list = activeCountries.filter((country) => selection === "World" || selection === "Daily" ? country.continent === continent.id : isInContinent(country, continent.id));
                 const count = list.filter((country) => found.has(country.id)).length;
                 return <section key={continent.id} className="min-h-36 border border-white/[.08] bg-white/[.025] p-3">
                   <div className="mb-3 flex items-center justify-between"><h3 className="text-[10px] uppercase tracking-[.16em] text-[#c5f06b]/80">{labels[continent.id]}</h3><span className="font-mono text-[10px] text-white/45">{count}/{list.length}</span></div>
@@ -331,7 +331,7 @@ export default function WorldQuiz() {
               </div>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 {(selection === "World" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
-                  const missing = activeCountries.filter((country) => country.continent === continent.id && !found.has(country.id));
+                  const missing = activeCountries.filter((country) => (selection === "World" || selection === "Daily" ? country.continent === continent.id : isInContinent(country, continent.id)) && !found.has(country.id));
                   if (!missing.length) return null;
                   return <div key={continent.id}>
                     <p className="mb-1.5 text-[10px] uppercase tracking-[.16em] text-white/40">{labels[continent.id]}</p>
@@ -383,7 +383,7 @@ export default function WorldQuiz() {
             {leaderboardLoading ? <p className="py-5 text-sm text-white/45">Laster topplisten…</p> : leaderboard.length ? leaderboard.slice(0, 20).map((entry, index) => <div key={entry.name + entry.createdAt + index} className="grid grid-cols-[30px_1fr_auto] items-center gap-3 border-b border-white/[.07] py-3 text-sm"><span className="font-mono text-white/35">{String(index + 1).padStart(2, "0")}</span><span className="truncate">{entry.name}<small className="ml-2 text-[10px] text-white/35">{entry.found}/{entry.total} land{entry.percent === 100 ? ` · ${formatDuration(entry.seconds)}` : ""}</small></span><span className="font-mono tabular-nums text-[#c5f06b]">{entry.percent}%</span></div>) : !leaderboardNotice && <p className="py-5 text-sm text-white/45">Ingen resultater ennå. Bli den første på lista!</p>}
           </div>
         </section>}
-        <p className="mt-5 text-center text-[10px] tracking-[.12em] text-white/30">COUNTRIES · 195 · NORWEGIAN + ENGLISH · WILLIAM TOOLS</p>
+        <p className="mt-5 text-center text-[10px] tracking-[.12em] text-white/30">COUNTRIES · {countries.length} · NORWEGIAN + ENGLISH · WILLIAM TOOLS</p>
       </section>
       <style jsx global>{`@keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
         @keyframes score-pop { 0% { transform: scale(.82); color: #c5f06b; } 100% { transform: scale(1); } }

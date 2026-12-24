@@ -5,14 +5,18 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const totals: Record<string, number> = {
-  World: 195,
+  World: 197,
   Africa: 54,
-  Asia: 48,
-  Europe: 44,
+  Asia: 49,
+  Europe: 47,
   "North America": 23,
   "South America": 12,
   Oceania: 14,
 };
+function storageMode(mode: string) {
+  return mode === "World" || mode === "Asia" || mode === "Europe" || mode.startsWith("Daily-") ? "v2:" + mode : mode;
+}
+
 function expectedTotal(mode: string): number | null {
   if (Object.hasOwn(totals, mode)) return totals[mode];
   return /^Daily-\d{4}-\d{2}-\d{2}$/.test(mode) ? 30 : null;
@@ -42,7 +46,7 @@ export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode") ?? "World";
   if (expectedTotal(mode) === null) return NextResponse.json({ error: "Ukjent quizmodus." }, { status: 400 });
   try {
-    const result = await command(["zrevrange", "william:world-quiz:" + mode, "0", "19", "withscores"]);
+    const result = await command(["zrevrange", "william:world-quiz:" + storageMode(mode), "0", "19", "withscores"]);
     const values = Array.isArray(result) ? result.map(String) : [];
     const entries = [];
     for (let i = 0; i + 1 < values.length; i += 2) {
@@ -85,8 +89,8 @@ export async function POST(request: NextRequest) {
     const percent = Math.round((found / total) * 100);
     const entry = { name, mode, found, total, percent, seconds, createdAt: new Date().toISOString() };
     const rankScore = percent * 10000 + (900 - seconds);
-    await command(["zadd", "william:world-quiz:" + mode, String(rankScore), JSON.stringify(entry)]);
-    const result = await command(["zrevrange", "william:world-quiz:" + mode, "0", "19", "withscores"]);
+    await command(["zadd", "william:world-quiz:" + storageMode(mode), String(rankScore), JSON.stringify(entry)]);
+    const result = await command(["zrevrange", "william:world-quiz:" + storageMode(mode), "0", "19", "withscores"]);
     const values = Array.isArray(result) ? result.map(String) : [];
     const entries = [];
     for (let i = 0; i + 1 < values.length; i += 2) {
