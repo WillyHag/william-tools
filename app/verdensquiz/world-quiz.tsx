@@ -64,6 +64,22 @@ export default function WorldQuiz() {
     setPhase("running");
   }
 
+  function handleGuessChange(value: string) {
+    setGuess(value);
+    if (phase !== "running") return;
+    const normalized = normalize(value);
+    if (!normalized) return;
+    const match = activeCountries.find((country) => [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name) === normalized));
+    if (!match) return;
+    if (answers.includes(match.id)) {
+      setMessage(match.norwegian + " er allerede med!");
+      setGuess("");
+      return;
+    }
+    setAnswers((current) => current.includes(match.id) ? current : [...current, match.id]);
+    setMessage("Riktig! " + match.norwegian + " ✦");
+    setGuess("");
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (phase !== "running") return;
@@ -84,21 +100,6 @@ export default function WorldQuiz() {
     setGuess("");
   }
 
-  useEffect(() => {
-    if (phase !== "running" || !guess.trim()) return;
-    const value = normalize(guess);
-    const names = activeCountries.flatMap((country) => [country.english, country.norwegian, ...(country.aliases ?? [])].map(normalize));
-    const match = activeCountries.find((country) => [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name) === value));
-    if (!match || answers.includes(match.id)) return;
-
-    const hasLongerAnswer = names.some((name) => name !== value && name.startsWith(value));
-    const timeout = window.setTimeout(() => {
-      setAnswers((current) => current.includes(match.id) ? current : [...current, match.id]);
-      setMessage("Riktig! " + match.norwegian + " ✦");
-      setGuess("");
-    }, hasLongerAnswer ? 650 : 280);
-    return () => window.clearTimeout(timeout);
-  }, [guess, phase, activeCountries, answers]);
   function pickContinent(id: string) {
     if (phase === "running") return;
     setSelection(id);
@@ -175,7 +176,7 @@ export default function WorldQuiz() {
             <form onSubmit={submit} className="mt-7">
               <label htmlFor="country-guess" className="text-[10px] uppercase tracking-[.2em] text-white/45">Skriv et land · svar registreres automatisk</label>
               <div className="mt-2 flex border border-white/15 bg-[#071113] focus-within:border-[#c5f06b]/70">
-                <input id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} disabled={phase !== "running"} value={guess} onChange={(event) => setGuess(event.target.value)} placeholder={phase === "running" ? "f.eks. Norge / Norway" : "Start en runde først"} className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25 disabled:opacity-50"/>
+                <input id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} disabled={phase !== "running"} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder={phase === "running" ? "f.eks. Norge / Norway" : "Start en runde først"} className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25 disabled:opacity-50"/>
                 
               </div>
             </form>
