@@ -12,6 +12,8 @@ type LeaderboardEntry = { name: string; mode: string; found: number; total: numb
 
 export default function WorldQuiz() {
   const [selection, setSelection] = useState<string>("World");
+  const [dailyDate, setDailyDate] = useState("");
+  const [practiceCountries, setPracticeCountries] = useState<typeof countries | null>(null);
   const [phase, setPhase] = useState<"ready" | "running" | "finished">("ready");
   const [answers, setAnswers] = useState<string[]>([]);
   const [guess, setGuess] = useState("");
@@ -27,10 +29,32 @@ export default function WorldQuiz() {
   const [scoreSaved, setScoreSaved] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const activeCountries = useMemo(() => selection === "World" ? countries : countries.filter((country) => country.continent === selection), [selection]);
+  useEffect(() => setDailyDate(new Date().toISOString().slice(0, 10)), []);
+
+  const dailyCountries = useMemo(() => {
+    if (!dailyDate) return [];
+    const score = (value: string) => {
+      let hash = 2166136261;
+      for (let index = 0; index < value.length; index += 1) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+      return hash >>> 0;
+    };
+    return continents.slice(1).flatMap((continent) => countries
+      .filter((country) => country.continent === continent.id)
+      .sort((left, right) => score(dailyDate + left.id) - score(dailyDate + right.id))
+      .slice(0, 5))
+      .sort((left, right) => score(dailyDate + left.id) - score(dailyDate + right.id));
+  }, [dailyDate]);
+  const isPractice = practiceCountries !== null;
+  const activeCountries = useMemo(() => {
+    if (practiceCountries) return practiceCountries;
+    if (selection === "World") return countries;
+    if (selection === "Daily") return dailyCountries;
+    return countries.filter((country) => country.continent === selection);
+  }, [selection, dailyCountries, practiceCountries]);
+  const leaderboardMode = selection === "Daily" ? "Daily-" + dailyDate : selection;
   const found = new Set(answers);
-  const limit = selection === "World" ? 15 * 60 : 6 * 60;
-  const bestKey = `william-world-quiz-best-${selection}`;
+  const limit = selection === "Daily" ? 90 : selection === "World" ? 15 * 60 : 6 * 60;
+  const bestKey = `william-world-quiz-best-${selection}${selection === "Daily" ? "-" + dailyDate : ""}${isPractice ? "-practice" : ""}`;
   const remaining = Math.max(0, limit - seconds);
   const percent = activeCountries.length ? Math.round((answers.length / activeCountries.length) * 100) : 0;
   const formatDuration = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
@@ -47,10 +71,15 @@ export default function WorldQuiz() {
   }, [phase]);
 
   useEffect(() => {
+    if (isPractice || !dailyDate && selection === "Daily") {
+      setLeaderboard([]);
+      setLeaderboardLoading(false);
+      return;
+    }
     const controller = new AbortController();
     setLeaderboardLoading(true);
     setLeaderboardNotice("");
-    fetch("/api/leaderboard?mode=" + encodeURIComponent(selection), { signal: controller.signal })
+    fetch("/api/leaderboard?mode=" + encodeURIComponent(leaderboardMode), { signal: controller.signal })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Topplisten er ikke tilgjengelig.");
@@ -61,7 +90,7 @@ export default function WorldQuiz() {
       })
       .finally(() => { if (!controller.signal.aborted) setLeaderboardLoading(false); });
     return () => controller.abort();
-  }, [selection]);
+  }, [selection, leaderboardMode, isPractice, dailyDate]);
   useEffect(() => {
     if (phase !== "running" || startedAt === null) return;
     const interval = window.setInterval(() => {
@@ -109,7 +138,7 @@ export default function WorldQuiz() {
       const response = await fetch("/api/leaderboard", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: playerName.trim(), mode: selection, found: answers.length, total: activeCountries.length, seconds }),
+        body: JSON.stringify({ name: playerName.trim(), mode: leaderboardMode, found: answers.length, total: activeCountries.length, seconds }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Kunne ikke lagre resultatet.");
@@ -164,6 +193,7 @@ export default function WorldQuiz() {
 
   function pickContinent(id: string) {
     if (phase === "running") return;
+    setPracticeCountries(null);
     setSelection(id);
     setAnswers([]);
     setSeconds(0);
@@ -173,7 +203,7 @@ export default function WorldQuiz() {
 
   const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
   const secs = String(remaining % 60).padStart(2, "0");
-  const progressLabel = phase === "finished" ? (percent === 100 ? "Hele kartet er ditt." : "Tiden er ute. En runde til?") : "Skriv navn på norsk eller engelsk.";
+  const progressLabel = phase === "finished" ? (percent === 100 ? "Hele utfordringen er din." : `Du manglet ${activeCountries.length - answers.length} land.`) : "Skriv navn på norsk eller engelsk.";
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#081316] text-[#f1efe4]">
@@ -195,10 +225,11 @@ export default function WorldQuiz() {
             <div className="pointer-events-none absolute -right-8 -top-14 h-52 w-52 rounded-full border border-[#c5f06b]/20 shadow-[0_0_80px_rgba(197,240,107,.08)]" />
             <div className="pointer-events-none absolute -right-1 -top-7 h-40 w-40 rounded-full border border-dashed border-[#c5f06b]/15" />
             <div className="relative flex items-start justify-between gap-6">
-              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Din utfordring</p><p className="mt-2 text-2xl font-medium tracking-[-.04em]">{selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-white/50">{activeCountries.length} land · {selection === "World" ? "15" : "6"} minutter</p></div>
+              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Din utfordring</p><p className="mt-2 text-2xl font-medium tracking-[-.04em]">{isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-white/50">{activeCountries.length} land · {selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p></div>
               <div className="text-right"><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Personlig rekord</p><p className="mt-2 font-mono text-2xl tabular-nums text-[#c5f06b]">{best === null ? "—" : `${best}%`}</p></div>
             </div>
             <div className="mt-6 flex flex-wrap gap-2">
+              <button onClick={() => pickContinent("Daily")} disabled={phase === "running"} aria-pressed={selection === "Daily"} className={`border px-3 py-2 text-[11px] transition ${selection === "Daily" ? "border-[#c5f06b] bg-[#c5f06b] text-[#081316]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40 hover:text-white"} disabled:opacity-40`}><span className="mr-1.5" aria-hidden="true">✦</span>Dagens utfordring</button>
               {continents.map((item) => <button key={item.id} onClick={() => pickContinent(item.id)} disabled={phase === "running"} aria-pressed={selection === item.id} className={`border px-3 py-2 text-[11px] transition ${selection === item.id ? "border-[#c5f06b] bg-[#c5f06b] text-[#081316]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40 hover:text-white"} disabled:opacity-40`}>
                 <span className="mr-1.5" aria-hidden="true">{item.symbol}</span>{item.norwegian}
               </button>)}
@@ -210,12 +241,12 @@ export default function WorldQuiz() {
           <p className="text-xs text-white/60">{phase === "ready" ? "Klar? Skriv landene så snart runden starter." : phase === "running" ? "Quizzen er i gang — skriv svarene med én gang." : "Runden er ferdig. Spill igjen eller legg resultatet på topplisten."}</p>
           {phase === "ready" && <button onClick={start} className="shrink-0 bg-[#c5f06b] px-6 py-3 text-sm font-semibold text-[#081316] transition hover:bg-[#d6ff7d]">Start quizzen <span aria-hidden="true">↗</span></button>}
           {phase === "running" && <span className="shrink-0 text-[10px] uppercase tracking-[.16em] text-[#c5f06b]">Skriv nå · ingen Enter</span>}
-          {phase === "finished" && <button onClick={start} className="shrink-0 bg-[#c5f06b] px-5 py-3 text-sm font-semibold text-[#081316]">Spill igjen ↗</button>}
+          {phase === "finished" && <button onClick={start} className="shrink-0 bg-[#c5f06b] px-5 py-3 text-sm font-semibold text-[#081316]">Én runde til ↗</button>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section className="border border-white/10 bg-[#0d1b1d]/90 p-5 sm:p-7" aria-label="Spillbrett">
             <div className="mb-5 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
-              <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? "Kartet fylles ut" : "Runden er over"}</h2></div>
+              <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? (isPractice ? "Øvingen er i gang" : "Kartet fylles ut") : "Runden er over"}</h2></div>
               <span className="font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
             </div>
             <WorldMap activeCountries={activeCountries} found={found}/>
@@ -248,6 +279,7 @@ export default function WorldQuiz() {
                   </div>;
                 })}
               </div>
+              {!isPractice && <button onClick={() => { setPracticeCountries(activeCountries.filter((country) => !found.has(country.id))); setAnswers([]); setGuess(""); setSeconds(0); setScoreSaved(false); setLeaderboardNotice(""); setPhase("ready"); }} className="mt-4 border border-[#c5f06b]/30 px-3 py-2 text-xs text-[#c5f06b] hover:bg-[#c5f06b]/10">Øv på disse landene ↗</button>}
             </section>}
                         {phase === "finished" && <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"><p className="text-lg">{progressLabel} <span className="font-mono text-[#c5f06b]">{percent}%</span>{percent === 100 && <span className="ml-3 text-sm text-white/55">Fullført på <span className="font-mono text-[#c5f06b]">{formatDuration(seconds)}</span></span>}</p></div>}
           </section>
@@ -272,9 +304,10 @@ export default function WorldQuiz() {
             </div>
           </aside>
         </div>
-        {phase === "finished" && <section className="mt-5 border border-white/10 bg-[#101e20]/90 p-5 sm:p-7">
+        {phase === "finished" && isPractice && <section className="mt-5 border border-[#c5f06b]/20 bg-[#101e20]/90 p-5 sm:p-7"><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Øvingsrunde ferdig</p><h2 className="mt-2 text-2xl font-medium">{answers.length === activeCountries.length ? "Nå sitter de!" : `Du lærte ${answers.length} av ${activeCountries.length} land.`}</h2><p className="mt-1 text-sm text-white/50">Ta en ny runde når du vil teste hele kartet igjen.</p></section>}
+        {phase === "finished" && !isPractice && <section className="mt-5 border border-white/10 bg-[#101e20]/90 p-5 sm:p-7">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-4">
-            <div><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Global toppliste · {selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="mt-2 text-3xl font-medium tracking-[-.05em]">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-white/45">Navn og resultat vises for alle som spiller.</p></div>
+            <div><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Global toppliste · {selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="mt-2 text-3xl font-medium tracking-[-.05em]">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-white/45">Navn og resultat vises for alle som spiller.</p></div>
             <span className="font-mono text-3xl text-[#c5f06b]">{percent}%</span>
           </div>
           <form onSubmit={saveScore} className="mt-5 flex flex-col gap-2 sm:flex-row">
