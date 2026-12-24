@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { continents, countries, Country, Continent } from "../lib/countries";
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import { continents, countries } from "../lib/countries";
 
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 const labels: Record<string, string> = { "Africa": "AFRIKA", "Asia": "ASIA", "Europe": "EUROPA", "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", "Oceania": "OSEANIA" };
@@ -20,13 +21,14 @@ export default function WorldQuiz() {
   const activeCountries = useMemo(() => selection === "World" ? countries : countries.filter((country) => country.continent === selection), [selection]);
   const found = new Set(answers);
   const limit = selection === "World" ? 15 * 60 : 6 * 60;
+  const bestKey = `william-world-quiz-best-${selection}`;
   const remaining = Math.max(0, limit - seconds);
   const percent = activeCountries.length ? Math.round((answers.length / activeCountries.length) * 100) : 0;
 
   useEffect(() => {
-    const value = Number(window.localStorage.getItem("william-world-quiz-best"));
+    const value = Number(window.localStorage.getItem(bestKey));
     if (value > 0) setBest(value);
-  }, []);
+  }, [bestKey]);
 
   useEffect(() => {
     if (phase !== "running" || startedAt === null) return;
@@ -47,10 +49,10 @@ export default function WorldQuiz() {
       const score = Math.round((answers.length / Math.max(activeCountries.length, 1)) * 100);
       if (best === null || score > best) {
         setBest(score);
-        window.localStorage.setItem("william-world-quiz-best", String(score));
+        window.localStorage.setItem(bestKey, String(score));
       }
     }
-  }, [phase, answers.length, activeCountries.length, best]);
+  }, [phase, answers.length, activeCountries.length, best, bestKey]);
 
   function start() {
     setAnswers([]);
