@@ -6,6 +6,8 @@ const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").to
 type Geo={type:string;arcs:unknown;properties?:{name?:string}};
 type Topo={arcs:number[][][];transform:{scale:[number,number];translate:[number,number]};objects:{countries:{geometries:Geo[]}}};
 type Shape={id:string|null;name:string;d:string};
+type MapPointer={x:number;y:number};
+type PinchOrigin={distance:number;centerX:number;centerY:number;x:number;y:number;width:number;height:number};
 const mapAliases:Record<string,string>={"united states of america":"United States","dem rep congo":"Democratic Republic of the Congo","central african rep":"Central African Republic","eq guinea":"Equatorial Guinea","s sudan":"South Sudan","bosnia and herz":"Bosnia and Herzegovina","macedonia":"North Macedonia","solomon is":"Solomon Islands"};
 function pathsFrom(top:Topo):Shape[] {
   const scale=top.transform?.scale??[1,1], translate=top.transform?.translate??[0,0], cache=new Map<number,Array<[number,number]>>();
@@ -41,6 +43,8 @@ export default function WorldMap({activeCountries,found,language,scope}:{activeC
   useEffect(()=>{setView(continentViews[scope]??continentViews.World)},[scope]);
   const borderWeight=Math.max(0.14,0.9*Math.pow(view.width/1000,1.35));
   const dragOrigin=useRef<{pointerX:number;pointerY:number;x:number;y:number;width:number;height:number}|null>(null);
+  const pointers=useRef(new Map<number,MapPointer>());
+  const pinchOrigin=useRef<PinchOrigin|null>(null);
   useEffect(()=>{const c=new AbortController();fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",{signal:c.signal}).then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Topo>}).then(data=>{setShapes(pathsFrom(data));setStatus("ready")}).catch(()=>{if(!c.signal.aborted)setStatus("error")});return()=>c.abort()},[]);
   function zoomBy(factor:number,focusX?:number,focusY?:number) {
     setView(current=>{
@@ -54,20 +58,51 @@ export default function WorldMap({activeCountries,found,language,scope}:{activeC
     });
   }
   function beginPan(event:PointerEvent<SVGSVGElement>) {
-    if(event.button!==0)return;
+    if(event.pointerType==="mouse" && event.button!==0)return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragOrigin.current={pointerX:event.clientX,pointerY:event.clientY,x:view.x,y:view.y,width:view.width,height:view.height};
+    pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if(pointers.current.size>=2){
+      const [a,b]=Array.from(pointers.current.values());
+      const centerX=(a.x+b.x)/2, centerY=(a.y+b.y)/2;
+      pinchOrigin.current={distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),centerX,centerY,x:view.x,y:view.y,width:view.width,height:view.height};
+      dragOrigin.current=null;
+    } else {
+      dragOrigin.current={pointerX:event.clientX,pointerY:event.clientY,x:view.x,y:view.y,width:view.width,height:view.height};
+    }
     setDragging(true);
   }
   function movePan(event:PointerEvent<SVGSVGElement>) {
+    if(!pointers.current.has(event.pointerId))return;
+    pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    const rect=event.currentTarget.getBoundingClientRect();
+    if(pointers.current.size>=2 && pinchOrigin.current){
+      const [a,b]=Array.from(pointers.current.values());
+      const origin=pinchOrigin.current;
+      const centerX=(a.x+b.x)/2, centerY=(a.y+b.y)/2;
+      const distance=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+      const width=Math.max(180,Math.min(1000,origin.width*origin.distance/distance));
+      const height=width/2;
+      const focusX=origin.x+(origin.centerX-rect.left)/rect.width*origin.width;
+      const focusY=origin.y+(origin.centerY-rect.top)/rect.height*origin.height;
+      const x=focusX-(centerX-rect.left)/rect.width*width;
+      const y=focusY-(centerY-rect.top)/rect.height*height;
+      setView({x:Math.max(0,Math.min(1000-width,x)),y:Math.max(0,Math.min(500-height,y)),width,height});
+      return;
+    }
     const origin=dragOrigin.current;
     if(!origin)return;
-    const rect=event.currentTarget.getBoundingClientRect();
     const dx=(event.clientX-origin.pointerX)/rect.width*origin.width;
     const dy=(event.clientY-origin.pointerY)/rect.height*origin.height;
     setView(current=>({...current,x:Math.max(0,Math.min(1000-current.width,origin.x-dx)),y:Math.max(0,Math.min(500-current.height,origin.y-dy))}));
   }
-  function endPan() { dragOrigin.current=null; setDragging(false); }
+  function endPan(event:PointerEvent<SVGSVGElement>) {
+    pointers.current.delete(event.pointerId);
+    pinchOrigin.current=null;
+    const remaining=Array.from(pointers.current.values())[0];
+    if(remaining)dragOrigin.current={pointerX:remaining.x,pointerY:remaining.y,x:view.x,y:view.y,width:view.width,height:view.height};
+    else dragOrigin.current=null;
+    setDragging(pointers.current.size>0);
+  }
   function wheelZoom(event:WheelEvent<SVGSVGElement>) {
     event.preventDefault();
     const rect=event.currentTarget.getBoundingClientRect();
