@@ -239,6 +239,7 @@ export default function WorldQuiz() {
     <main className="min-h-screen overflow-hidden bg-[#081316] text-[#f1efe4]">
       <div className="pointer-events-none fixed inset-0 opacity-[.13] [background-image:linear-gradient(rgba(167,193,164,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(167,193,164,.12)_1px,transparent_1px)] [background-size:46px_46px]" />
       <div className="pointer-events-none fixed -right-40 -top-48 h-[560px] w-[560px] rounded-full bg-[#365f53]/20 blur-[100px]" />
+      <div className={`pointer-events-none fixed left-1/2 top-[28%] h-[520px] w-[520px] -translate-x-1/2 rounded-full blur-[130px] transition-all duration-1000 ${phase === "running" && combo >= 5 ? "bg-[#c5f06b]/[.08] opacity-100" : "bg-[#365f53]/[.06] opacity-50"}`} />
       <header className="relative z-10 mx-auto flex min-h-[76px] w-[min(100%-36px,1180px)] items-center justify-between border-b border-white/10">
         <Link href="/" className="text-sm font-semibold tracking-[-.04em]">WILLIAM<span className="text-[#c5f06b]">TOOLS</span></Link>
         <span className="hidden text-[10px] uppercase tracking-[.22em] text-white/45 sm:inline">Geography arcade · 01</span>
@@ -275,7 +276,7 @@ export default function WorldQuiz() {
           <section className="border border-white/10 bg-[#0d1b1d]/90 p-5 sm:p-7" aria-label="Spillbrett">
             <div className="mb-5 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
               <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? (isPractice ? "Øvingen er i gang" : "Kartet fylles ut") : "Runden er over"}</h2></div>
-              <span className="font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
+              <span key={answers.length} className="animate-[score-pop_.18s_ease-out] font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
             </div>
             <WorldMap activeCountries={activeCountries} found={found}/>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -318,7 +319,7 @@ export default function WorldQuiz() {
               <div className="pt-1 text-right"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Funnet</p><p className="mt-1 font-mono text-xl text-[#c5f06b]">{answers.length}</p></div>
             </div>
             <div className="relative mt-4 h-2 bg-white/10"><div className="absolute inset-y-0 left-0 bg-[#c5f06b] transition-all duration-500" style={{ width: `${percent}%` }}/>{[25, 50, 75].map((mark) => <span key={mark} aria-hidden="true" className="absolute -top-0.5 h-3 w-px bg-[#081316]/80" style={{ left: `${mark}%` }}/>)}</div>
-            <div className="mt-2 flex items-center justify-between text-[10px]"><span className="text-white/40">{percent < 100 ? `Neste mål · ${nextMilestone}% (${countriesToMilestone} land)` : "Alle land funnet"}</span>{phase === "running" && combo >= 3 && <span key={combo} className="animate-[pop_.22s_ease-out] font-semibold tracking-[.12em] text-[#c5f06b]">{combo} PÅ RAD</span>}</div>
+            <div className="mt-2 flex items-center justify-between text-[10px]"><span className="text-white/40">{percent < 100 ? `Neste mål · ${nextMilestone}% (${countriesToMilestone} land)` : "Alle land funnet"}</span>{phase === "running" && combo >= 3 && <span key={combo} className="animate-[pop_.22s_ease-out] rounded-full border border-[#c5f06b]/30 bg-[#c5f06b]/10 px-2.5 py-1 font-semibold tracking-[.12em] text-[#d7f6a2] shadow-[0_0_20px_rgba(197,240,107,.12)]">✦ {combo} PÅ RAD</span>}</div>
             {phase === "running" ? <form onSubmit={submit} className="mt-7">
               <label htmlFor="country-guess" className="text-[10px] uppercase tracking-[.2em] text-white/45">Skriv et land · svar registreres automatisk</label>
               <div className="mt-2 flex border border-white/15 bg-[#071113] focus-within:border-[#c5f06b]/70">
@@ -333,7 +334,8 @@ export default function WorldQuiz() {
           </aside>
         </div>
         {phase === "finished" && isPractice && <section className="mt-5 border border-[#c5f06b]/20 bg-[#101e20]/90 p-5 sm:p-7"><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Øvingsrunde ferdig</p><h2 className="mt-2 text-2xl font-medium">{answers.length === activeCountries.length ? "Nå sitter de!" : `Du lærte ${answers.length} av ${activeCountries.length} land.`}</h2><p className="mt-1 text-sm text-white/50">Ta en ny runde når du vil teste hele kartet igjen.</p></section>}
-        {phase === "finished" && !isPractice && <section className="mt-5 border border-white/10 bg-[#101e20]/90 p-5 sm:p-7">
+        {phase === "finished" && !isPractice && <section className="relative mt-5 overflow-hidden border border-white/10 bg-[#101e20]/90 p-5 sm:p-7">
+          {percent === 100 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-44 overflow-hidden motion-reduce:hidden">{Array.from({ length: 28 }, (_, index) => <span key={index} className="motion-safe:animate-[confetti-fall_1.35s_ease-out_forwards] absolute top-0 h-2 w-1.5 rounded-sm opacity-0" style={{ left: `${(index * 37) % 97}%`, animationDelay: `${(index % 7) * 35}ms`, backgroundColor: ["#c5f06b", "#72d8cf", "#ffc17a", "#f1efe4"][index % 4] }} />)}</div>}
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-4">
             <div><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Global toppliste · {selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="mt-2 text-3xl font-medium tracking-[-.05em]">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-white/45">Navn og resultat vises for alle som spiller.</p></div>
             <span className="font-mono text-3xl text-[#c5f06b]">{percent}%</span>
@@ -350,7 +352,10 @@ export default function WorldQuiz() {
         </section>}
         <p className="mt-5 text-center text-[10px] tracking-[.12em] text-white/30">COUNTRIES · 195 · NORWEGIAN + ENGLISH · WILLIAM TOOLS</p>
       </section>
-      <style jsx global>{`@keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }`}</style>
+      <style jsx global>{`@keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
+        @keyframes score-pop { 0% { transform: scale(.82); color: #c5f06b; } 100% { transform: scale(1); } }
+        @keyframes country-reveal { 0% { filter: brightness(.7); } 55% { filter: brightness(2.1); } 100% { filter: brightness(1.15); } }
+        @keyframes confetti-fall { 0% { opacity: 0; transform: translateY(-12px) rotate(0deg); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(190px) rotate(520deg); } }`}</style>
     </main>
   );
 }
