@@ -32,6 +32,9 @@ export default function WorldQuiz() {
   const [savingScore, setSavingScore] = useState(false);
   const [scoreSaved, setScoreSaved] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
+  const boardRef = useRef<HTMLElement>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const lastAnswerAt = useRef<number | null>(null);
   const finishTimeRef = useRef<number | null>(null);
 
@@ -78,10 +81,39 @@ export default function WorldQuiz() {
   }, [bestKey]);
 
   useEffect(() => {
-    if (phase !== "running") return;
-    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
+    if (phase !== "running") {
+      setKeyboardInset(0);
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      const mobile = window.matchMedia("(max-width: 1023px)").matches;
+      if (mobile) {
+        boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        mobileInputRef.current?.focus({ preventScroll: true });
+      } else {
+        inputRef.current?.focus();
+      }
+    });
     return () => window.cancelAnimationFrame(frame);
   }, [phase]);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const updateInset = () => {
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      setKeyboardInset(inset > 100 ? inset : 0);
+    };
+    updateInset();
+    viewport.addEventListener("resize", updateInset);
+    viewport.addEventListener("scroll", updateInset);
+    window.addEventListener("resize", updateInset);
+    return () => {
+      viewport.removeEventListener("resize", updateInset);
+      viewport.removeEventListener("scroll", updateInset);
+      window.removeEventListener("resize", updateInset);
+    };
+  }, []);
 
   useEffect(() => {
     if (isPractice || !dailyDate && selection === "Daily") {
@@ -262,7 +294,7 @@ export default function WorldQuiz() {
   const progressLabel = phase === "paused" ? "Pauset — tiden står stille." : phase === "finished" ? (percent === 100 ? (newRecord ? "Ny rekord! Hele utfordringen er din." : "Hele utfordringen er din.") : `Du manglet ${activeCountries.length - answers.length} land.`) : "Skriv navn på norsk eller engelsk.";
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#081316] text-[#f1efe4]">
+    <main className="min-h-screen overflow-x-clip bg-[#081316] text-[#f1efe4]">
       <div className="pointer-events-none fixed inset-0 opacity-[.13] [background-image:linear-gradient(rgba(167,193,164,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(167,193,164,.12)_1px,transparent_1px)] [background-size:46px_46px]" />
       <div className="pointer-events-none fixed -right-40 -top-48 h-[560px] w-[560px] rounded-full bg-[#365f53]/20 blur-[100px]" />
       <div className={`pointer-events-none fixed left-1/2 top-[28%] h-[520px] w-[520px] -translate-x-1/2 rounded-full blur-[130px] transition-all duration-1000 ${phase === "running" && combo >= 5 ? "bg-[#c5f06b]/[.08] opacity-100" : "bg-[#365f53]/[.06] opacity-50"}`} />
@@ -306,7 +338,7 @@ export default function WorldQuiz() {
           {phase === "running" && <span className="shrink-0 text-[10px] uppercase tracking-[.16em] text-[#c5f06b]">Skriv nå · ingen Enter</span>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <section className="order-2 border border-white/10 bg-[#0d1b1d]/90 p-3 sm:p-5 lg:order-1 lg:p-7" aria-label="Spillbrett">
+          <section ref={boardRef} className={`scroll-mt-3 border border-white/10 bg-[#0d1b1d]/90 p-3 sm:p-5 lg:p-7 ${phase === "running" ? "order-1" : "order-2 lg:order-1"}`} aria-label="Spillbrett">
             <div className="mb-5 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
               <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? (isPractice ? "Øvingen er i gang" : "Kartet fylles ut") : phase === "paused" ? "Runden er pauset" : "Runden er over"}</h2></div>
               <span key={answers.length} className="animate-[score-pop_.18s_ease-out] font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
@@ -346,14 +378,14 @@ export default function WorldQuiz() {
                         {phase === "finished" && <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5"><p className="text-lg">{progressLabel} <span className="font-mono text-[#c5f06b]">{percent}%</span>{percent === 100 && <span className="ml-3 text-sm text-white/55">Fullført på <span className="font-mono text-[#c5f06b]">{formatDuration(seconds)}</span></span>}</p></div>}
           </section>
 
-          <aside className="order-1 flex flex-col border border-white/10 bg-[#101e20]/90 p-4 sm:p-6 lg:order-2">
+          <aside className={`flex flex-col border border-white/10 bg-[#101e20]/90 p-4 sm:p-6 ${phase === "running" ? "order-2 lg:order-2" : "order-1 lg:order-2"}`}>
             <div className="flex items-start justify-between">
               <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">{phase === "paused" ? "Pauset · tiden står stille" : "På klokka"}</p><p className={`mt-2 font-mono text-4xl tabular-nums tracking-[-.06em] sm:text-5xl ${remaining <= 10 && phase === "running" ? "motion-safe:animate-pulse text-[#ff6b52] drop-shadow-[0_0_12px_rgba(255,107,82,.45)]" : remaining <= 30 && phase === "running" ? "text-[#ff8d72]" : "text-[#f1efe4]"}`}>{phase === "finished" && percent === 100 ? formatDuration(seconds) : `${minutes}:${secs}`}</p></div>
               <div className="pt-1 text-right"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Funnet</p><p className="mt-1 font-mono text-xl text-[#c5f06b]">{answers.length}</p></div>
             </div>
             <div className="relative mt-4 h-2 bg-white/10"><div className="absolute inset-y-0 left-0 bg-[#c5f06b] transition-all duration-500" style={{ width: `${percent}%` }}/>{[25, 50, 75].map((mark) => <span key={mark} aria-hidden="true" className="absolute -top-0.5 h-3 w-px bg-[#081316]/80" style={{ left: `${mark}%` }}/>)}</div>
             <div className="mt-2 flex items-center justify-between text-[10px]"><span className="text-white/40">{percent < 100 ? `Neste mål · ${nextMilestone}% (${countriesToMilestone} land)` : "Alle land funnet"}</span>{phase === "running" && combo >= 3 && <span key={combo} className="animate-[pop_.22s_ease-out] rounded-full border border-[#c5f06b]/30 bg-[#c5f06b]/10 px-2.5 py-1 font-semibold tracking-[.12em] text-[#d7f6a2] shadow-[0_0_20px_rgba(197,240,107,.12)]">✦ {combo} PÅ RAD</span>}</div>
-            {phase === "running" ? <form onSubmit={submit} className="mt-4 sm:mt-7">
+            {phase === "running" ? <form onSubmit={submit} className="mt-4 hidden lg:block sm:mt-7">
               <label htmlFor="country-guess" className="text-[10px] uppercase tracking-[.2em] text-white/45">Skriv et land · svar registreres automatisk</label>
               <div className="mt-2 flex border border-white/15 bg-[#071113] focus-within:border-[#c5f06b]/70">
                 <input ref={inputRef} id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="f.eks. Norge / Norway" className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm outline-none placeholder:text-white/25"/>
@@ -366,6 +398,16 @@ export default function WorldQuiz() {
             </div>
           </aside>
         </div>
+        {phase === "running" && <form onSubmit={submit} className="fixed inset-x-0 z-40 border-t border-[#c5f06b]/25 bg-[#081316]/95 px-3 pt-2 shadow-[0_-12px_40px_rgba(0,0,0,.35)] backdrop-blur-xl lg:hidden" style={{ bottom: `${keyboardInset}px`, paddingBottom: "max(.6rem, env(safe-area-inset-bottom))" }}>
+          <div className="mx-auto flex max-w-3xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="mb-1 flex items-center justify-between text-[10px]"><label htmlFor="country-guess-mobile" className="truncate text-white/55">Land · svar registreres automatisk</label><span className="shrink-0 font-mono text-[#c5f06b]">{answers.length}/{activeCountries.length} · {minutes}:{secs}</span></div>
+              <input ref={mobileInputRef} id="country-guess-mobile" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="Norge / Norway" className="w-full border border-white/15 bg-[#071113] px-3 py-3 text-base outline-none focus:border-[#c5f06b]/70 placeholder:text-white/25"/>
+            </div>
+            <button type="button" onClick={pause} className="mt-5 min-h-11 shrink-0 border border-[#c5f06b]/35 px-3 text-xs text-[#c5f06b]">Ⅱ Pause</button>
+          </div>
+          <div className="mx-auto mt-2 h-1 max-w-3xl bg-white/10"><div className="h-full bg-[#c5f06b] transition-all" style={{ width: `${percent}%` }}/></div>
+        </form>}
         {phase === "finished" && isPractice && <section className="mt-5 border border-[#c5f06b]/20 bg-[#101e20]/90 p-5 sm:p-7"><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Øvingsrunde ferdig</p><h2 className="mt-2 text-2xl font-medium">{answers.length === activeCountries.length ? "Nå sitter de!" : `Du lærte ${answers.length} av ${activeCountries.length} land.`}</h2><p className="mt-1 text-sm text-white/50">Ta en ny runde når du vil teste hele kartet igjen.</p></section>}
         {phase === "finished" && !isPractice && <section className="relative mt-5 overflow-hidden border border-white/10 bg-[#101e20]/90 p-5 sm:p-7">
           {percent === 100 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-44 overflow-hidden motion-reduce:hidden">{Array.from({ length: 28 }, (_, index) => <span key={index} className="motion-safe:animate-[confetti-fall_1.35s_ease-out_forwards] absolute top-0 h-2 w-1.5 rounded-sm opacity-0" style={{ left: `${(index * 37) % 97}%`, animationDelay: `${(index % 7) * 35}ms`, backgroundColor: ["#c5f06b", "#72d8cf", "#ffc17a", "#f1efe4"][index % 4] }} />)}</div>}
