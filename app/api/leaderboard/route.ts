@@ -15,7 +15,7 @@ const totals: Record<string, number> = {
 };
 function expectedTotal(mode: string): number | null {
   if (Object.hasOwn(totals, mode)) return totals[mode];
-  return /^Daily-\\d{4}-\\d{2}-\\d{2}$/.test(mode) ? 30 : null;
+  return /^Daily-\d{4}-\d{2}-\d{2}$/.test(mode) ? 30 : null;
 }
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
 const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
