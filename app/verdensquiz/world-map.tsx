@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent } from "react";
 import { countries, type Country } from "../lib/countries";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -97,7 +97,7 @@ const portraitViews:typeof continentViews={
 };
 const MIN_MAP_WIDTH=48;
 const scopeNames:Record<string,{no:string;en:string}>={World:{no:"Verden",en:"World"},Africa:{no:"Afrika",en:"Africa"},Asia:{no:"Asia",en:"Asia"},Europe:{no:"Europa",en:"Europe"},"North America":{no:"Nord-Amerika",en:"North America"},"South America":{no:"Sør-Amerika",en:"South America"},Oceania:{no:"Oseania",en:"Oceania"}};
-export default function WorldMap({activeCountries,found,language,scope,theme="dark",onCountrySelect,incorrectCountryId}:{activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
+export default function WorldMap({activeCountries,found,language,scope,theme="dark",reveal=false,onCountrySelect,incorrectCountryId}:{activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
   const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
   const [view,setView]=useState(()=>continentViews[scope]??continentViews.World);
   const [dragging,setDragging]=useState(false);
@@ -230,6 +230,56 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     const focusY=view.y+(event.clientY-rect.top)/rect.height*view.height;
     zoomBy(0.65,focusX,focusY);
   }
+  const [mapWidth,setMapWidth]=useState(800);
+  useEffect(()=>{
+    const svg=svgRef.current;
+    if(!svg)return;
+    const observer=new ResizeObserver(entries=>setMapWidth(entries[0].contentRect.width || 800));
+    observer.observe(svg);
+    return ()=>observer.disconnect();
+  },[]);
+  const smallCountries=useMemo(()=>{
+    // Measure the projected polygons, including every island of an archipelago.
+    const anchors=new Map<string,{id:string;area:number;x:number;y:number;largest:number}>();
+    for(const shape of shapes){
+      if(!shape.id)continue;
+      for(const ring of shape.d.split("Z")){
+        const points=Array.from(ring.matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g),m=>[Number(m[1]),Number(m[2])]);
+        if(points.length<3)continue;
+        let twiceArea=0,cx=0,cy=0;
+        for(let i=0;i<points.length;i++){
+          const a=points[i],b=points[(i+1)%points.length],cross=a[0]*b[1]-b[0]*a[1];
+          twiceArea+=cross;cx+=(a[0]+b[0])*cross;cy+=(a[1]+b[1])*cross;
+        }
+        const area=Math.abs(twiceArea)/2;
+        if(area<.00001)continue;
+        const previous=anchors.get(shape.id);
+        const record=previous??{id:shape.id,area:0,x:0,y:0,largest:0};
+        record.area+=area;
+        if(area>record.largest){record.x=cx/(3*twiceArea);record.y=cy/(3*twiceArea);record.largest=area;}
+        anchors.set(shape.id,record);
+      }
+    }
+    // Tuvalu is represented with a point in the source adapter.
+    const tuvalu=countries.find(country=>country.english==="Tuvalu");
+    if(tuvalu)anchors.set(tuvalu.id,{id:tuvalu.id,area:0,x:997,y:273.7,largest:0});
+    return [...anchors.values()].filter(anchor=>anchor.area<18);
+  },[shapes]);
+  const unit=view.width/mapWidth;
+  const markerRadius=4.5*unit;
+  const markers: Array<{id:string;x:number;y:number;mx:number;my:number}>=[];
+  for(const anchor of smallCountries){
+    if(!activeCountries.some(country=>country.id===anchor.id))continue;
+    if(anchor.x<view.x||anchor.x>view.x+view.width||anchor.y<view.y||anchor.y>view.y+view.height)continue;
+    let mx=anchor.x,my=anchor.y;
+    for(let attempt=0;attempt<40;attempt++){
+      if(!markers.some(marker=>Math.hypot(marker.mx-mx,marker.my-my)<13*unit))break;
+      const angle=attempt*2.39996,distance=(13+attempt*.9)*unit;
+      mx=Math.max(view.x+markerRadius,Math.min(view.x+view.width-markerRadius,anchor.x+Math.cos(angle)*distance));
+      my=Math.max(view.y+markerRadius,Math.min(view.y+view.height-markerRadius,anchor.y+Math.sin(angle)*distance));
+    }
+    markers.push({id:anchor.id,x:anchor.x,y:anchor.y,mx,my});
+  }
   const active=new Set(activeCountries.map(c=>c.id));
   const mappedIds=new Set(shapes.flatMap((shape)=>shape.id?[shape.id]:[]));
   const countriesWithoutShape=status==="ready"&&onCountrySelect?activeCountries.filter((country)=>!mappedIds.has(country.id)):[];
@@ -250,8 +300,23 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
       <rect width="1000" height="500" fill="url(#map-atmosphere)"/><rect width="1000" height="500" fill="url(#atlas-grid)"/><path d="M0 250H1000M500 0V500" stroke={theme==="light"?"#71917f":"#c5f06b"} strokeOpacity=".14" strokeDasharray="3 8"/>
       {/* Expand coastal hits only over water. Land interiors always win. */}
       {onCountrySelect && shapes.map((s,i)=>s.id && <path key={i} data-country-id={s.id} d={s.d} fill="none" stroke="transparent" vectorEffect="non-scaling-stroke" strokeWidth="9" strokeLinejoin="round" pointerEvents="stroke" aria-hidden="true"/>)}
-      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),wrong=s.id!==null&&s.id===incorrectCountryId,c=s.id?countries.find(x=>x.id===s.id):undefined;return <g key={s.name+i}><path data-country-id={s.id??undefined} tabIndex={onCountrySelect&&s.id?0:undefined} role={onCountrySelect&&s.id?"button":undefined} aria-label={onCountrySelect&&c?(language==="no"?c.norwegian:c.english):undefined} onKeyDown={onCountrySelect&&s.id?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onCountrySelect(s.id)}}:undefined} fill={wrong?"#ffad99":hit?"#c5f06b":on?(theme==="light"?"#9fc9c8":"#20434a"):(theme==="light"?"#dce9e5":"#101f22")} stroke={wrong?"#ffd0c3":on?(theme==="light"?"#5d8d8d":"#5e8580"):(theme==="light"?"#9db6b1":"#26383a")} strokeWidth={borderWeight} pointerEvents="fill" strokeLinejoin="round" opacity={on?1:.48} filter={wrong?"url(#country-miss-glow)":hit?"url(#country-glow)":undefined} className={"focus:outline-none hover:brightness-125 "+(wrong?"animate-[country-miss_.75s_ease-out] transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]":hit?"animate-[country-reveal_.55s_ease-out] transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]":"transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]")} d={s.d}>{hit && c && <title>{language==="no"?c.norwegian:c.english}</title>}</path></g>})}
+      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),wrong=s.id!==null&&s.id===incorrectCountryId,c=s.id?countries.find(x=>x.id===s.id):undefined;return <g key={s.name+i}><path data-country-id={s.id??undefined} tabIndex={onCountrySelect&&s.id?0:undefined} role={onCountrySelect&&s.id?"button":undefined} aria-label={onCountrySelect&&c?(language==="no"?c.norwegian:c.english):undefined} onKeyDown={onCountrySelect&&s.id?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onCountrySelect(s.id)}}:undefined} fill={wrong?"#ffad99":hit?"#c5f06b":on?(theme==="light"?"#9fc9c8":"#20434a"):(theme==="light"?"#dce9e5":"#101f22")} stroke={wrong?"#ffd0c3":on?(theme==="light"?"#5d8d8d":"#5e8580"):(theme==="light"?"#9db6b1":"#26383a")} strokeWidth={borderWeight} pointerEvents="fill" strokeLinejoin="round" opacity={on?1:.48} filter={wrong?"url(#country-miss-glow)":hit?"url(#country-glow)":undefined} className={"focus:outline-none hover:brightness-125 "+(wrong?"animate-[country-miss_.75s_ease-out] transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]":hit?"animate-[country-reveal_.55s_ease-out] transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]":"transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]")} d={s.d}>{(hit || reveal) && c && <title>{language==="no"?c.norwegian:c.english}</title>}</path></g>})}
+      {markers.map(marker=>{
+        const country=countries.find(country=>country.id===marker.id)!;
+        const hit=found.has(marker.id),wrong=incorrectCountryId===marker.id;
+        const color=wrong?"#f78168":hit?(theme==="light"?"#28754b":"#c5f06b"):(theme==="light"?"#a1491a":"#ffc17a");
+        const name=hit||reveal?(language==="no"?country.norwegian:country.english):(language==="no"?"Ikke funnet · lite land eller øy":"Not found · small country or island");
+        return <g key={marker.id}>
+          <path d={"M"+marker.x+","+marker.y+"L"+marker.mx+","+marker.my} stroke={color} strokeWidth={unit} opacity=".7" pointerEvents="none"/>
+          <circle data-country-id={marker.id} cx={marker.mx} cy={marker.my} r={markerRadius+2*unit} fill={theme==="light"?"#fffdf6":"#081416"} stroke="none" pointerEvents="all" aria-hidden="true"/>
+          <circle data-country-id={marker.id} cx={marker.mx} cy={marker.my} r={markerRadius} fill={hit||wrong?color:(theme==="light"?"#fffdf6":"#10262b")} stroke={color} strokeWidth={1.6*unit} pointerEvents="all" tabIndex={onCountrySelect?0:undefined} role={onCountrySelect?"button":undefined} aria-label={name} className="focus-visible:outline focus-visible:outline-2" onKeyDown={event=>{if(onCountrySelect&&(event.key==="Enter"||event.key===" ")){event.preventDefault();onCountrySelect(marker.id)}}}><title>{name}</title></circle>
+        </g>;
+      })}
     </svg>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/10 px-3 py-2 text-xs">
+      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2" style={{borderColor:theme==="light"?"#a1491a":"#ffc17a"}}/>{language==="no"?"Ring = lite land eller øy du mangler":"Ring = small country or island to find"}</span>
+      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:theme==="light"?"#28754b":"#c5f06b"}}/>{language==="no"?"Fylt = funnet":"Filled = found"}</span>
+    </div>
     {countriesWithoutShape.length>0&&<div role="group" aria-label={language==="no"?"Land uten kartkontur":"Countries without map outlines"} className="border-t border-white/10 px-3 py-2"><p className="mb-2 text-[9px] uppercase tracking-[.16em] text-white/40">{language==="no"?"Land uten kartkontur":"Countries without map outlines"}</p><div className="flex flex-wrap gap-1.5">{countriesWithoutShape.map((country)=><button key={country.id} type="button" onClick={()=>onCountrySelect?.(country.id)} className="border border-white/15 px-2 py-1 text-[10px] text-white/65 hover:border-[#c5f06b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c5f06b]">{language==="no"?country.norwegian:country.english}</button>)}</div></div>}
     {status==="error"&&<p className="border-t border-white/10 px-3 py-2 text-[10px] text-[#ffad99]">{language==="no"?"Kartdata kunne ikke lastes. Prøv å oppdatere siden.":"Map data could not be loaded. Try refreshing the page."}</p>}
   </div>;
