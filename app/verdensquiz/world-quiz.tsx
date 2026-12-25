@@ -17,6 +17,7 @@ type LeaderboardEntry = { name: string; mode: string; found: number; total: numb
 export default function WorldQuiz() {
   const splits=useRef<Split[]>([]);
   const penalties=useRef(0);
+  const missedTargets=useRef(new Set<string>());
   const completed=useRef(false);
   const offered=useRef(new Set<string>());
   const [paceRound,setPaceRound]=useState<PaceRound|null>(null);
@@ -156,7 +157,7 @@ export default function WorldQuiz() {
     try{stats=JSON.parse(localStorage.getItem("william-quiz-misses-v1")??"{}")??{};}catch{}
     for(const country of candidates){
       const previous=stats[country.id];
-      stats[country.id]={misses:(Number(previous?.misses)||0)+(answers.includes(country.id)?0:1),rounds:(Number(previous?.rounds)||0)+1};
+      stats[country.id]={misses:(Number(previous?.misses)||0)+(answers.includes(country.id)&&!missedTargets.current.has(country.id)?0:1),rounds:(Number(previous?.rounds)||0)+1};
     }
     localStorage.setItem("william-quiz-misses-v1",JSON.stringify(stats));
     setMissStats(stats);
@@ -164,7 +165,7 @@ export default function WorldQuiz() {
   useEffect(()=>{
     if(phase!=="finished")return;
     saveRoundLearning();
-    const round={splits:[...splits.current],seconds};
+    const round={splits:[...splits.current],seconds:finishTimeRef.current??seconds};
     if(round.splits.length && (!paceRound || round.splits.length>paceRound.splits.length ||
       (round.splits.length===paceRound.splits.length&&round.seconds<paceRound.seconds))){
       localStorage.setItem(bestKey+"-pace",JSON.stringify(round));
@@ -221,6 +222,7 @@ export default function WorldQuiz() {
   function skipTarget() {
     if (!currentMapTarget || phase !== "running") return;
     resetCombo();
+    missedTargets.current.add(currentMapTarget.id);
     setWrongCountryId(null);
     setMapTargetIds(ids=>[...ids.slice(0,answers.length),...ids.slice(answers.length+1),currentMapTarget.id]);
     setMessage(countryName(currentMapTarget)+" flyttet bakerst i køen.");
@@ -301,6 +303,7 @@ export default function WorldQuiz() {
     if(phase==="running"||phase==="paused")saveRoundLearning();
     completed.current=false;
     offered.current.clear();
+    missedTargets.current.clear();
     splits.current=[];
     penalties.current=0;
     dailyToken.current=null;
@@ -421,7 +424,10 @@ export default function WorldQuiz() {
   function acceptAnswer(country: (typeof countries)[number]) {
     const now = Date.now();
     if (startedAt === null || now - startedAt + penalties.current*1000 >= limit * 1000) { setSeconds(limit); setPhase("finished"); return; }
-    if (answers.length + 1 === activeCountries.length) finishTimeRef.current = Math.floor((now-startedAt)/1000)+penalties.current;
+    if (answers.length + 1 === activeCountries.length) {
+      finishTimeRef.current = Math.floor((now-startedAt)/1000)+penalties.current;
+      setSeconds(finishTimeRef.current);
+    }
     const nextCombo = lastAnswerAt.current !== null && now - lastAnswerAt.current <= 8000 ? combo + 1 : 1;
     lastAnswerAt.current = now;
     setCombo(nextCombo);
@@ -499,6 +505,7 @@ export default function WorldQuiz() {
       return;
     }
     resetCombo();
+    missedTargets.current.add(currentMapTarget.id);
     penalties.current+=2;
     const elapsed=Math.min(limit,Math.floor((Date.now()-(startedAt??Date.now()))/1000)+penalties.current);
     setSeconds(elapsed);
