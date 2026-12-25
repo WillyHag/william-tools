@@ -586,7 +586,7 @@ export default function WorldQuiz() {
         <section ref={boardRef} aria-label="Spillbrett" className="-mx-[18px] mt-5 min-w-0 scroll-mt-1 sm:mx-0">
           {phase === "running" ? (
             <div className="sticky top-0 z-30 border-y border-white/15 bg-[#081316] px-3 py-2 shadow-lg sm:border sm:px-5 sm:py-3">
-              <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs tabular-nums">
                 <span className="font-mono"><strong className="text-base">{answers.length}</strong> / {activeCountries.length} · {percent}%</span>
                 <span role="status" aria-label="Tempo mot personlig rekord" className="text-xs" style={{color:paceDelta===null?undefined:paceDelta>=0?"#72d8cf":"#ffad99"}}>{paceDelta===null?"Sett et referansetempo":(paceDelta>0?"+":"")+paceDelta+" mot rekord"}</span>
                 {combo >= 3 && <strong key={combo} className="motion-safe:animate-[pop_.2s_ease-out] text-[#c5f06b]">✦ {combo} på rad</strong>}
