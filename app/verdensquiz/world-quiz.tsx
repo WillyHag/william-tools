@@ -26,6 +26,7 @@ export default function WorldQuiz() {
   const [message, setMessage] = useState("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [seconds, setSeconds] = useState(0);
+  const [bestCount,setBestCount]=useState<number|null>(null);
   const [best, setBest] = useState<number | null>(null);
   const [bestTime, setBestTime] = useState<number | null>(null);
   const [newRecord, setNewRecord] = useState(false);
@@ -109,7 +110,7 @@ export default function WorldQuiz() {
   const leaderboardMode = isMapMode ? "Map60" : selection === "Daily" ? "Daily-" + dailyDate : selection;
   const found = new Set(answers);
   const limit = isMapMode ? 60 : selection === "Daily" ? 90 : selection === "World" ? 15 * 60 : 6 * 60;
-  const bestKey = isMapMode ? "william-world-quiz-best-map-v1" : `william-world-quiz-best${["World", "Asia", "Europe", "Daily"].includes(selection) ? "-v2" : ""}-${selection}${selection === "Daily" ? "-" + dailyDate : ""}${isPractice ? "-practice" : ""}`;
+  const bestKey = practiceCountries ? "william-world-quiz-practice-"+practiceCountries.map(c=>c.id).sort().join(",") : isMapMode ? "william-world-quiz-best-map-v1" : `william-world-quiz-best${["World", "Asia", "Europe", "Daily"].includes(selection) ? "-v2" : ""}-${selection}${selection === "Daily" ? "-" + dailyDate : ""}${isPractice ? "-practice" : ""}`;
   const remaining = Math.max(0, limit - seconds);
   const percent = activeCountries.length ? Math.round((answers.length / activeCountries.length) * 100) : 0;
   const nextMilestone = [25, 50, 75, 100].find((milestone) => answers.length*100 < activeCountries.length*milestone) ?? 100;
@@ -120,6 +121,8 @@ export default function WorldQuiz() {
   useEffect(() => {
     const value = Number(window.localStorage.getItem(bestKey));
     const time = Number(window.localStorage.getItem(bestKey + "-time"));
+    const count = Number(window.localStorage.getItem(bestKey + "-count"));
+    setBestCount(count > 0 ? count : null);
     setBest(value > 0 ? value : null);
     setBestTime(time > 0 ? time : null);
   }, [bestKey]);
@@ -134,6 +137,7 @@ export default function WorldQuiz() {
     boardRef.current?.scrollIntoView({behavior:"instant",block:"start"});
   }
   function practiceMissing() {
+    setLeaderboardNotice("");
     setPracticeCountries(activeCountries.filter(country=>!found.has(country.id)));
     setAnswers([]);
     setGuess("");
@@ -178,7 +182,7 @@ export default function WorldQuiz() {
     if (phase !== "running" || startedAt === null) return;
     const interval = window.setInterval(() => {
       const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      setSeconds(elapsed);
+      setSeconds(Math.min(elapsed,limit));
       if (lastAnswerAt.current !== null && Date.now() - lastAnswerAt.current > 8000) {
         lastAnswerAt.current = null;
         setCombo(0);
@@ -195,6 +199,11 @@ export default function WorldQuiz() {
   useEffect(() => {
     if (phase === "finished") {
       const score = Math.round((answers.length / Math.max(activeCountries.length, 1)) * 100);
+      if (answers.length > (bestCount ?? 0) && score >= (best ?? 0)) {
+        if (bestCount !== null && !isPractice) setNewRecord(true);
+        setBestCount(answers.length);
+        window.localStorage.setItem(bestKey + "-count", String(answers.length));
+      }
       if (best === null || score > best) {
         if (best !== null && !isPractice) setNewRecord(true);
         setBest(score);
@@ -211,7 +220,7 @@ export default function WorldQuiz() {
         }
       }
     }
-  }, [phase, answers.length, activeCountries.length, best, bestKey, bestTime, startedAt]);
+  }, [phase, answers.length, activeCountries.length, bestCount, best, bestKey, bestTime, startedAt]);
 
   function start() {
     setAnswers([]);
@@ -246,6 +255,7 @@ export default function WorldQuiz() {
     const elapsed = Math.floor((Date.now() - startedAt) / 1000);
     setSeconds(Math.min(elapsed, limit));
     elapsedBeforePause.current=Date.now()-startedAt;
+    resetCombo();
     setPhase(elapsed >= limit ? "finished" : "paused");
   }
 
@@ -411,10 +421,10 @@ export default function WorldQuiz() {
       <div className={`pointer-events-none fixed inset-0 ${theme === "light" ? "opacity-[.06]" : "opacity-[.13]"} [background-image:linear-gradient(rgba(167,193,164,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(167,193,164,.12)_1px,transparent_1px)] [background-size:46px_46px]`} />
       <div className="pointer-events-none fixed -right-40 -top-48 h-[560px] w-[560px] rounded-full bg-[#365f53]/20 blur-[100px]" />
       <div className={`pointer-events-none fixed left-1/2 top-[28%] h-[520px] w-[520px] -translate-x-1/2 rounded-full blur-[130px] transition-all duration-1000 ${phase === "running" && combo >= 5 ? "bg-[#c5f06b]/[.08] opacity-100" : "bg-[#365f53]/[.06] opacity-50"}`} />
-      <header className="relative z-10 mx-auto flex min-h-[76px] w-[min(100%-36px,1180px)] items-center justify-between border-b border-white/10">
+      <header className="relative z-10 mx-auto flex flex-wrap gap-2 min-h-[60px] w-[min(100%-36px,1180px)] items-center justify-between border-b border-white/10">
         <Link href="/" className="text-sm font-semibold tracking-[-.04em]">WILLIAM<span className="text-[#c5f06b]">TOOLS</span></Link>
         <span className="hidden text-[10px] uppercase tracking-[.22em] text-white/45 sm:inline">Geography arcade · 01</span>
-        <nav className="flex items-center gap-3 text-xs"><button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Bytt til lys modus" : "Bytt til mørk modus"} aria-pressed={theme === "light"} className="border border-white/15 px-2.5 py-2 text-white/65 transition hover:border-[#c5f06b]/50 hover:text-[#c5f06b]">{theme === "dark" ? "☼ Lys" : "☾ Mørk"}</button><Link href="/verdensquiz/toppliste" className="text-[#c5f06b] underline underline-offset-4">Toppliste</Link><Link href="/" className="text-white/65 underline underline-offset-4">Tilbake</Link></nav>
+        <nav className="flex items-center gap-2 text-xs"><button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Bytt til lys modus" : "Bytt til mørk modus"} aria-pressed={theme === "light"} className="border border-white/15 px-2.5 py-2 text-white/65 transition hover:border-[#c5f06b]/50 hover:text-[#c5f06b]">{theme === "dark" ? "☼ Lys" : "☾ Mørk"}</button><Link href="/verdensquiz/toppliste" className="text-[#c5f06b] underline underline-offset-4">Toppliste</Link><Link href="/" className="text-white/65 underline underline-offset-4">Tilbake</Link></nav>
       </header>
 
       <section className="relative z-10 mx-auto w-[min(100%-36px,1180px)] pb-12 pt-3 sm:pt-6">
@@ -426,9 +436,9 @@ export default function WorldQuiz() {
           <div className="relative overflow-hidden border border-white/10 bg-[#101e20]/85 rounded-xl p-4 sm:p-6">
             <div className="pointer-events-none absolute -right-8 -top-14 h-52 w-52 rounded-full border border-[#c5f06b]/20 shadow-[0_0_80px_rgba(197,240,107,.08)]" />
             <div className="pointer-events-none absolute -right-1 -top-7 h-40 w-40 rounded-full border border-dashed border-[#c5f06b]/15" />
-            <div className="relative flex items-start justify-between gap-6">
-              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Din utfordring</p><p className="mt-2 text-2xl font-medium tracking-[-.04em]">{isMapMode ? "Finn landet på kartet" : isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-white/50">{activeCountries.length} land · {isMapMode ? "60 sekunder" : selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p>{selection === "Daily" && <p className="mt-2 inline-flex items-center gap-1.5 border border-[#c5f06b]/20 bg-[#c5f06b]/[.05] px-2 py-1 text-[10px] text-[#c5f06b]"><span aria-hidden="true">✦</span>{dailyStreak > 0 ? dailyStreak + (dailyStreak === 1 ? " dag på rad" : " dager på rad") : "Spill dagens utfordring for å starte"}</p>}</div>
-              <div className="text-right"><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Personlig rekord</p><p className="mt-2 font-mono text-2xl tabular-nums text-[#c5f06b]">{best === null ? "—" : `${best}%`}</p>{best === 100 && bestTime !== null && <p className="mt-1 text-[10px] text-white/40">Raskeste tid · {formatDuration(bestTime)}</p>}</div>
+            <div className="relative flex items-start justify-between gap-3">
+              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Din utfordring</p><p className="mt-2 text-xl sm:text-2xl font-medium tracking-[-.04em]">{isMapMode ? "Finn landet på kartet" : isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-white/50">{activeCountries.length} land · {isMapMode ? "60 sekunder" : selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p>{selection === "Daily" && <p className="mt-2 inline-flex items-center gap-1.5 border border-[#c5f06b]/20 bg-[#c5f06b]/[.05] px-2 py-1 text-[10px] text-[#c5f06b]"><span aria-hidden="true">✦</span>{dailyStreak > 0 ? dailyStreak + (dailyStreak === 1 ? " dag på rad" : " dager på rad") : "Spill dagens utfordring for å starte"}</p>}</div>
+              <div className="text-right"><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Personlig rekord</p><p className="mt-2 whitespace-nowrap font-mono text-lg sm:text-2xl tabular-nums text-[#c5f06b]">{bestCount !== null ? bestCount+" land" : best === null ? "—" : `${best}%`}</p>{best === 100 && bestTime !== null && <p className="mt-1 text-[10px] text-white/40">Raskeste tid · {formatDuration(bestTime)}</p>}</div>
             </div>
             <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
               <span className="text-[10px] uppercase tracking-[.16em] text-white/40">Vis land som</span>
@@ -439,15 +449,15 @@ export default function WorldQuiz() {
             </div>
             <div className="mt-5 grid grid-cols-2 gap-2" role="group" aria-label="Velg spillmodus">
               <button type="button" onClick={() => chooseGameMode("type")} aria-pressed={!isMapMode} disabled={phase === "running" || phase === "paused"} className={`relative min-h-20 overflow-hidden border px-3 py-2.5 text-left transition ${!isMapMode ? "border-[#c5f06b]/70 bg-[#c5f06b]/[.08] text-[#f1efe4] shadow-[0_8px_24px_rgba(197,240,107,.08)]" : "border-white/15 bg-white/[.025] text-white/65 hover:border-white/35"} disabled:opacity-45`}>
-                <span aria-hidden="true" className={`absolute right-3 top-2 text-lg ${!isMapMode ? "text-[#c5f06b]" : "text-white/25"}`}>⌨</span><span className="block text-xs font-semibold">Skriv land</span><span className="mt-1 block text-[10px] text-white/45">Norsk eller engelsk</span>
+                <span aria-hidden="true" className={`hidden sm:block absolute right-3 top-2 text-lg ${!isMapMode ? "text-[#c5f06b]" : "text-white/25"}`}>⌨</span><span className="block text-xs font-semibold">Skriv land</span><span className="mt-1 block text-[10px] text-white/45">Norsk eller engelsk</span>
               </button>
               <button type="button" onClick={() => chooseGameMode("map")} aria-pressed={isMapMode} disabled={phase === "running" || phase === "paused"} className={`relative min-h-20 overflow-hidden border px-3 py-2.5 text-left transition ${isMapMode ? "border-[#c5f06b]/70 bg-[#c5f06b]/[.08] text-[#f1efe4] shadow-[0_8px_24px_rgba(197,240,107,.08)]" : "border-white/15 bg-white/[.025] text-white/65 hover:border-white/35"} disabled:opacity-45`}>
-                <span aria-hidden="true" className={`absolute right-3 top-2 text-lg ${isMapMode ? "text-[#c5f06b]" : "text-white/25"}`}>◎</span><span className="block text-xs font-semibold">Finn landet på kartet</span><span className="mt-1 block text-[10px] text-white/45">60 sekunder · hele verden</span>
+                <span aria-hidden="true" className={`hidden sm:block absolute right-3 top-2 text-lg ${isMapMode ? "text-[#c5f06b]" : "text-white/25"}`}>◎</span><span className="block text-xs font-semibold">Finn landet på kartet</span><span className="mt-1 block text-[10px] text-white/45">60 sekunder · hele verden</span>
               </button>
             </div>
-            {isMapMode ? <p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/50">Ett land om gangen. Trykk på kartet for å finne det.</p> : <div className="mt-5 flex flex-wrap gap-2">
-              <button onClick={() => pickContinent("Daily")} disabled={phase === "running" || phase === "paused"} aria-pressed={selection === "Daily"} className={`border px-3 py-2 text-[11px] transition ${selection === "Daily" ? "border-[#c5f06b] bg-[#c5f06b] text-[#081316]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40 hover:text-white"} disabled:opacity-40`}><span className="mr-1.5" aria-hidden="true">✦</span>Dagens utfordring</button>
-              {continents.map((item) => <button key={item.id} onClick={() => pickContinent(item.id)} disabled={phase === "running" || phase === "paused"} aria-pressed={selection === item.id} className={`border px-3 py-2 text-[11px] transition ${selection === item.id ? "border-[#c5f06b] bg-[#c5f06b] text-[#081316]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40 hover:text-white"} disabled:opacity-40`}>
+            {isMapMode ? <p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/50">Ett land om gangen. Trykk på kartet for å finne det.</p> : <div className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              <button onClick={() => pickContinent("Daily")} disabled={phase === "running" || phase === "paused"} aria-pressed={selection === "Daily"} className={`rounded-md border px-1 py-2 text-xs transition ${selection === "Daily" ? "border-[#c5f06b] bg-[#c5f06b] text-[#081316]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40 hover:text-white"} disabled:opacity-40`}><span className="mr-1.5" aria-hidden="true">✦</span>Dagens utfordring</button>
+              {continents.map((item) => <button key={item.id} onClick={() => pickContinent(item.id)} disabled={phase === "running" || phase === "paused"} aria-pressed={selection === item.id} className={`rounded-md border px-1 py-2 text-xs transition ${selection === item.id ? "border-[#c5f06b] bg-[#c5f06b] text-[#081316]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40 hover:text-white"} disabled:opacity-40`}>
                 <span className="mr-1.5" aria-hidden="true">{item.symbol}</span>{item.norwegian}
               </button>)}
             </div>}
@@ -504,10 +514,11 @@ export default function WorldQuiz() {
               {(selection === "World" || selection === "Daily" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
                 const list = activeCountries.filter((country) => selection === "World" || selection === "Daily" ? country.continent === continent.id : isInContinent(country, continent.id));
                 const count = list.filter((country) => found.has(country.id)).length;
+                if (!list.length) return null;
                 return <section key={continent.id} className="rounded-lg border border-white/[.08] bg-white/[.025] p-3">
-                  <div className="mb-3 flex items-center justify-between"><h3 className="text-[10px] uppercase tracking-[.16em] text-[#c5f06b]/80">{regionName(continent.id)}</h3><span className="font-mono text-[10px] text-white/45">{count}/{list.length}</span></div>
+                  <div className="mb-3 flex items-center justify-between"><h3 className="text-[10px] uppercase tracking-[.16em] text-[#c5f06b]/80">{regionName(continent.id)} {count === list.length && "✓"}</h3><span className="font-mono text-[10px] text-white/45">{count}/{list.length}</span></div>
                   <div className="flex flex-wrap gap-1.5">
-                    {list.map((country) => found.has(country.id) ? <span key={country.id} className="animate-[pop_.22s_ease-out] border border-[#c5f06b]/35 bg-[#c5f06b]/10 px-2 py-1 text-[10px] text-[#d7f6a2]">{countryName(country)}</span> : phase === "finished" ? <span key={country.id} className="border border-[#ffad99]/30 bg-[#ffad99]/[.08] px-2 py-1 text-[10px] text-[#ffc1b1]">{countryName(country)}</span> : <span key={country.id} aria-label="Ikke funnet" className="h-[22px] min-w-7 border border-white/[.06] bg-white/[.025] px-2 py-1 text-[10px] text-transparent">•••</span>)}
+                    {list.map((country) => found.has(country.id) ? <span key={country.id} className="animate-[pop_.22s_ease-out] border border-[#c5f06b]/35 bg-[#c5f06b]/10 px-2 py-1 text-[10px] text-[#d7f6a2]">{countryName(country)}</span> : phase === "finished" ? <span key={country.id} className="border border-[#ffad99]/30 bg-[#ffad99]/[.08] px-2 py-1 text-[10px] text-[#ffc1b1]">{countryName(country)}</span> : <span key={country.id} aria-hidden="true" className="h-[22px] min-w-7 border border-white/[.06] bg-white/[.025] px-2 py-1 text-[10px] text-transparent">•••</span>)}
                   </div>
                 </section>;
               })}
@@ -555,7 +566,13 @@ export default function WorldQuiz() {
         [data-theme="light"] [class*="text-white/"] { color:#455b59 !important; }
         [data-theme="light"] input::placeholder { color:#536761; }
         [data-theme] button:disabled { cursor:default; }
-        [data-theme] button, [data-theme] input { font-family:inherit; }
+        [data-theme] button { font-size:14px; }
+        [data-theme] [aria-pressed] { font-size:12px; }
+        [data-theme] [aria-label="Spillbrett"] input { font-size:16px; }
+        [data-theme] button:hover:not(:disabled) { filter:brightness(1.08); }
+        [data-theme] [aria-label="Spillbrett"] button { border-radius:6px; }
+        [data-theme] [aria-label="Spillbrett"] button:disabled { opacity:.55; }
+        [data-theme] [aria-label="Spillbrett"] [role="timer"] { letter-spacing:.02em; }
         @media (prefers-reduced-motion: reduce) { [data-theme] * { animation:none !important; transition:none !important; } }
         @keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
         @keyframes milestone-pop { 0% { opacity: 0; transform: scale(.65) translateY(3px); } 65% { transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
