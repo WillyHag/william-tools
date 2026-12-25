@@ -44,21 +44,34 @@ function errorResponse(error: unknown) {
   return NextResponse.json({ error: message }, { status });
 }
 
+type Entry = { found: number; seconds: number; createdAt: string };
+
+async function readLeaders(mode: string) {
+  const key = "william:world-quiz:" + storageMode(mode);
+  // Existing scores group results by rounded percent. Include all entries
+  // in the last group before comparing the exact number of countries.
+  const first = await command(["zrevrange", key, "0", "19", "withscores"]);
+  if (!Array.isArray(first)) return [];
+  const rows = first.length === 40
+    ? await command(["zrevrangebyscore", key, "+inf", String(Math.floor(Number(first[39]) / 10000) * 10000)])
+    : first.filter((_, index) => index % 2 === 0);
+  if (!Array.isArray(rows)) return [];
+  const entries: Entry[] = [];
+  for (const row of rows) {
+    try {
+      const entry = JSON.parse(String(row));
+      if (Number.isInteger(entry?.found) && Number.isInteger(entry.seconds)) entries.push(entry);
+    } catch { continue; }
+  }
+  return entries.sort((a,b) => b.found-a.found || a.seconds-b.seconds ||
+    String(a.createdAt).localeCompare(String(b.createdAt))).slice(0,20);
+}
+
 export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get("mode") ?? "World";
   if (expectedTotal(mode) === null) return NextResponse.json({ error: "Ukjent quizmodus." }, { status: 400 });
   try {
-    const result = await command(["zrevrange", "william:world-quiz:" + storageMode(mode), "0", "19", "withscores"]);
-    const values = Array.isArray(result) ? result.map(String) : [];
-    const entries = [];
-    for (let i = 0; i + 1 < values.length; i += 2) {
-      try {
-        entries.push(JSON.parse(values[i]));
-      } catch {
-        continue;
-      }
-    }
-    return NextResponse.json({ entries });
+    return NextResponse.json({ entries: await readLeaders(mode) });
   } catch (error) {
     return errorResponse(error);
   }
@@ -79,7 +92,8 @@ export async function POST(request: NextRequest) {
     if (!name || name.length > 24 || /[^\p{L}\p{N} ._'’\-]/u.test(name)) {
       return NextResponse.json({ error: "Bruk et navn på 1–24 bokstaver eller tegn." }, { status: 400 });
     }
-    if (!Number.isInteger(found) || found < 0 || found > total || !Number.isInteger(seconds) || seconds < 0 || seconds > 900) {
+    const limit = mode === "World" ? 900 : mode === "Map60" ? 60 : mode.startsWith("Daily-") ? 90 : 360;
+    if (!Number.isInteger(found) || found < 0 || found > total || !Number.isInteger(seconds) || seconds < 0 || seconds > limit) {
       return NextResponse.json({ error: "Resultatet ser ugyldig ut." }, { status: 400 });
     }
 
@@ -92,17 +106,7 @@ export async function POST(request: NextRequest) {
     const entry = { name, mode, found, total, percent, seconds, createdAt: new Date().toISOString() };
     const rankScore = percent * 10000 + (900 - seconds);
     await command(["zadd", "william:world-quiz:" + storageMode(mode), String(rankScore), JSON.stringify(entry)]);
-    const result = await command(["zrevrange", "william:world-quiz:" + storageMode(mode), "0", "19", "withscores"]);
-    const values = Array.isArray(result) ? result.map(String) : [];
-    const entries = [];
-    for (let i = 0; i + 1 < values.length; i += 2) {
-      try {
-        entries.push(JSON.parse(values[i]));
-      } catch {
-        continue;
-      }
-    }
-    return NextResponse.json({ entries });
+    return NextResponse.json({ entries: await readLeaders(mode) });
   } catch (error) {
     return errorResponse(error);
   }
