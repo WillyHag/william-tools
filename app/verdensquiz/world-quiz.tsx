@@ -366,7 +366,6 @@ export default function WorldQuiz() {
                 <span className="mr-1.5" aria-hidden="true">{item.symbol}</span>{item.norwegian}
               </button>)}
             </div>}
-            </div>
           </div>
         </div>
 
