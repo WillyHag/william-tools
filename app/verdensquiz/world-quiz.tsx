@@ -509,7 +509,7 @@ export default function WorldQuiz() {
               {phase === "finished" && !isPractice && !isMapMode && percent < 100 && <button onClick={practiceMissing} className="rounded-lg border border-white/20 py-3 text-sm">Øv på de {activeCountries.length-answers.length} du manglet ↗</button>}
             </div>
           )}
-            <WorldMap activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/>
+            <WorldMap reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/>
             <div className="mx-3 sm:mx-0 mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {(selection === "World" || selection === "Daily" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
                 const list = activeCountries.filter((country) => selection === "World" || selection === "Daily" ? country.continent === continent.id : isInContinent(country, continent.id));
