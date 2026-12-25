@@ -29,6 +29,8 @@ export default function WorldQuiz() {
   const [bestTime, setBestTime] = useState<number | null>(null);
   const [newRecord, setNewRecord] = useState(false);
   const [combo, setCombo] = useState(0);
+  const [milestone, setMilestone] = useState<number | null>(null);
+  const [dailyStreak, setDailyStreak] = useState(0);
   const [playerName, setPlayerName] = useState("");
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
@@ -42,6 +44,38 @@ export default function WorldQuiz() {
   const finishTimeRef = useRef<number | null>(null);
 
   useEffect(() => setDailyDate(new Date().toISOString().slice(0, 10)), []);
+  useEffect(() => {
+    if (!dailyDate) return;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("william-world-quiz-daily-streak-v1") || "{}") as { lastDate?: string; streak?: number };
+      setDailyStreak(Number.isInteger(saved.streak) ? Math.max(0, saved.streak ?? 0) : 0);
+    } catch {
+      setDailyStreak(0);
+    }
+  }, [dailyDate]);
+  useEffect(() => {
+    if (phase !== "finished" || selection !== "Daily" || !dailyDate) return;
+    let saved: { lastDate?: string; streak?: number } = {};
+    try {
+      saved = JSON.parse(window.localStorage.getItem("william-world-quiz-daily-streak-v1") || "{}") as { lastDate?: string; streak?: number };
+    } catch {
+      saved = {};
+    }
+    if (saved.lastDate === dailyDate) {
+      setDailyStreak(saved.streak ?? 1);
+      return;
+    }
+    const yesterdayDate = new Date(dailyDate + "T00:00:00.000Z");
+    yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+    const nextStreak = saved.lastDate === yesterdayDate.toISOString().slice(0, 10) ? (saved.streak ?? 0) + 1 : 1;
+    window.localStorage.setItem("william-world-quiz-daily-streak-v1", JSON.stringify({ lastDate: dailyDate, streak: nextStreak }));
+    setDailyStreak(nextStreak);
+  }, [phase, selection, dailyDate]);
+  useEffect(() => {
+    if (milestone === null) return;
+    const timeout = window.setTimeout(() => setMilestone(null), 1800);
+    return () => window.clearTimeout(timeout);
+  }, [milestone]);
   useEffect(() => {
     if (window.localStorage.getItem("william-world-quiz-theme") === "light") setTheme("light");
   }, []);
@@ -180,6 +214,7 @@ export default function WorldQuiz() {
     setLeaderboardNotice("");
     setSeconds(0);
     setCombo(0);
+    setMilestone(null);
     lastAnswerAt.current = null;
     finishTimeRef.current = null;
     setNewRecord(false);
@@ -248,8 +283,11 @@ export default function WorldQuiz() {
     const nextCombo = lastAnswerAt.current !== null && now - lastAnswerAt.current <= 8000 ? combo + 1 : 1;
     lastAnswerAt.current = now;
     setCombo(nextCombo);
+    const nextPercent = Math.round(((answers.length + 1) / Math.max(activeCountries.length, 1)) * 100);
+    const reachedMilestone = [25, 50, 75, 100].find((value) => percent < value && nextPercent >= value);
+    setMilestone(reachedMilestone ?? null);
     setAnswers((current) => current.includes(country.id) ? current : [...current, country.id]);
-    setMessage(nextCombo >= 5 ? `${nextCombo} riktige på rad! ${countryName(country)} ✦` : "Riktig! " + countryName(country) + " ✦");
+    setMessage(reachedMilestone ? `🏁 ${reachedMilestone}% nådd! ${countryName(country)} funnet.` : nextCombo >= 5 ? `${nextCombo} riktige på rad! ${countryName(country)} ✦` : "Riktig! " + countryName(country) + " ✦");
     setGuess("");
   }
 
@@ -357,7 +395,7 @@ export default function WorldQuiz() {
             <div className="pointer-events-none absolute -right-8 -top-14 h-52 w-52 rounded-full border border-[#c5f06b]/20 shadow-[0_0_80px_rgba(197,240,107,.08)]" />
             <div className="pointer-events-none absolute -right-1 -top-7 h-40 w-40 rounded-full border border-dashed border-[#c5f06b]/15" />
             <div className="relative flex items-start justify-between gap-6">
-              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Din utfordring</p><p className="mt-2 text-2xl font-medium tracking-[-.04em]">{isMapMode ? "Finn landet på kartet" : isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-white/50">{activeCountries.length} land · {isMapMode ? "60 sekunder" : selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p></div>
+              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Din utfordring</p><p className="mt-2 text-2xl font-medium tracking-[-.04em]">{isMapMode ? "Finn landet på kartet" : isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-white/50">{activeCountries.length} land · {isMapMode ? "60 sekunder" : selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p>{selection === "Daily" && <p className="mt-2 inline-flex items-center gap-1.5 border border-[#c5f06b]/20 bg-[#c5f06b]/[.05] px-2 py-1 text-[10px] text-[#c5f06b]"><span aria-hidden="true">✦</span>{dailyStreak > 0 ? dailyStreak + (dailyStreak === 1 ? " dag på rad" : " dager på rad") : "Spill dagens utfordring for å starte"}</p>}</div>
               <div className="text-right"><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Personlig rekord</p><p className="mt-2 font-mono text-2xl tabular-nums text-[#c5f06b]">{best === null ? "—" : `${best}%`}</p>{best === 100 && bestTime !== null && <p className="mt-1 text-[10px] text-white/40">Raskeste tid · {formatDuration(bestTime)}</p>}</div>
             </div>
             <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
@@ -396,7 +434,7 @@ export default function WorldQuiz() {
             </div>
             {isMapMode && phase === "running" && currentMapTarget && <div key={currentMapTarget.id} role="status" aria-live="polite" aria-atomic="true" className="relative mb-3 hidden items-center justify-between gap-4 overflow-hidden border border-[#c5f06b]/35 bg-[radial-gradient(ellipse_at_top_left,rgba(197,240,107,.12),transparent_65%),#0c191b] px-4 py-3 shadow-[0_8px_32px_rgba(0,0,0,.16)] motion-safe:animate-[target-arrive_.32s_ease-out] lg:flex">
               <div><p className="text-[9px] uppercase tracking-[.2em] text-[#c5f06b]/75">{displayLanguage === "no" ? "Finn landet" : "Find the country"}</p><p className="mt-1 text-2xl font-semibold tracking-[-.04em]">{countryName(currentMapTarget)}</p></div>
-              <div className="flex items-center gap-5"><div className="text-right"><span className="inline-block border border-[#c5f06b]/25 bg-[#c5f06b]/[.08] px-2 py-1 text-[9px] uppercase tracking-[.16em] text-[#d7f6a2]">{regionName(currentMapTarget.continent)}</span><p className={`mt-2 font-mono text-sm tabular-nums ${remaining <= 10 ? "motion-safe:animate-pulse text-[#ffad99]" : "text-white/60"}`}>{minutes}:{secs} · {answers.length + 1}/{activeCountries.length}</p></div><button type="button" onClick={pause} className="min-h-10 border border-[#c5f06b]/35 px-4 text-xs text-[#c5f06b] hover:bg-[#c5f06b]/10">Ⅱ Pause</button></div>
+              <div className="flex items-center gap-5"><div className="text-right"><span className="inline-block border border-[#c5f06b]/25 bg-[#c5f06b]/[.08] px-2 py-1 text-[9px] uppercase tracking-[.16em] text-[#d7f6a2]">{regionName(currentMapTarget.continent)}</span><p className={`mt-2 font-mono text-sm tabular-nums ${remaining <= 10 ? "motion-safe:animate-pulse text-[#ffad99]" : "text-white/60"}`}>{minutes}:{secs} · {answers.length + 1}/{activeCountries.length}</p></div>{combo >= 3 && <span key={combo} className="animate-[pop_.22s_ease-out] border border-[#c5f06b]/30 bg-[#c5f06b]/10 px-2 py-1 text-[9px] font-semibold tracking-[.12em] text-[#d7f6a2]">✦ {combo} PÅ RAD</span>}{milestone !== null && <span key={milestone} role="status" className="animate-[milestone-pop_.35s_ease-out] bg-[#c5f06b] px-2 py-1 text-[9px] font-bold text-[#081316]">🏁 {milestone}%</span>}<button type="button" onClick={pause} className="min-h-10 border border-[#c5f06b]/35 px-4 text-xs text-[#c5f06b] hover:bg-[#c5f06b]/10">Ⅱ Pause</button></div>
               <div className="absolute inset-x-0 bottom-0 h-0.5 bg-white/10"><div className="h-full bg-[#c5f06b] transition-all" style={{ width: `${percent}%` }}/></div>
             </div>}
             {phase !== "running" && <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center"><button type="button" onClick={phase === "paused" ? resume : start} className="w-full border border-[#c5f06b]/50 bg-[#c5f06b] px-5 py-4 text-base font-semibold text-[#081316] shadow-[0_10px_28px_rgba(197,240,107,.12)] transition hover:bg-[#d6ff7d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5f06b]">{phase === "ready" ? "Start quizzen" : phase === "paused" ? "Fortsett runden" : "Én runde til"} <span aria-hidden="true">↗</span></button><span className="hidden text-[10px] uppercase tracking-[.16em] text-white/40 sm:block">{phase === "ready" ? (isMapMode ? "60 sekunder · finn land på kartet" : "Svarfeltet åpnes automatisk") : phase === "paused" ? "Tiden står stille" : "Ny runde · samme valg"}</span></div>}{!isMapMode && phase === "running" && <div className="mb-3 hidden items-center gap-4 border border-[#c5f06b]/30 bg-[#0c191b] px-4 py-3 shadow-[0_8px_28px_rgba(0,0,0,.12)] lg:flex" aria-label="Quizkontroller">
@@ -408,7 +446,7 @@ export default function WorldQuiz() {
                 <label htmlFor="country-guess" className="shrink-0 text-[10px] uppercase tracking-[.13em] text-white/50">Skriv land</label>
                 <input ref={inputRef} id="country-guess" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="f.eks. Norge / Norway" className="min-w-0 flex-1 border border-white/15 bg-[#071113] px-3 py-3 text-sm text-[#f1efe4] outline-none placeholder:text-white/30 focus:border-[#c5f06b]/70"/>
               </form>
-              <span className="shrink-0 font-mono text-xs tabular-nums text-white/55">{answers.length}/{activeCountries.length} · {percent}%</span>
+              <div className="shrink-0 text-right"><p className="font-mono text-xs tabular-nums text-white/65">{answers.length}/{activeCountries.length} · {percent}%</p><p className="mt-1 text-[9px] uppercase tracking-[.1em] text-white/40">{percent < 100 ? "Neste mål · " + nextMilestone + "% · " + countriesToMilestone + " igjen" : "Alle mål nådd"}</p>{combo >= 3 && <span key={combo} className="mt-1 inline-block animate-[pop_.22s_ease-out] border border-[#c5f06b]/30 bg-[#c5f06b]/10 px-2 py-0.5 text-[9px] font-semibold tracking-[.12em] text-[#d7f6a2]">✦ {combo} PÅ RAD</span>}{milestone !== null && <span key={milestone} role="status" className="ml-1 mt-1 inline-block animate-[milestone-pop_.35s_ease-out] border border-[#c5f06b]/50 bg-[#c5f06b] px-2 py-0.5 text-[9px] font-bold text-[#081316]">🏁 {milestone}%</span>}</div>
               <button type="button" onClick={pause} className="min-h-11 shrink-0 border border-[#c5f06b]/35 px-4 text-xs text-[#c5f06b] hover:bg-[#c5f06b]/10">Ⅱ Pause</button>
             </div>}<WorldMap activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -462,7 +500,7 @@ export default function WorldQuiz() {
         {phase === "running" && !isMapMode && <form onSubmit={submit} className="fixed inset-x-0 top-0 z-40 border-b border-[#c5f06b]/25 bg-[#081316]/97 px-3 pb-2 shadow-[0_12px_40px_rgba(0,0,0,.35)] backdrop-blur-xl lg:hidden" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
           <div className="mx-auto flex max-w-3xl items-end gap-2">
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center justify-between text-[9px]"><label htmlFor="country-guess-mobile" className="truncate text-white/55">Land · svar registreres automatisk</label><span className={`shrink-0 font-mono ${phase === "running" && remaining <= 10 ? "motion-safe:animate-pulse text-[#ffad99]" : "text-[#c5f06b]"}`}>{answers.length}/{activeCountries.length} · {minutes}:{secs}</span></div>
+              <div className="mb-1 flex items-center justify-between gap-2 text-[9px]"><label htmlFor="country-guess-mobile" className="truncate text-white/55">Land · svar registreres automatisk</label><div className="flex shrink-0 items-center gap-2"><span className={`font-mono ${phase === "running" && remaining <= 10 ? "motion-safe:animate-pulse text-[#ffad99]" : "text-[#c5f06b]"}`}>{answers.length}/{activeCountries.length} · {minutes}:{secs}</span>{combo >= 3 && <span key={combo} className="animate-[pop_.22s_ease-out] border border-[#c5f06b]/30 px-1.5 py-0.5 text-[#d7f6a2]">✦ {combo}</span>}{milestone !== null && <span key={milestone} role="status" className="animate-[milestone-pop_.35s_ease-out] bg-[#c5f06b] px-1.5 py-0.5 font-bold text-[#081316]">🏁{milestone}%</span>}</div></div>
               <input ref={mobileInputRef} id="country-guess-mobile" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="Skriv land · Norge / Norway" className="w-full appearance-none border border-white/15 bg-[#071113] px-3 py-2.5 text-base text-[#f1efe4] caret-[#c5f06b] outline-none focus:border-[#c5f06b]/70 placeholder:text-white/40"/>
             </div>
             <button type="button" onClick={pause} className="min-h-10 shrink-0 border border-[#c5f06b]/35 px-3 text-xs text-[#c5f06b]">Ⅱ Pause</button>
@@ -474,7 +512,7 @@ export default function WorldQuiz() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2 text-[9px] uppercase tracking-[.14em] text-white/50">
                 <span>{phase === "paused" ? "Runde pauset" : currentMapTarget ? regionName(currentMapTarget.continent) : "Finn landet"}</span>
-                <span className="shrink-0 font-mono text-[#c5f06b]">{answers.length}/{activeCountries.length} · {minutes}:{secs}</span>
+                <span className="flex shrink-0 items-center gap-2 font-mono text-[#c5f06b]">{answers.length}/{activeCountries.length} · {minutes}:{secs}{combo >= 3 && <span key={combo} className="animate-[pop_.22s_ease-out] border border-[#c5f06b]/30 px-1.5 py-0.5 text-[9px]">✦{combo}</span>}{milestone !== null && <span key={milestone} role="status" className="animate-[milestone-pop_.35s_ease-out] bg-[#c5f06b] px-1.5 py-0.5 font-bold text-[#081316]">🏁{milestone}%</span>}</span>
               </div>
               <p aria-live="polite" aria-atomic="true" className="truncate text-lg font-semibold leading-tight">{phase === "paused" ? "Trykk fortsett når du er klar" : currentMapTarget ? countryName(currentMapTarget) : "Runden er ferdig"}</p>
               {message && <p role="status" aria-live="polite" className={`truncate text-xs ${message.startsWith("Riktig") ? "text-[#c5f06b]" : "text-[#ffad99]"}`}>{message}</p>}
@@ -519,6 +557,7 @@ export default function WorldQuiz() {
         [data-theme="light"] [class*="text-white/65"] { color: rgba(20,39,42,.74) !important; }
         [data-theme="light"] [class*="text-white/75"] { color: rgba(20,39,42,.82) !important; }
         @keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
+        @keyframes milestone-pop { 0% { opacity: 0; transform: scale(.65) translateY(3px); } 65% { transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
         @keyframes score-pop { 0% { transform: scale(.82); color: #c5f06b; } 100% { transform: scale(1); } }
         @keyframes target-arrive { from { opacity: .5; transform: translateY(5px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
         @keyframes country-reveal { 0% { filter: brightness(.7); } 55% { filter: brightness(2.1); } 100% { filter: brightness(1.15); } }
