@@ -453,6 +453,7 @@ export default function WorldQuiz() {
                 <span className="shrink-0 font-mono text-[#c5f06b]">{answers.length}/{activeCountries.length} · {minutes}:{secs}</span>
               </div>
               <p aria-live="polite" aria-atomic="true" className="truncate text-lg font-semibold leading-tight">{phase === "paused" ? "Trykk fortsett når du er klar" : currentMapTarget ? countryName(currentMapTarget) : "Runden er ferdig"}</p>
+              {message && <p role="status" aria-live="polite" className={`truncate text-xs ${message.startsWith("Riktig") ? "text-[#c5f06b]" : "text-[#ffad99]"}`}>{message}</p>}
             </div>
             <button type="button" onClick={phase === "paused" ? resume : pause} className="min-h-10 shrink-0 border border-[#c5f06b]/35 px-3 text-xs text-[#c5f06b]">{phase === "paused" ? "Fortsett" : "Ⅱ Pause"}</button>
           </div>
@@ -462,7 +463,7 @@ export default function WorldQuiz() {
         {phase === "finished" && !isPractice && <section className="relative mt-5 overflow-hidden border border-white/10 bg-[#101e20]/90 p-5 sm:p-7">
           {percent === 100 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-44 overflow-hidden motion-reduce:hidden">{Array.from({ length: 28 }, (_, index) => <span key={index} className="motion-safe:animate-[confetti-fall_1.35s_ease-out_forwards] absolute top-0 h-2 w-1.5 rounded-sm opacity-0" style={{ left: `${(index * 37) % 97}%`, animationDelay: `${(index % 7) * 35}ms`, backgroundColor: ["#c5f06b", "#72d8cf", "#ffc17a", "#f1efe4"][index % 4] }} />)}</div>}
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-4">
-            <div><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Global toppliste · {selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="mt-2 text-3xl font-medium tracking-[-.05em]">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-white/45">Navn og resultat vises for alle som spiller.</p></div>
+            <div><p className="text-[10px] uppercase tracking-[.2em] text-[#c5f06b]">Global toppliste · {isMapMode ? "Finn landet på kartet · 60 sekunder" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="mt-2 text-3xl font-medium tracking-[-.05em]">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-white/45">{isMapMode ? "Resultatet lagres på topplisten for kartmodusen." : "Navn og resultat vises for alle som spiller."}</p></div>
             <span className="font-mono text-3xl text-[#c5f06b]">{percent}%</span>
           </div>
           <form onSubmit={saveScore} className="mt-5 flex flex-col gap-2 sm:flex-row">
