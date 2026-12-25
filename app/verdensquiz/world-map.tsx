@@ -8,13 +8,13 @@ type Topo={arcs:number[][][];transform:{scale:[number,number];translate:[number,
 type Shape={id:string|null;name:string;d:string};
 type MapPointer={x:number;y:number};
 type PinchOrigin={distance:number;centerX:number;centerY:number;x:number;y:number;width:number;height:number};
-const mapAliases:Record<string,string>={"united states of america":"United States","dem rep congo":"Democratic Republic of the Congo","central african rep":"Central African Republic","eq guinea":"Equatorial Guinea","s sudan":"South Sudan","bosnia and herz":"Bosnia and Herzegovina","macedonia":"North Macedonia","solomon is":"Solomon Islands"};
+const mapAliases:Record<string,string>={"marshall is":"Marshall Islands","st vin and gren":"Saint Vincent and the Grenadines","dominican rep":"Dominican Republic","antigua and barb":"Antigua and Barbuda","united states of america":"United States","dem rep congo":"Democratic Republic of the Congo","central african rep":"Central African Republic","eq guinea":"Equatorial Guinea","s sudan":"South Sudan","bosnia and herz":"Bosnia and Herzegovina","macedonia":"North Macedonia","solomon is":"Solomon Islands"};
 function pathsFrom(top:Topo):Shape[] {
   const scale=top.transform?.scale??[1,1], translate=top.transform?.translate??[0,0], cache=new Map<number,Array<[number,number]>>();
   const getArc=(ref:number):Array<[number,number]>=>{const rev=ref<0, i=rev?~ref:ref;let pts=cache.get(i);if(!pts){let x=0,y=0;pts=top.arcs[i].map(([dx,dy])=>{x+=dx;y+=dy;return [x*scale[0]+translate[0],y*scale[1]+translate[1]] as [number,number]});cache.set(i,pts)}return rev?[...pts].reverse():pts};
   const lookup=new Map<string,string>();
   countries.forEach(c=>[c.english,c.norwegian,...(c.aliases??[])].forEach(n=>lookup.set(norm(n),c.id)));
-  return top.objects.countries.geometries.flatMap((g,index)=>{
+  const shapes:Shape[]=top.objects.countries.geometries.flatMap((g,index)=>{
     const name=g.properties?.name??"Land";if(name==="Antarctica"||name==="Fr. S. Antarctic Lands"||name==="N. Cyprus")return [];
     const key=norm(name), id=lookup.get(key)??lookup.get(norm(mapAliases[key]??""));
     const polys=(g.type==="Polygon"?[g.arcs]:g.arcs) as number[][][];
@@ -26,6 +26,12 @@ function pathsFrom(top:Topo):Shape[] {
     })).join("");
     return d?[{id:id??null,name,d}]:[];
   });
+  // This atlas omits Tuvalu. Use a small point at Funafuti.
+  const tuvalu=lookup.get("tuvalu");
+  if(tuvalu && !shapes.some(shape=>shape.id===tuvalu)){
+    shapes.push({id:tuvalu,name:"Tuvalu",d:"M995.3 273.7a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z"});
+  }
+  return shapes;
 }
 const continentViews: Record<string,{x:number;y:number;width:number;height:number}> = {
   World:{x:0,y:0,width:1000,height:500},
@@ -36,27 +42,51 @@ const continentViews: Record<string,{x:number;y:number;width:number;height:numbe
   "South America":{x:120,y:184,width:460,height:230},
   Oceania:{x:540,y:160,width:460,height:230},
 };
-const MIN_MAP_WIDTH=72;
+const portraitViews:typeof continentViews={
+  Europe:{x:403,y:13,width:274,height:190},
+  Africa:{x:420,y:128,width:260,height:240},
+  "South America":{x:218,y:182,width:230,height:240},
+  "North America":{x:30,y:4,width:380,height:286},
+  Asia:{x:515,y:8,width:485,height:355},
+  Oceania:{x:733,y:174,width:267,height:236}
+};
+const MIN_MAP_WIDTH=48;
 const scopeNames:Record<string,{no:string;en:string}>={World:{no:"Verden",en:"World"},Africa:{no:"Afrika",en:"Africa"},Asia:{no:"Asia",en:"Asia"},Europe:{no:"Europa",en:"Europe"},"North America":{no:"Nord-Amerika",en:"North America"},"South America":{no:"Sør-Amerika",en:"South America"},Oceania:{no:"Oseania",en:"Oceania"}};
 export default function WorldMap({activeCountries,found,language,scope,theme="dark",onCountrySelect,incorrectCountryId}:{activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
   const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
   const [view,setView]=useState(()=>continentViews[scope]??continentViews.World);
   const [dragging,setDragging]=useState(false);
-  const baseView=continentViews[scope]??continentViews.World;
+  const [portrait,setPortrait]=useState(false);
+  useEffect(()=>{
+    const narrow=window.matchMedia("(max-width: 639px) and (orientation: portrait)");
+    const update=()=>setPortrait(narrow.matches);
+    update();
+    narrow.addEventListener("change",update);
+    return ()=>narrow.removeEventListener("change",update);
+  },[]);
+  const baseView=(portrait && portraitViews[scope]) || continentViews[scope] || continentViews.World;
   const scopeLabel=scopeNames[scope]?.[language==="no"?"no":"en"]??scope;
-  useEffect(()=>{setView(baseView);lastTap.current=null},[baseView]);
-  const borderWeight=Math.max(0.045,0.9*Math.pow(view.width/1000,1.35));
+  
+  const borderWeight=Math.max(0.045,(portrait?1.6:0.9)*Math.pow(view.width/1000,1.18));
   const dragOrigin=useRef<{pointerX:number;pointerY:number;x:number;y:number;width:number;height:number}|null>(null);
   const pointers=useRef(new Map<number,MapPointer>());
   const pinchOrigin=useRef<PinchOrigin|null>(null);
   const tapCountry=useRef<{pointerId:number;countryId:string|null}|null>(null);
-  const lastTap=useRef<{countryId:string|null;at:number}|null>(null);
+  const lastTap=useRef<{countryId:string|null;at:number;x:number;y:number}|null>(null);
   const gestureMoved=useRef(false);
+  useEffect(()=>{
+    setView(baseView);
+    pointers.current.clear();
+    tapCountry.current=null;
+    dragOrigin.current=null;
+    pinchOrigin.current=null;
+    setDragging(false);
+  },[baseView]);
   useEffect(()=>{const c=new AbortController();fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",{signal:c.signal}).then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Topo>}).then(data=>{setShapes(pathsFrom(data));setStatus("ready")}).catch(()=>{if(!c.signal.aborted)setStatus("error")});return()=>c.abort()},[]);
   const zoomBy=useCallback(function zoomBy(factor:number,focusX?:number,focusY?:number) {
     setView(current=>{
       const width=Math.max(MIN_MAP_WIDTH,Math.min(baseView.width,current.width*factor));
-      const height=width/2;
+      const height=width*baseView.height/baseView.width;
       const pointX=focusX??current.x+current.width/2;
       const pointY=focusY??current.y+current.height/2;
       const x=pointX-((pointX-current.x)/current.width)*width;
@@ -97,7 +127,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
       const centerX=(a.x+b.x)/2, centerY=(a.y+b.y)/2;
       const distance=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
       const width=Math.max(MIN_MAP_WIDTH,Math.min(baseView.width,origin.width*origin.distance/distance));
-      const height=width/2;
+      const height=width*baseView.height/baseView.width;
       const focusX=origin.x+(origin.centerX-rect.left)/rect.width*origin.width;
       const focusY=origin.y+(origin.centerY-rect.top)/rect.height*origin.height;
       const x=focusX-(centerX-rect.left)/rect.width*width;
@@ -118,8 +148,8 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
       const countryId=tapCountry.current.countryId;
       const now=performance.now();
       const previous=lastTap.current;
-      lastTap.current={countryId,at:now};
-      if(!previous||previous.countryId!==countryId||now-previous.at>350)onCountrySelect(countryId);
+      lastTap.current={countryId,at:now,x:event.clientX,y:event.clientY};
+      if(!previous||Math.hypot(previous.x-event.clientX,previous.y-event.clientY)>6||now-previous.at>350)onCountrySelect(countryId);
     }
     pointers.current.delete(event.pointerId);
     pinchOrigin.current=null;
@@ -161,8 +191,9 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
   return <div className="mt-2 overflow-hidden border border-white/10 bg-[#081416] sm:mt-5">
     <div className="flex items-center justify-between gap-2 border-b border-white/10 px-2 py-2 text-[9px] uppercase tracking-[.12em] text-white/45 sm:flex-wrap sm:gap-2 sm:px-3 sm:tracking-[.18em]">
       <span className="hidden sm:inline">{language==="no"?"Verdenskart · "+scopeLabel+" · Ctrl+scroll eller dobbeltklikk for å zoome":"World map · "+scopeLabel+" · Ctrl+scroll or double-click to zoom"}</span>
-      <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">
-        <span className="mr-1 font-mono normal-case tracking-normal text-white/60">{Math.round(baseView.width/view.width*100)}%</span>
+      <span className="text-xs sm:hidden">{scopeLabel}</span>
+      <div className="flex items-center justify-end gap-1.5 sm:w-auto">
+        <span className="mr-1 font-mono text-xs normal-case tracking-normal text-white/60">{Math.round(baseView.width/view.width*100)}%</span>
         <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width<=MIN_MAP_WIDTH+0.1} aria-label={language==="no"?"Zoom inn på kartet":"Zoom in on map"} className="h-10 w-10 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35 sm:h-8 sm:w-8">+</button>
         <button type="button" onClick={()=>zoomBy(1.25)} disabled={view.width>=baseView.width-0.1} aria-label={language==="no"?"Zoom ut på kartet":"Zoom out on map"} className="h-10 w-10 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35 sm:h-8 sm:w-8">−</button>
         <button type="button" onClick={()=>setView(baseView)} disabled={view.x===baseView.x&&view.y===baseView.y&&view.width===baseView.width} aria-label={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} title={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} className="ml-1 min-h-10 sm:min-h-8 border border-white/15 px-3 text-xs text-white/60 hover:border-white/40 hover:text-white disabled:opacity-35">{language==="no"?"Nullstill":"Reset"}</button>
