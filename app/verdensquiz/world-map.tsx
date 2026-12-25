@@ -100,7 +100,7 @@ const scopeNames:Record<string,{no:string;en:string}>={World:{no:"Verden",en:"Wo
 export default function WorldMap({activeCountries,found,language,scope,theme="dark",reveal=false,onCountrySelect,incorrectCountryId}:{activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
   const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
   const [view,setView]=useState(()=>continentViews[scope]??continentViews.World);
-  const [dragging,setDragging]=useState(false);
+  const [,setDragging]=useState(false);
   const [portrait,setPortrait]=useState(false);
   useEffect(()=>{
     const narrow=window.matchMedia("(max-width: 639px) and (orientation: portrait)");
@@ -297,7 +297,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
         <span className="ml-2 hidden text-[#c5f06b]/80 sm:inline">{language==="no"?(status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"):(status==="ready"?"Map ready":status==="loading"?"Drawing map…":"Map unavailable")}</span>
       </div>
     </div>
-    <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role={onCountrySelect?"group":"img"} aria-label={language==="no"?"Verdenskart som kan zoomes og flyttes":"World map that can be zoomed and panned"} onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={(event)=>endPan(event,true)} ref={svgRef} onDoubleClick={doubleClickZoom} className={"block h-auto w-full select-none touch-none "+(dragging?"cursor-grabbing":"cursor-grab")}>
+    <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role={onCountrySelect?"group":"img"} aria-label={language==="no"?"Verdenskart som kan zoomes og flyttes":"World map that can be zoomed and panned"} onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={(event)=>endPan(event,true)} ref={svgRef} onDoubleClick={doubleClickZoom} className="block h-auto w-full select-none touch-none cursor-default">
       <defs><linearGradient id="map-atmosphere" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor={theme==="light"?"#edf5ed":"#12282a"}/><stop offset="100%" stopColor={theme==="light"?"#f5f2e8":"#071113"}/></linearGradient><filter id="country-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation={view.width*.0022} result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="country-miss-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation={view.width*.0028} result="blur"/><feFlood floodColor="#ffad99" floodOpacity=".85" result="tint"/><feComposite in="tint" in2="blur" operator="in" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke={theme==="light"?"#52716a":"#a7c1a4"} strokeOpacity={theme==="light"?".12":".06"}/></pattern></defs>
       <rect width="1000" height="500" fill="url(#map-atmosphere)"/><rect width="1000" height="500" fill="url(#atlas-grid)"/><path d="M0 250H1000M500 0V500" stroke={theme==="light"?"#71917f":"#c5f06b"} strokeOpacity=".14" strokeDasharray="3 8"/>
       {/* Expand coastal hits only over water. Land interiors always win. */}
