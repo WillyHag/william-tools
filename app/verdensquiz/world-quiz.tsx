@@ -601,9 +601,9 @@ export default function WorldQuiz() {
                       <strong key={currentMapTarget.id} className="block text-base leading-tight motion-safe:animate-[target-arrive_.2s_ease-out] sm:text-2xl">{countryName(currentMapTarget)}</strong></>}
                   </div>
                 ) : (
-                  <form onSubmit={submit} className="min-w-0 flex-1">
-                    <label htmlFor="country-guess" className="sr-only">Skriv et land</label>
-                    <input ref={inputRef} id="country-guess" autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={event=>handleGuessChange(event.target.value)} placeholder="Norge / Norway" className="w-full rounded-md border border-white/20 bg-[#071113] px-3 py-2 text-base focus:border-[#c5f06b]"/>
+                  <form onSubmit={submit} autoComplete="off" className="min-w-0 flex-1" role="search" aria-label="Svar i Verdensquiz">
+                    <label htmlFor="quiz-answer" className="sr-only">Skriv et land</label>
+                    <input ref={inputRef} id="quiz-answer" name="quiz-answer" type="search" inputMode="search" enterKeyHint="done" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={guess} onChange={event=>handleGuessChange(event.target.value)} placeholder="Norge / Norway" className="w-full rounded-md border border-white/20 bg-[#071113] px-3 py-2 text-base focus:border-[#c5f06b]"/>
                   </form>
                 )}
                 {isMapMode && answers.length + 1 < activeCountries.length && <button type="button" onClick={skipTarget} className="min-h-10 shrink-0 px-1 text-xs underline underline-offset-4">Hopp over</button>}
