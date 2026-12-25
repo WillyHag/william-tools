@@ -263,6 +263,8 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     // Tuvalu is represented with a point in the source adapter.
     const tuvalu=countries.find(country=>country.english==="Tuvalu");
     if(tuvalu)anchors.set(tuvalu.id,{id:tuvalu.id,area:0,x:997,y:273.7,largest:0});
+    const vatican=countries.find(country=>country.norwegian==="Vatikanstaten");
+    if(vatican)anchors.set(vatican.id,{id:vatican.id,area:0,x:(12.4534+180)/360*1000,y:(90-41.9029)/180*500,largest:0});
     return [...anchors.values()].filter(anchor=>anchor.area<18);
   },[shapes]);
   const unit=view.width/mapWidth;
