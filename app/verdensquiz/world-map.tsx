@@ -113,7 +113,13 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     setView(current=>({...current,x:Math.max(0,Math.min(1000-current.width,origin.x-dx)),y:Math.max(0,Math.min(500-current.height,origin.y-dy))}));
   }
   function endPan(event:PointerEvent<SVGSVGElement>,cancelled=false) {
-    if(!cancelled && onCountrySelect && pointers.current.size===1 && tapCountry.current?.pointerId===event.pointerId && !gestureMoved.current){\n      const countryId=tapCountry.current.countryId;\n      const now=performance.now();\n      const previous=lastTap.current;\n      lastTap.current={countryId,at:now};\n      if(!previous||previous.countryId!==countryId||now-previous.at>350)onCountrySelect(countryId);\n    }
+    if(!cancelled && onCountrySelect && pointers.current.size===1 && tapCountry.current?.pointerId===event.pointerId && !gestureMoved.current){
+      const countryId=tapCountry.current.countryId;
+      const now=performance.now();
+      const previous=lastTap.current;
+      lastTap.current={countryId,at:now};
+      if(!previous||previous.countryId!==countryId||now-previous.at>350)onCountrySelect(countryId);
+    }
     pointers.current.delete(event.pointerId);
     pinchOrigin.current=null;
     const remaining=Array.from(pointers.current.values())[0];
