@@ -22,6 +22,7 @@ export default function WorldQuiz() {
   const [phase, setPhase] = useState<"ready" | "running" | "paused" | "finished">("ready");
   const [displayLanguage, setDisplayLanguage] = useState<"no" | "en">("no");
   const [answers, setAnswers] = useState<string[]>([]);
+  const [mapReview,setMapReview]=useState<{id:string;sequence:number}|null>(null);
   const [guess, setGuess] = useState("");
   const [message, setMessage] = useState("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -222,7 +223,13 @@ export default function WorldQuiz() {
     }
   }, [phase, answers.length, activeCountries.length, bestCount, best, bestKey, bestTime, startedAt]);
 
+  function reviewCountry(id:string) {
+    setMapReview(previous=>({id,sequence:(previous?.sequence??0)+1}));
+    document.getElementById("quiz-review-map")?.scrollIntoView({block:"start",behavior:"smooth"});
+  }
+
   function start() {
+    setMapReview(null);
     setAnswers([]);
     setGuess("");
     setMessage("");
@@ -509,7 +516,8 @@ export default function WorldQuiz() {
               {phase === "finished" && !isPractice && !isMapMode && percent < 100 && <button onClick={practiceMissing} className="rounded-lg border border-white/20 py-3 text-sm">Øv på de {activeCountries.length-answers.length} du manglet ↗</button>}
             </div>
           )}
-            <WorldMap reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/>
+            <div id="quiz-review-map" className="scroll-mt-3"><WorldMap focusRequest={phase === "finished" ? mapReview : null} reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/></div>
+            {phase === "finished" && <p className="mx-3 mt-3 text-sm text-white/65">Trykk på et landnavn nedenfor for å se hvor det ligger på kartet.</p>}
             <div className="mx-3 sm:mx-0 mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {(selection === "World" || selection === "Daily" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
                 const list = activeCountries.filter((country) => selection === "World" || selection === "Daily" ? country.continent === continent.id : isInContinent(country, continent.id));
@@ -518,7 +526,7 @@ export default function WorldQuiz() {
                 return <section key={continent.id} className="rounded-lg border border-white/[.08] bg-white/[.025] p-3">
                   <div className="mb-3 flex items-center justify-between"><h3 className="text-[10px] uppercase tracking-[.16em] text-[#c5f06b]/80">{regionName(continent.id)} {count === list.length && "✓"}</h3><span className="font-mono text-[10px] text-white/45">{count}/{list.length}</span></div>
                   <div className="flex flex-wrap gap-1.5">
-                    {list.map((country) => found.has(country.id) ? <span key={country.id} className="animate-[pop_.22s_ease-out] border border-[#c5f06b]/35 bg-[#c5f06b]/10 px-2 py-1 text-[10px] text-[#d7f6a2]">{countryName(country)}</span> : phase === "finished" ? <span key={country.id} className="border border-[#ffad99]/30 bg-[#ffad99]/[.08] px-2 py-1 text-[10px] text-[#ffc1b1]">{countryName(country)}</span> : <span key={country.id} aria-hidden="true" className="h-[22px] min-w-7 border border-white/[.06] bg-white/[.025] px-2 py-1 text-[10px] text-transparent">•••</span>)}
+                    {list.map((country) => phase === "finished" ? <button key={country.id} type="button" onClick={()=>reviewCountry(country.id)} aria-pressed={mapReview?.id===country.id} aria-label={countryName(country)+" · vis på kartet"} className={"min-h-9 rounded border px-2 py-1 text-xs underline decoration-dotted underline-offset-4 hover:brightness-125 focus-visible:outline focus-visible:outline-2 " + (mapReview?.id===country.id ? "border-[#72d8cf] bg-[#72d8cf]/15 text-[#72d8cf]" : found.has(country.id) ? "border-[#c5f06b]/35 bg-[#c5f06b]/10 text-[#d7f6a2]" : "border-[#ffad99]/30 bg-[#ffad99]/[.08] text-[#ffc1b1]")}>{countryName(country)}</button> : found.has(country.id) ? <span key={country.id} className="animate-[pop_.22s_ease-out] border border-[#c5f06b]/35 bg-[#c5f06b]/10 px-2 py-1 text-[10px] text-[#d7f6a2]">{countryName(country)}</span> : <span key={country.id} aria-hidden="true" className="h-[22px] min-w-7 border border-white/[.06] bg-white/[.025] px-2 py-1 text-[10px] text-transparent">•••</span>)}
                   </div>
                 </section>;
               })}
