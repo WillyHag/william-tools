@@ -115,7 +115,6 @@ export default function WorldQuiz() {
       .sort((left, right) => score(dailyDate + left.id) - score(dailyDate + right.id));
   }, [dailyDate]);
   const isPractice = practiceCountries !== null;
-  const dailyReplay=selection==="Daily" && !isPractice;
 
   const activeCountries = useMemo(() => {
     if (practiceCountries) return practiceCountries;
@@ -601,7 +600,7 @@ export default function WorldQuiz() {
                   </form>
                 )}
                 {isMapMode && answers.length + 1 < activeCountries.length && <button type="button" onClick={skipTarget} className="min-h-10 shrink-0 px-1 text-xs underline underline-offset-4">Hopp over</button>}
-                <button type="button" disabled={dailyPending} onClick={start} title="Start på nytt" className="min-h-10 shrink-0 rounded-md border border-white/20 px-2 text-xs">↻ <span className="hidden sm:inline">Start på nytt</span></button>
+                <button type="button" disabled={dailyPending} onClick={start} aria-label="Start på nytt" title="Start på nytt" className="min-h-10 shrink-0 rounded-md border border-white/20 px-2 text-xs">↻ <span className="hidden sm:inline">Start på nytt</span></button>
                 <button type="button" onClick={pause} className="min-h-10 shrink-0 rounded-md border border-white/20 px-2 text-xs sm:px-5">Pause</button>
               </div>
               <div className="flex min-h-8 items-center justify-between gap-2 text-xs">
