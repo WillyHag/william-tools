@@ -14,6 +14,7 @@ export default function WorldQuiz() {
   const [selection, setSelection] = useState<string>("World");
   const [gameMode, setGameMode] = useState<"type" | "map">("type");
   const [mapTargetIds, setMapTargetIds] = useState<string[]>([]);
+  const [wrongCountryId, setWrongCountryId] = useState<string | null>(null);
   const [dailyDate, setDailyDate] = useState("");
   const [practiceCountries, setPracticeCountries] = useState<typeof countries | null>(null);
   const [phase, setPhase] = useState<"ready" | "running" | "paused" | "finished">("ready");
@@ -160,6 +161,7 @@ export default function WorldQuiz() {
     setAnswers([]);
     setGuess("");
     setMessage("");
+    setWrongCountryId(null);
     if (isMapMode) {
       const shuffled = [...activeCountries].map((country) => country.id);
       for (let index = shuffled.length - 1; index > 0; index -= 1) {
@@ -300,9 +302,12 @@ export default function WorldQuiz() {
       return;
     }
     if (countryId === currentMapTarget.id) {
+      setWrongCountryId(null);
       acceptAnswer(chosen);
       return;
     }
+    setWrongCountryId(countryId);
+    window.setTimeout(() => setWrongCountryId((current) => current === countryId ? null : current), 900);
     const chosenName = countryName(chosen);
     setMessage(displayLanguage === "no" ? `Ikke helt — du valgte ${chosenName}. Prøv igjen.` : `Not quite — you chose ${chosenName}. Try again.`);
   }
@@ -353,11 +358,11 @@ export default function WorldQuiz() {
               </div>
             </div>
             <div className="mt-5 grid grid-cols-2 gap-2" role="group" aria-label="Velg spillmodus">
-              <button type="button" onClick={() => chooseGameMode("type")} aria-pressed={!isMapMode} disabled={phase === "running" || phase === "paused"} className={`min-h-16 border px-3 py-2 text-left transition ${!isMapMode ? "border-[#c5f06b] bg-[#c5f06b]/10 text-[#f1efe4]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40"} disabled:opacity-45`}>
-                <span className="block text-xs font-semibold">Skriv land</span><span className="mt-1 block text-[10px] text-white/45">Skriv navn · 6–15 min</span>
+              <button type="button" onClick={() => chooseGameMode("type")} aria-pressed={!isMapMode} disabled={phase === "running" || phase === "paused"} className={`relative min-h-20 overflow-hidden border px-3 py-2.5 text-left transition ${!isMapMode ? "border-[#c5f06b]/70 bg-[#c5f06b]/[.08] text-[#f1efe4] shadow-[0_8px_24px_rgba(197,240,107,.08)]" : "border-white/15 bg-white/[.025] text-white/65 hover:border-white/35"} disabled:opacity-45`}>
+                <span aria-hidden="true" className={`absolute right-3 top-2 text-lg ${!isMapMode ? "text-[#c5f06b]" : "text-white/25"}`}>⌨</span><span className="block text-xs font-semibold">Skriv land</span><span className="mt-1 block text-[10px] text-white/45">Skriv navn · 6–15 min</span>
               </button>
-              <button type="button" onClick={() => chooseGameMode("map")} aria-pressed={isMapMode} disabled={phase === "running" || phase === "paused"} className={`min-h-16 border px-3 py-2 text-left transition ${isMapMode ? "border-[#c5f06b] bg-[#c5f06b]/10 text-[#f1efe4]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40"} disabled:opacity-45`}>
-                <span className="block text-xs font-semibold">Finn landet på kartet</span><span className="mt-1 block text-[10px] text-white/45">60 sekunder · hele verden</span>
+              <button type="button" onClick={() => chooseGameMode("map")} aria-pressed={isMapMode} disabled={phase === "running" || phase === "paused"} className={`relative min-h-20 overflow-hidden border px-3 py-2.5 text-left transition ${isMapMode ? "border-[#c5f06b]/70 bg-[#c5f06b]/[.08] text-[#f1efe4] shadow-[0_8px_24px_rgba(197,240,107,.08)]" : "border-white/15 bg-white/[.025] text-white/65 hover:border-white/35"} disabled:opacity-45`}>
+                <span aria-hidden="true" className={`absolute right-3 top-2 text-lg ${isMapMode ? "text-[#c5f06b]" : "text-white/25"}`}>◎</span><span className="block text-xs font-semibold">Finn landet på kartet</span><span className="mt-1 block text-[10px] text-white/45">60 sekunder · hele verden</span>
               </button>
             </div>
             {isMapMode ? <p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/50">Ett land om gangen. Trykk på kartet for å finne det.</p> : <div className="mt-5 flex flex-wrap gap-2">
@@ -379,11 +384,11 @@ export default function WorldQuiz() {
               <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? (isPractice ? "Øvingen er i gang" : "Kartet fylles ut") : phase === "paused" ? "Runden er pauset" : "Runden er over"}</h2></div>
               <span key={answers.length} className="animate-[score-pop_.18s_ease-out] font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
             </div>
-            {isMapMode && phase === "running" && currentMapTarget && <div role="status" aria-live="polite" aria-atomic="true" className="mb-3 hidden border border-[#c5f06b]/30 bg-[#c5f06b]/[.06] px-4 py-3 lg:block">
-              <p className="text-[9px] uppercase tracking-[.2em] text-[#c5f06b]/75">{displayLanguage === "no" ? "Finn landet · " : "Find the country · "}{regionName(currentMapTarget.continent)}</p>
-              <p className="mt-1 text-xl font-semibold tracking-[-.03em] sm:text-2xl">{countryName(currentMapTarget)}</p>
+            {isMapMode && phase === "running" && currentMapTarget && <div key={currentMapTarget.id} role="status" aria-live="polite" aria-atomic="true" className="relative mb-3 hidden items-center justify-between gap-4 overflow-hidden border border-[#c5f06b]/35 bg-[radial-gradient(ellipse_at_top_left,rgba(197,240,107,.12),transparent_65%),#0c191b] px-4 py-3 shadow-[0_8px_32px_rgba(0,0,0,.16)] motion-safe:animate-[target-arrive_.32s_ease-out] lg:flex">
+              <div><p className="text-[9px] uppercase tracking-[.2em] text-[#c5f06b]/75">{displayLanguage === "no" ? "Finn landet" : "Find the country"}</p><p className="mt-1 text-2xl font-semibold tracking-[-.04em]">{countryName(currentMapTarget)}</p></div>
+              <div className="text-right"><span className="inline-block border border-[#c5f06b]/25 bg-[#c5f06b]/[.08] px-2 py-1 text-[9px] uppercase tracking-[.16em] text-[#d7f6a2]">{regionName(currentMapTarget.continent)}</span><p className="mt-2 font-mono text-xs text-white/45">{answers.length + 1} / {activeCountries.length}</p></div>
             </div>}
-            <WorldMap activeCountries={activeCountries} found={found} language={displayLanguage} scope={selection === "World" || selection === "Daily" ? "World" : selection} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined}/>
+            <WorldMap activeCountries={activeCountries} found={found} language={displayLanguage} scope={selection === "World" || selection === "Daily" ? "World" : selection} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {(selection === "World" || selection === "Daily" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
                 const list = activeCountries.filter((country) => selection === "World" || selection === "Daily" ? country.continent === continent.id : isInContinent(country, continent.id));
@@ -441,7 +446,7 @@ export default function WorldQuiz() {
         {phase === "running" && !isMapMode && <form onSubmit={submit} className="fixed inset-x-0 top-0 z-40 border-b border-[#c5f06b]/25 bg-[#081316]/97 px-3 pb-2 shadow-[0_12px_40px_rgba(0,0,0,.35)] backdrop-blur-xl lg:hidden" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
           <div className="mx-auto flex max-w-3xl items-end gap-2">
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center justify-between text-[9px]"><label htmlFor="country-guess-mobile" className="truncate text-white/55">Land · svar registreres automatisk</label><span className="shrink-0 font-mono text-[#c5f06b]">{answers.length}/{activeCountries.length} · {minutes}:{secs}</span></div>
+              <div className="mb-1 flex items-center justify-between text-[9px]"><label htmlFor="country-guess-mobile" className="truncate text-white/55">Land · svar registreres automatisk</label><span className={`shrink-0 font-mono ${phase === "running" && remaining <= 10 ? "motion-safe:animate-pulse text-[#ffad99]" : "text-[#c5f06b]"}`}>{answers.length}/{activeCountries.length} · {minutes}:{secs}</span></div>
               <input ref={mobileInputRef} id="country-guess-mobile" autoComplete="off" autoCapitalize="words" spellCheck={false} value={guess} onChange={(event) => handleGuessChange(event.target.value)} placeholder="Skriv land · Norge / Norway" className="w-full appearance-none border border-white/15 bg-[#071113] px-3 py-2.5 text-base text-[#f1efe4] caret-[#c5f06b] outline-none focus:border-[#c5f06b]/70 placeholder:text-white/40"/>
             </div>
             <button type="button" onClick={pause} className="min-h-10 shrink-0 border border-[#c5f06b]/35 px-3 text-xs text-[#c5f06b]">Ⅱ Pause</button>
@@ -483,6 +488,7 @@ export default function WorldQuiz() {
       </section>
       <style jsx global>{`@keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
         @keyframes score-pop { 0% { transform: scale(.82); color: #c5f06b; } 100% { transform: scale(1); } }
+        @keyframes target-arrive { from { opacity: .5; transform: translateY(5px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
         @keyframes country-reveal { 0% { filter: brightness(.7); } 55% { filter: brightness(2.1); } 100% { filter: brightness(1.15); } }
         @keyframes confetti-fall { 0% { opacity: 0; transform: translateY(-12px) rotate(0deg); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(190px) rotate(520deg); } }`}</style>
     </main>
