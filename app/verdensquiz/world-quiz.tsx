@@ -12,6 +12,8 @@ type LeaderboardEntry = { name: string; mode: string; found: number; total: numb
 
 export default function WorldQuiz() {
   const [selection, setSelection] = useState<string>("World");
+  const [gameMode, setGameMode] = useState<"type" | "map">("type");
+  const [mapTargetIds, setMapTargetIds] = useState<string[]>([]);
   const [dailyDate, setDailyDate] = useState("");
   const [practiceCountries, setPracticeCountries] = useState<typeof countries | null>(null);
   const [phase, setPhase] = useState<"ready" | "running" | "paused" | "finished">("ready");
@@ -62,14 +64,16 @@ export default function WorldQuiz() {
     if (selection === "Daily") return dailyCountries;
     return countries.filter((country) => isInContinent(country, selection));
   }, [selection, dailyCountries, practiceCountries]);
-  const leaderboardMode = selection === "Daily" ? "Daily-" + dailyDate : selection;
+  const isMapMode = gameMode === "map";
+  const leaderboardMode = isMapMode ? "Map60" : selection === "Daily" ? "Daily-" + dailyDate : selection;
   const found = new Set(answers);
-  const limit = selection === "Daily" ? 90 : selection === "World" ? 15 * 60 : 6 * 60;
-  const bestKey = `william-world-quiz-best${["World", "Asia", "Europe", "Daily"].includes(selection) ? "-v2" : ""}-${selection}${selection === "Daily" ? "-" + dailyDate : ""}${isPractice ? "-practice" : ""}`;
+  const limit = isMapMode ? 60 : selection === "Daily" ? 90 : selection === "World" ? 15 * 60 : 6 * 60;
+  const bestKey = isMapMode ? "william-world-quiz-best-map-v1" : `william-world-quiz-best${["World", "Asia", "Europe", "Daily"].includes(selection) ? "-v2" : ""}-${selection}${selection === "Daily" ? "-" + dailyDate : ""}${isPractice ? "-practice" : ""}`;
   const remaining = Math.max(0, limit - seconds);
   const percent = activeCountries.length ? Math.round((answers.length / activeCountries.length) * 100) : 0;
   const nextMilestone = [25, 50, 75, 100].find((milestone) => percent < milestone) ?? 100;
   const countriesToMilestone = Math.max(1, Math.ceil(activeCountries.length * nextMilestone / 100) - answers.length);
+  const currentMapTarget = isMapMode ? activeCountries.find((country) => country.id === mapTargetIds[answers.length]) ?? null : null;
   const formatDuration = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
   useEffect(() => {
@@ -80,7 +84,7 @@ export default function WorldQuiz() {
   }, [bestKey]);
 
   useEffect(() => {
-    if (phase !== "running") return;
+    if (phase !== "running" || isMapMode) return;
     const frame = window.requestAnimationFrame(() => {
       const mobile = window.matchMedia("(max-width: 1023px)").matches;
       if (mobile) {
@@ -91,7 +95,7 @@ export default function WorldQuiz() {
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [phase]);
+  }, [phase, isMapMode]);
 
   useEffect(() => {
     if (isPractice || !dailyDate && selection === "Daily") {
@@ -156,6 +160,16 @@ export default function WorldQuiz() {
     setAnswers([]);
     setGuess("");
     setMessage("");
+    if (isMapMode) {
+      const shuffled = [...activeCountries].map((country) => country.id);
+      for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const swap = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
+      }
+      setMapTargetIds(shuffled);
+    } else {
+      setMapTargetIds([]);
+    }
     setScoreSaved(false);
     setLeaderboardNotice("");
     setSeconds(0);
@@ -255,6 +269,38 @@ export default function WorldQuiz() {
       return;
     }
     acceptAnswer(match);
+  }
+
+  function chooseGameMode(mode: "type" | "map") {
+    if (phase === "running" || phase === "paused") return;
+    setGameMode(mode);
+    setPracticeCountries(null);
+    if (mode === "map") setSelection("World");
+    setAnswers([]);
+    setMapTargetIds([]);
+    setGuess("");
+    setMessage("");
+    setSeconds(0);
+    setPhase("ready");
+  }
+
+  function chooseMapCountry(countryId: string | null) {
+    if (phase !== "running" || !isMapMode || !currentMapTarget) return;
+    if (!countryId) {
+      setMessage(displayLanguage === "no" ? "Du trykket på havet. Velg et land på kartet." : "That was water. Tap a country on the map.");
+      return;
+    }
+    const chosen = activeCountries.find((country) => country.id === countryId);
+    if (!chosen) {
+      setMessage(displayLanguage === "no" ? "Dette landet er ikke med i runden." : "That country is not part of this round.");
+      return;
+    }
+    if (countryId === currentMapTarget.id) {
+      acceptAnswer(chosen);
+      return;
+    }
+    const chosenName = countryName(chosen);
+    setMessage(displayLanguage === "no" ? `Ikke helt — du valgte ${chosenName}. Prøv igjen.` : `Not quite — you chose ${chosenName}. Try again.`);
   }
 
   function pickContinent(id: string) {
