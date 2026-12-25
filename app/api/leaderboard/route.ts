@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -15,7 +15,8 @@ const totals: Record<string, number> = {
   Map60: 197,
 };
 function storageMode(mode: string) {
-  if (mode === "Map60") return "map-v1:Map60";
+  if (mode === "Map60") return "map-v2:Map60";
+  if(mode.startsWith("Daily-")) return "daily-first-v1:"+mode;
   return mode === "World" || mode === "Asia" || mode === "Europe" || mode.startsWith("Daily-") ? "v2:" + mode : mode;
 }
 
@@ -79,8 +80,20 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as { name?: unknown; mode?: unknown; found?: unknown; total?: unknown; seconds?: unknown };
+    const body = await request.json() as { action?: unknown; attemptToken?: unknown; name?: unknown; mode?: unknown; found?: unknown; total?: unknown; seconds?: unknown };
     const mode = typeof body.mode === "string" ? body.mode : "";
+    const today="Daily-"+new Date().toISOString().slice(0,10);
+    const cookie=request.cookies.get("quiz-browser")?.value;
+    const browserId=cookie && /^[0-9a-f-]{36}$/.test(cookie)?cookie:null;
+    if(body.action==="daily-start"){
+      if(mode!==today)return NextResponse.json({error:"Dagens utfordring har skiftet. Oppdater siden."},{status:400});
+      const id=browserId??randomUUID(),token=randomUUID();
+      const key="william:world-quiz:daily-attempt:"+mode+":"+id;
+      const eligible=await command(["set",key,token,"ex","172800","nx"])==="OK";
+      const response=NextResponse.json({eligible,attemptToken:eligible?token:null});
+      response.cookies.set("quiz-browser",id,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",maxAge:31536000,path:"/"});
+      return response;
+    }
     const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
     const found = Number(body.found);
     const total = Number(body.total);
@@ -105,7 +118,18 @@ export async function POST(request: NextRequest) {
     const percent = Math.round((found / total) * 100);
     const entry = { name, mode, found, total, percent, seconds, createdAt: new Date().toISOString() };
     const rankScore = percent * 10000 + (900 - seconds);
-    await command(["zadd", "william:world-quiz:" + storageMode(mode), String(rankScore), JSON.stringify(entry)]);
+    if(mode.startsWith("Daily-")){
+      if(!browserId || mode!==today || typeof body.attemptToken!=="string" || !/^[0-9a-f-]{36}$/.test(body.attemptToken)){
+        return NextResponse.json({error:"Bare første forsøk i dagens utfordring kan sendes inn."},{status:403});
+      }
+      const recorded=await command(["eval",
+        "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('ZADD',KEYS[2],ARGV[2],ARGV[3]) redis.call('SET',KEYS[1],'submitted','EX',172800) return 1",
+        "2","william:world-quiz:daily-attempt:"+mode+":"+browserId,"william:world-quiz:"+storageMode(mode),
+        body.attemptToken,String(rankScore),JSON.stringify(entry)]);
+      if(recorded!==1)return NextResponse.json({error:"Forsøket er allerede registrert, eller dette er en øvingsrunde."},{status:403});
+    }else{
+      await command(["zadd", "william:world-quiz:" + storageMode(mode), String(rankScore), JSON.stringify(entry)]);
+    }
     return NextResponse.json({ entries: await readLeaders(mode) });
   } catch (error) {
     return errorResponse(error);

@@ -122,6 +122,7 @@ export default function LeaderboardPage() {
               <span className="text-right font-mono tabular-nums text-white/55">{entry.percent === 100 ? formatDuration(entry.seconds) : "—"}</span>
             </div>
           )) : <p className="py-10 text-center text-sm text-white/45">Ingen resultater på denne lista ennå. Spill en runde og bli den første!</p>}
+          {(mode==="Daily"||mode==="Map60") && <p className="mt-4 text-xs text-white/65">{mode==="Daily"?"Ett tellende forsøk per nettleser per UTC-døgn. Senere runder er øving.":"Feil land trekker to sekunder fra spilletiden."} Denne listen bruker de nye reglene.</p>}
           <p className="mt-4 text-[10px] text-white/30">Tiden vises for spillere som fant alle landene.</p>
         </section>
       </section>
