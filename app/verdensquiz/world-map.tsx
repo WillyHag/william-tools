@@ -112,9 +112,12 @@ export default function WorldMap({activeCountries,found,language,scope,onCountry
     pointers.current.delete(event.pointerId);
     pinchOrigin.current=null;
     const remaining=Array.from(pointers.current.values())[0];
-    if(remaining)dragOrigin.current={pointerX:remaining.x,pointerY:remaining.y,x:view.x,y:view.y,width:view.width,height:view.height};
+    if(remaining){
+      dragOrigin.current={pointerX:remaining.x,pointerY:remaining.y,x:view.x,y:view.y,width:view.width,height:view.height};
+    } else {
+      dragOrigin.current=null;
+    }
     tapCountry.current=null;
-    else dragOrigin.current=null;
     setDragging(pointers.current.size>0);
   }
   function wheelZoom(event:WheelEvent<SVGSVGElement>) {
