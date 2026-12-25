@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent, PointerEvent, WheelEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent } from "react";
 import { countries, type Country } from "../lib/countries";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 type Geo={type:string;arcs:unknown;properties?:{name?:string}};
@@ -8,13 +8,13 @@ type Topo={arcs:number[][][];transform:{scale:[number,number];translate:[number,
 type Shape={id:string|null;name:string;d:string};
 type MapPointer={x:number;y:number};
 type PinchOrigin={distance:number;centerX:number;centerY:number;x:number;y:number;width:number;height:number};
-const mapAliases:Record<string,string>={"united states of america":"United States","dem rep congo":"Democratic Republic of the Congo","central african rep":"Central African Republic","eq guinea":"Equatorial Guinea","s sudan":"South Sudan","bosnia and herz":"Bosnia and Herzegovina","macedonia":"North Macedonia","solomon is":"Solomon Islands"};
+const mapAliases:Record<string,string>={"marshall is":"Marshall Islands","st vin and gren":"Saint Vincent and the Grenadines","dominican rep":"Dominican Republic","antigua and barb":"Antigua and Barbuda","united states of america":"United States","dem rep congo":"Democratic Republic of the Congo","central african rep":"Central African Republic","eq guinea":"Equatorial Guinea","s sudan":"South Sudan","bosnia and herz":"Bosnia and Herzegovina","macedonia":"North Macedonia","solomon is":"Solomon Islands"};
 function pathsFrom(top:Topo):Shape[] {
   const scale=top.transform?.scale??[1,1], translate=top.transform?.translate??[0,0], cache=new Map<number,Array<[number,number]>>();
   const getArc=(ref:number):Array<[number,number]>=>{const rev=ref<0, i=rev?~ref:ref;let pts=cache.get(i);if(!pts){let x=0,y=0;pts=top.arcs[i].map(([dx,dy])=>{x+=dx;y+=dy;return [x*scale[0]+translate[0],y*scale[1]+translate[1]] as [number,number]});cache.set(i,pts)}return rev?[...pts].reverse():pts};
   const lookup=new Map<string,string>();
   countries.forEach(c=>[c.english,c.norwegian,...(c.aliases??[])].forEach(n=>lookup.set(norm(n),c.id)));
-  return top.objects.countries.geometries.flatMap((g,index)=>{
+  const shapes:Shape[]=top.objects.countries.geometries.flatMap((g,index)=>{
     const name=g.properties?.name??"Land";if(name==="Antarctica"||name==="Fr. S. Antarctic Lands"||name==="N. Cyprus")return [];
     const key=norm(name), id=lookup.get(key)??lookup.get(norm(mapAliases[key]??""));
     const polys=(g.type==="Polygon"?[g.arcs]:g.arcs) as number[][][];
@@ -26,44 +26,74 @@ function pathsFrom(top:Topo):Shape[] {
     })).join("");
     return d?[{id:id??null,name,d}]:[];
   });
+  // This atlas omits Tuvalu. Use a small point at Funafuti.
+  const tuvalu=lookup.get("tuvalu");
+  if(tuvalu && !shapes.some(shape=>shape.id===tuvalu)){
+    shapes.push({id:tuvalu,name:"Tuvalu",d:"M995.3 273.7a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z"});
+  }
+  return shapes;
 }
 const continentViews: Record<string,{x:number;y:number;width:number;height:number}> = {
   World:{x:0,y:0,width:1000,height:500},
-  Africa:{x:350,y:145,width:400,height:200},
+  Africa:{x:330,y:135,width:440,height:220},
   Asia:{x:300,y:35,width:700,height:350},
   Europe:{x:360,y:20,width:360,height:180},
   "North America":{x:0,y:10,width:500,height:250},
-  "South America":{x:145,y:190,width:370,height:185},
-  Oceania:{x:600,y:160,width:400,height:200},
+  "South America":{x:120,y:184,width:460,height:230},
+  Oceania:{x:540,y:160,width:460,height:230},
 };
-const MIN_MAP_WIDTH=72;
+const portraitViews:typeof continentViews={
+  Europe:{x:403,y:13,width:274,height:190},
+  Africa:{x:420,y:128,width:260,height:240},
+  "South America":{x:218,y:182,width:230,height:240},
+  "North America":{x:30,y:4,width:380,height:286},
+  Asia:{x:515,y:8,width:485,height:355},
+  Oceania:{x:733,y:174,width:267,height:236}
+};
+const MIN_MAP_WIDTH=48;
 const scopeNames:Record<string,{no:string;en:string}>={World:{no:"Verden",en:"World"},Africa:{no:"Afrika",en:"Africa"},Asia:{no:"Asia",en:"Asia"},Europe:{no:"Europa",en:"Europe"},"North America":{no:"Nord-Amerika",en:"North America"},"South America":{no:"Sør-Amerika",en:"South America"},Oceania:{no:"Oseania",en:"Oceania"}};
 export default function WorldMap({activeCountries,found,language,scope,theme="dark",onCountrySelect,incorrectCountryId}:{activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
   const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
   const [view,setView]=useState(()=>continentViews[scope]??continentViews.World);
   const [dragging,setDragging]=useState(false);
-  const baseView=continentViews[scope]??continentViews.World;
+  const [portrait,setPortrait]=useState(false);
+  useEffect(()=>{
+    const narrow=window.matchMedia("(max-width: 639px) and (orientation: portrait)");
+    const update=()=>setPortrait(narrow.matches);
+    update();
+    narrow.addEventListener("change",update);
+    return ()=>narrow.removeEventListener("change",update);
+  },[]);
+  const baseView=(portrait && portraitViews[scope]) || continentViews[scope] || continentViews.World;
   const scopeLabel=scopeNames[scope]?.[language==="no"?"no":"en"]??scope;
-  useEffect(()=>{setView(baseView);lastTap.current=null},[baseView]);
-  const borderWeight=Math.max(0.045,0.9*Math.pow(view.width/1000,1.35));
+  
+  const borderWeight=Math.max(0.045,(portrait?1.6:0.9)*Math.pow(view.width/1000,1.18));
   const dragOrigin=useRef<{pointerX:number;pointerY:number;x:number;y:number;width:number;height:number}|null>(null);
   const pointers=useRef(new Map<number,MapPointer>());
   const pinchOrigin=useRef<PinchOrigin|null>(null);
   const tapCountry=useRef<{pointerId:number;countryId:string|null}|null>(null);
-  const lastTap=useRef<{countryId:string|null;at:number}|null>(null);
+  const lastTap=useRef<{countryId:string|null;at:number;x:number;y:number}|null>(null);
   const gestureMoved=useRef(false);
+  useEffect(()=>{
+    setView(baseView);
+    pointers.current.clear();
+    tapCountry.current=null;
+    dragOrigin.current=null;
+    pinchOrigin.current=null;
+    setDragging(false);
+  },[baseView]);
   useEffect(()=>{const c=new AbortController();fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",{signal:c.signal}).then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Topo>}).then(data=>{setShapes(pathsFrom(data));setStatus("ready")}).catch(()=>{if(!c.signal.aborted)setStatus("error")});return()=>c.abort()},[]);
-  function zoomBy(factor:number,focusX?:number,focusY?:number) {
+  const zoomBy=useCallback(function zoomBy(factor:number,focusX?:number,focusY?:number) {
     setView(current=>{
       const width=Math.max(MIN_MAP_WIDTH,Math.min(baseView.width,current.width*factor));
-      const height=width/2;
+      const height=width*baseView.height/baseView.width;
       const pointX=focusX??current.x+current.width/2;
       const pointY=focusY??current.y+current.height/2;
       const x=pointX-((pointX-current.x)/current.width)*width;
       const y=pointY-((pointY-current.y)/current.height)*height;
       return {x:Math.max(0,Math.min(1000-width,x)),y:Math.max(0,Math.min(500-height,y)),width,height};
     });
-  }
+  },[baseView]);
   function beginPan(event:PointerEvent<SVGSVGElement>) {
     if(event.pointerType==="mouse" && event.button!==0)return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -97,7 +127,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
       const centerX=(a.x+b.x)/2, centerY=(a.y+b.y)/2;
       const distance=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
       const width=Math.max(MIN_MAP_WIDTH,Math.min(baseView.width,origin.width*origin.distance/distance));
-      const height=width/2;
+      const height=width*baseView.height/baseView.width;
       const focusX=origin.x+(origin.centerX-rect.left)/rect.width*origin.width;
       const focusY=origin.y+(origin.centerY-rect.top)/rect.height*origin.height;
       const x=focusX-(centerX-rect.left)/rect.width*width;
@@ -108,6 +138,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     const origin=dragOrigin.current;
     if(!origin)return;
     if(Math.hypot(event.clientX-origin.pointerX,event.clientY-origin.pointerY)>8)gestureMoved.current=true;
+    if(!gestureMoved.current)return;
     const dx=(event.clientX-origin.pointerX)/rect.width*origin.width;
     const dy=(event.clientY-origin.pointerY)/rect.height*origin.height;
     setView(current=>({...current,x:Math.max(0,Math.min(1000-current.width,origin.x-dx)),y:Math.max(0,Math.min(500-current.height,origin.y-dy))}));
@@ -117,8 +148,8 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
       const countryId=tapCountry.current.countryId;
       const now=performance.now();
       const previous=lastTap.current;
-      lastTap.current={countryId,at:now};
-      if(!previous||previous.countryId!==countryId||now-previous.at>350)onCountrySelect(countryId);
+      lastTap.current={countryId,at:now,x:event.clientX,y:event.clientY};
+      if(!previous||Math.hypot(previous.x-event.clientX,previous.y-event.clientY)>6||now-previous.at>350)onCountrySelect(countryId);
     }
     pointers.current.delete(event.pointerId);
     pinchOrigin.current=null;
@@ -131,14 +162,23 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     tapCountry.current=null;
     setDragging(pointers.current.size>0);
   }
-  function wheelZoom(event:WheelEvent<SVGSVGElement>) {
-    if(!event.ctrlKey)return;
-    event.preventDefault();
-    const rect=event.currentTarget.getBoundingClientRect();
-    const focusX=view.x+(event.clientX-rect.left)/rect.width*view.width;
-    const focusY=view.y+(event.clientY-rect.top)/rect.height*view.height;
-    zoomBy(event.deltaY<0?0.8:1.25,focusX,focusY);
-  }
+  const svgRef=useRef<SVGSVGElement>(null);
+  useEffect(()=>{
+    const svg=svgRef.current;
+    if(!svg)return;
+    function wheel(event:WheelEvent){
+      if(!event.ctrlKey || !event.cancelable || !svg)return;
+      event.preventDefault();
+      const rect=svg.getBoundingClientRect();
+      const bounds=svg.viewBox.baseVal;
+      const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
+      zoomBy(Math.exp(Math.max(-.28,Math.min(.28,delta*.003))),
+        bounds.x+(event.clientX-rect.left)/rect.width*bounds.width,
+        bounds.y+(event.clientY-rect.top)/rect.height*bounds.height);
+    }
+    svg.addEventListener("wheel",wheel,{passive:false});
+    return ()=>svg.removeEventListener("wheel",wheel);
+  },[zoomBy]);
   function doubleClickZoom(event:ReactMouseEvent<SVGSVGElement>) {
     const rect=event.currentTarget.getBoundingClientRect();
     const focusX=view.x+(event.clientX-rect.left)/rect.width*view.width;
@@ -151,18 +191,21 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
   return <div className="mt-2 overflow-hidden border border-white/10 bg-[#081416] sm:mt-5">
     <div className="flex items-center justify-between gap-2 border-b border-white/10 px-2 py-2 text-[9px] uppercase tracking-[.12em] text-white/45 sm:flex-wrap sm:gap-2 sm:px-3 sm:tracking-[.18em]">
       <span className="hidden sm:inline">{language==="no"?"Verdenskart · "+scopeLabel+" · Ctrl+scroll eller dobbeltklikk for å zoome":"World map · "+scopeLabel+" · Ctrl+scroll or double-click to zoom"}</span>
-      <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">
-        <span className="mr-1 font-mono normal-case tracking-normal text-white/60">{Math.round(baseView.width/view.width*100)}%</span>
-        <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width<=MIN_MAP_WIDTH+0.1} aria-label={language==="no"?"Zoom inn på kartet":"Zoom in on map"} className="h-8 w-8 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35 sm:h-7 sm:w-7">+</button>
-        <button type="button" onClick={()=>zoomBy(1.25)} disabled={view.width>=baseView.width-0.1} aria-label={language==="no"?"Zoom ut på kartet":"Zoom out on map"} className="h-8 w-8 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35 sm:h-7 sm:w-7">−</button>
-        <button type="button" onClick={()=>setView(baseView)} disabled={view.x===baseView.x&&view.y===baseView.y&&view.width===baseView.width} aria-label={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} title={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} className="ml-1 border border-white/15 px-2 py-1 text-[8px] text-white/60 hover:border-white/40 hover:text-white disabled:opacity-35">{language==="no"?"Nullstill":"Reset"}</button>
+      <span className="text-xs sm:hidden">{scopeLabel}</span>
+      <div className="flex items-center justify-end gap-1.5 sm:w-auto">
+        <span className="mr-1 font-mono text-xs normal-case tracking-normal text-white/60">{Math.round(baseView.width/view.width*100)}%</span>
+        <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width<=MIN_MAP_WIDTH+0.1} aria-label={language==="no"?"Zoom inn på kartet":"Zoom in on map"} className="h-10 w-10 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35 sm:h-8 sm:w-8">+</button>
+        <button type="button" onClick={()=>zoomBy(1.25)} disabled={view.width>=baseView.width-0.1} aria-label={language==="no"?"Zoom ut på kartet":"Zoom out on map"} className="h-10 w-10 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35 sm:h-8 sm:w-8">−</button>
+        <button type="button" onClick={()=>setView(baseView)} disabled={view.x===baseView.x&&view.y===baseView.y&&view.width===baseView.width} aria-label={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} title={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} className="ml-1 min-h-10 sm:min-h-8 border border-white/15 px-3 text-xs text-white/60 hover:border-white/40 hover:text-white disabled:opacity-35">{language==="no"?"Nullstill":"Reset"}</button>
         <span className="ml-2 hidden text-[#c5f06b]/80 sm:inline">{language==="no"?(status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"):(status==="ready"?"Map ready":status==="loading"?"Drawing map…":"Map unavailable")}</span>
       </div>
     </div>
-    <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role={onCountrySelect?"group":"img"} aria-label={language==="no"?"Verdenskart som kan zoomes og flyttes":"World map that can be zoomed and panned"} onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={(event)=>endPan(event,true)} onWheel={wheelZoom} onDoubleClick={doubleClickZoom} className={"block h-auto w-full select-none touch-none "+(dragging?"cursor-grabbing":"cursor-grab")}>
-      <defs><linearGradient id="map-atmosphere" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor={theme==="light"?"#edf5ed":"#12282a"}/><stop offset="100%" stopColor={theme==="light"?"#f5f2e8":"#071113"}/></linearGradient><filter id="country-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="country-miss-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.8" result="blur"/><feFlood floodColor="#ffad99" floodOpacity=".85" result="tint"/><feComposite in="tint" in2="blur" operator="in" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke={theme==="light"?"#52716a":"#a7c1a4"} strokeOpacity={theme==="light"?".12":".06"}/></pattern></defs>
+    <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role={onCountrySelect?"group":"img"} aria-label={language==="no"?"Verdenskart som kan zoomes og flyttes":"World map that can be zoomed and panned"} onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={(event)=>endPan(event,true)} ref={svgRef} onDoubleClick={doubleClickZoom} className={"block h-auto w-full select-none touch-none "+(dragging?"cursor-grabbing":"cursor-grab")}>
+      <defs><linearGradient id="map-atmosphere" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor={theme==="light"?"#edf5ed":"#12282a"}/><stop offset="100%" stopColor={theme==="light"?"#f5f2e8":"#071113"}/></linearGradient><filter id="country-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation={view.width*.0022} result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="country-miss-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation={view.width*.0028} result="blur"/><feFlood floodColor="#ffad99" floodOpacity=".85" result="tint"/><feComposite in="tint" in2="blur" operator="in" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke={theme==="light"?"#52716a":"#a7c1a4"} strokeOpacity={theme==="light"?".12":".06"}/></pattern></defs>
       <rect width="1000" height="500" fill="url(#map-atmosphere)"/><rect width="1000" height="500" fill="url(#atlas-grid)"/><path d="M0 250H1000M500 0V500" stroke={theme==="light"?"#71917f":"#c5f06b"} strokeOpacity=".14" strokeDasharray="3 8"/>
-      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),wrong=s.id!==null&&s.id===incorrectCountryId,c=s.id?countries.find(x=>x.id===s.id):undefined;return <g key={s.name+i}><path data-country-id={s.id??undefined} tabIndex={onCountrySelect&&s.id?0:undefined} role={onCountrySelect&&s.id?"button":undefined} aria-label={onCountrySelect&&c?(language==="no"?c.norwegian:c.english):undefined} onKeyDown={onCountrySelect&&s.id?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onCountrySelect(s.id)}}:undefined} fill={wrong?"#ffad99":hit?"#c5f06b":on?(theme==="light"?"#9fc9c8":"#20434a"):(theme==="light"?"#dce9e5":"#101f22")} stroke={wrong?"#ffd0c3":on?(theme==="light"?"#5d8d8d":"#5e8580"):(theme==="light"?"#9db6b1":"#26383a")} strokeWidth={borderWeight} strokeLinejoin="round" opacity={on?1:.48} filter={wrong?"url(#country-miss-glow)":hit?"url(#country-glow)":undefined} className={"focus:outline-none "+(wrong?"animate-[country-miss_.75s_ease-out] transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]":hit?"animate-[country-reveal_.55s_ease-out] transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]":"transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]")} d={s.d}>{hit && c && <title>{language==="no"?c.norwegian:c.english}</title>}</path>{onCountrySelect&&s.id&&<path data-country-id={s.id} d={s.d} fill="none" stroke="transparent" strokeWidth="12" strokeLinejoin="round" pointerEvents="stroke" aria-hidden="true"/>}</g>})}
+      {/* Expand coastal hits only over water. Land interiors always win. */}
+      {onCountrySelect && shapes.map((s,i)=>s.id && <path key={i} data-country-id={s.id} d={s.d} fill="none" stroke="transparent" vectorEffect="non-scaling-stroke" strokeWidth="9" strokeLinejoin="round" pointerEvents="stroke" aria-hidden="true"/>)}
+      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),wrong=s.id!==null&&s.id===incorrectCountryId,c=s.id?countries.find(x=>x.id===s.id):undefined;return <g key={s.name+i}><path data-country-id={s.id??undefined} tabIndex={onCountrySelect&&s.id?0:undefined} role={onCountrySelect&&s.id?"button":undefined} aria-label={onCountrySelect&&c?(language==="no"?c.norwegian:c.english):undefined} onKeyDown={onCountrySelect&&s.id?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onCountrySelect(s.id)}}:undefined} fill={wrong?"#ffad99":hit?"#c5f06b":on?(theme==="light"?"#9fc9c8":"#20434a"):(theme==="light"?"#dce9e5":"#101f22")} stroke={wrong?"#ffd0c3":on?(theme==="light"?"#5d8d8d":"#5e8580"):(theme==="light"?"#9db6b1":"#26383a")} strokeWidth={borderWeight} pointerEvents="fill" strokeLinejoin="round" opacity={on?1:.48} filter={wrong?"url(#country-miss-glow)":hit?"url(#country-glow)":undefined} className={"focus:outline-none hover:brightness-125 "+(wrong?"animate-[country-miss_.75s_ease-out] transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]":hit?"animate-[country-reveal_.55s_ease-out] transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]":"transition-colors duration-300 focus-visible:stroke-[#c5f06b] focus-visible:stroke-[1.4]")} d={s.d}>{hit && c && <title>{language==="no"?c.norwegian:c.english}</title>}</path></g>})}
     </svg>
     {countriesWithoutShape.length>0&&<div role="group" aria-label={language==="no"?"Land uten kartkontur":"Countries without map outlines"} className="border-t border-white/10 px-3 py-2"><p className="mb-2 text-[9px] uppercase tracking-[.16em] text-white/40">{language==="no"?"Land uten kartkontur":"Countries without map outlines"}</p><div className="flex flex-wrap gap-1.5">{countriesWithoutShape.map((country)=><button key={country.id} type="button" onClick={()=>onCountrySelect?.(country.id)} className="border border-white/15 px-2 py-1 text-[10px] text-white/65 hover:border-[#c5f06b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c5f06b]">{language==="no"?country.norwegian:country.english}</button>)}</div></div>}
     {status==="error"&&<p className="border-t border-white/10 px-3 py-2 text-[10px] text-[#ffad99]">{language==="no"?"Kartdata kunne ikke lastes. Prøv å oppdatere siden.":"Map data could not be loaded. Try refreshing the page."}</p>}

@@ -117,7 +117,7 @@ export default function LeaderboardPage() {
           {loading ? <p className="py-8 text-center text-sm text-white/45">Laster topplisten…</p> : notice ? <p role="status" className="py-8 text-center text-sm text-[#ffad99]">{notice}</p> : entries.length ? entries.slice(0, 20).map((entry, index) => (
             <div key={entry.name + entry.createdAt + index} className="grid grid-cols-[32px_minmax(0,1fr)_74px_64px] items-center gap-2 border-b border-white/[.07] px-1 py-3 text-sm sm:grid-cols-[42px_minmax(0,1fr)_110px_86px]">
               <span className={`font-mono ${index === 0 ? "text-[#c5f06b]" : "text-white/35"}`}>{String(index + 1).padStart(2, "0")}</span>
-              <span className="min-w-0 truncate">{entry.name}<small className="ml-2 hidden text-[10px] text-white/35 sm:inline">{entry.found}/{entry.total} land</small></span>
+              <span className="min-w-0 truncate">{entry.name}<small className="block text-[11px] text-white/65 sm:ml-2 sm:inline">{entry.found}/{entry.total} land</small></span>
               <span className="text-right font-mono tabular-nums text-[#c5f06b]">{entry.percent}%</span>
               <span className="text-right font-mono tabular-nums text-white/55">{entry.percent === 100 ? formatDuration(entry.seconds) : "—"}</span>
             </div>
@@ -139,7 +139,16 @@ export default function LeaderboardPage() {
         [data-theme="light"] [class*="text-white/55"] { color: rgba(20,39,42,.64) !important; }
         [data-theme="light"] [class*="text-white/60"] { color: rgba(20,39,42,.7) !important; }
         [data-theme="light"] [class*="text-white/65"] { color: rgba(20,39,42,.74) !important; }
-        [data-theme="light"] [class*="text-white/75"] { color: rgba(20,39,42,.82) !important; }`}</style>
+        [data-theme="light"] [class*="text-white/75"] { color: rgba(20,39,42,.82) !important; }
+        [data-theme="light"] [class*="text-[#c5f06b]"], [data-theme="light"] [class*="text-[#d7f6a2]"] { color:#176041 !important; }
+        [data-theme="light"] [class*="text-[#ff"], [data-theme="light"] [class*="text-[#ffc"] { color:#a53222 !important; }
+        [data-theme="light"] [class*="text-[#081316]"] { color:#081316 !important; }
+        [data-theme="light"] [class*="border-[#c5f06b]"] { border-color:#679665 !important; }
+        [data-theme="light"] [class*="text-white/"] { color:#455b59 !important; }
+        [data-theme="light"] input::placeholder { color:#536761; }
+        [data-theme] button:disabled { cursor:default; }
+        [data-theme] button, [data-theme] input { font-family:inherit; }
+        @media (prefers-reduced-motion: reduce) { [data-theme] * { animation:none !important; transition:none !important; } }`}</style>
     </main>
   );
 }
