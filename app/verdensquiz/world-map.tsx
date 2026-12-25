@@ -9,6 +9,53 @@ type Shape={id:string|null;name:string;d:string};
 type MapPointer={x:number;y:number};
 type PinchOrigin={distance:number;centerX:number;centerY:number;x:number;y:number;width:number;height:number};
 const mapAliases:Record<string,string>={"marshall is":"Marshall Islands","st vin and gren":"Saint Vincent and the Grenadines","dominican rep":"Dominican Republic","antigua and barb":"Antigua and Barbuda","united states of america":"United States","dem rep congo":"Democratic Republic of the Congo","central african rep":"Central African Republic","eq guinea":"Equatorial Guinea","s sudan":"South Sudan","bosnia and herz":"Bosnia and Herzegovina","macedonia":"North Macedonia","solomon is":"Solomon Islands"};
+type Point = [number, number];
+
+function ringPath(points: Point[]): string {
+  // Keep the coastline continuous across ±180°, then clip each visible
+  // copy to the map edge. Closing an arbitrary fragment cuts across land.
+  if (points.length < 3) return "";
+  let previous = points[0][0];
+  let min = previous, max = previous;
+  const ring = points.map(([lon, lat]): Point => {
+    lon += 360 * Math.round((previous - lon) / 360);
+    previous = lon;
+    min = Math.min(min, lon);
+    max = Math.max(max, lon);
+    return [lon, lat];
+  });
+
+  function clip(input: Point[], edge: number, side: number) {
+    const result: Point[] = [];
+    let a = input[input.length - 1];
+    for (const b of input) {
+      const inside = (b[0] - edge) * side >= 0;
+      if (inside !== ((a[0] - edge) * side >= 0)) {
+        const t = (edge - a[0]) / (b[0] - a[0]);
+        result.push([edge, a[1] + t * (b[1] - a[1])]);
+      }
+      if (inside) result.push(b);
+      a = b;
+    }
+    return result;
+  }
+
+  let path = "";
+  for (let offset = 360 * Math.floor((min + 180) / 360); offset < max + 180; offset += 360) {
+    let part = ring;
+    if (min < offset - 180) part = clip(part, offset - 180, 1);
+    if (max > offset + 180) part = clip(part, offset + 180, -1);
+    if (part.length < 3) continue;
+    part.forEach(([lon, lat], index) => {
+      const x = (lon - offset + 180) / 360 * 1000;
+      const y = (90 - lat) / 180 * 500;
+      path += (index ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1);
+    });
+    path += "Z";
+  }
+  return path;
+}
+
 function pathsFrom(top:Topo):Shape[] {
   const scale=top.transform?.scale??[1,1], translate=top.transform?.translate??[0,0], cache=new Map<number,Array<[number,number]>>();
   const getArc=(ref:number):Array<[number,number]>=>{const rev=ref<0, i=rev?~ref:ref;let pts=cache.get(i);if(!pts){let x=0,y=0;pts=top.arcs[i].map(([dx,dy])=>{x+=dx;y+=dy;return [x*scale[0]+translate[0],y*scale[1]+translate[1]] as [number,number]});cache.set(i,pts)}return rev?[...pts].reverse():pts};
@@ -20,9 +67,7 @@ function pathsFrom(top:Topo):Shape[] {
     const polys=(g.type==="Polygon"?[g.arcs]:g.arcs) as number[][][];
     const d=polys.flatMap(poly=>poly.map(ring=>{
       const points:Array<[number,number]>=[];ring.forEach((ref,n)=>{const a=getArc(ref);points.push(...(n?a.slice(1):a))});
-      if(!points.length)return "";let out="",prev=points[0][0];
-      points.forEach(([lon,lat],n)=>{const x=(lon+180)/360*1000,y=(90-lat)/180*500;if(!n)out+="M"+x.toFixed(1)+","+y.toFixed(1);else if(Math.abs(lon-prev)>180)out+="Z M"+x.toFixed(1)+","+y.toFixed(1);else out+="L"+x.toFixed(1)+","+y.toFixed(1);prev=lon});
-      return out+"Z";
+      return ringPath(points);
     })).join("");
     return d?[{id:id??null,name,d}]:[];
   });
