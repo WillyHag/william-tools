@@ -27,6 +27,7 @@ function formatDuration(value: number) {
 
 export default function LeaderboardPage() {
   const [mode, setMode] = useState("Daily");
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [dailyDate, setDailyDate] = useState("");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,6 +36,15 @@ export default function LeaderboardPage() {
   const activeMode = useMemo(() => modes.find((item) => item.id === mode), [mode]);
 
   useEffect(() => setDailyDate(new Date().toISOString().slice(0, 10)), []);
+  useEffect(() => {
+    if (window.localStorage.getItem("william-world-quiz-theme") === "light") setTheme("light");
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    window.localStorage.setItem("william-world-quiz-theme", next);
+  }
 
   useEffect(() => {
     if (mode === "Daily" && !dailyDate) return;
@@ -60,14 +70,14 @@ export default function LeaderboardPage() {
   }, [apiMode, dailyDate, mode]);
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#081316] text-[#f1efe4]">
-      <div className="pointer-events-none fixed inset-0 opacity-[.13] [background-image:linear-gradient(rgba(167,193,164,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(167,193,164,.12)_1px,transparent_1px)] [background-size:46px_46px]" />
-      <div className="pointer-events-none fixed -right-40 -top-48 h-[560px] w-[560px] rounded-full bg-[#365f53]/20 blur-[100px]" />
+    <main data-theme={theme} className={`min-h-screen overflow-hidden ${theme === "light" ? "bg-[#f5f2e8] text-[#14272a]" : "bg-[#081316] text-[#f1efe4]"}`}>
+      <div className={`pointer-events-none fixed inset-0 ${theme === "light" ? "opacity-[.06]" : "opacity-[.13]"} [background-image:linear-gradient(rgba(167,193,164,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(167,193,164,.12)_1px,transparent_1px)] [background-size:46px_46px]`}/>
+      <div className="pointer-events-none fixed -right-40 -top-48 h-[560px] w-[560px] rounded-full bg-[#365f53]/20 blur-[100px]"/>
 
       <header className="relative z-10 mx-auto flex min-h-[76px] w-[min(100%-36px,1180px)] items-center justify-between border-b border-white/10">
         <Link href="/" className="text-sm font-semibold tracking-[-.04em]">WILLIAM<span className="text-[#c5f06b]">TOOLS</span></Link>
         <span className="hidden text-[10px] uppercase tracking-[.22em] text-white/45 sm:inline">Geography arcade · 01</span>
-        <Link href="/verdensquiz" className="text-xs text-[#c5f06b] underline underline-offset-4">Spill quizzen</Link>
+        <div className="flex items-center gap-3"><button type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Bytt til lys modus" : "Bytt til mørk modus"} aria-pressed={theme === "light"} className="border border-white/15 px-2.5 py-2 text-xs text-white/65 transition hover:border-[#c5f06b]/50 hover:text-[#c5f06b]">{theme === "dark" ? "☼ Lys" : "☾ Mørk"}</button><Link href="/verdensquiz" className="text-xs text-[#c5f06b] underline underline-offset-4">Spill quizzen</Link></div>
       </header>
 
       <section className="relative z-10 mx-auto w-[min(100%-36px,1180px)] pb-16 pt-10 sm:pt-16">
@@ -115,6 +125,21 @@ export default function LeaderboardPage() {
           <p className="mt-4 text-[10px] text-white/30">Tiden vises for spillere som fant alle landene.</p>
         </section>
       </section>
+      <style jsx global>{`[data-theme="light"] [class*="text-white"] { color: rgba(20,39,42,.62) !important; }
+        [data-theme="light"] [class*="text-[#f1efe4]"] { color: #14272a !important; }
+        [data-theme="light"] [class*="border-white/"] { border-color: rgba(20,39,42,.16) !important; }
+        [data-theme="light"] [class*="bg-[#081316]"] { background-color: rgba(245,242,232,.96) !important; }
+        [data-theme="light"] [class*="bg-[#101e20]"], [data-theme="light"] [class*="bg-[#071113]"] { background-color: #fffdf6 !important; }
+        [data-theme="light"] [class*="bg-white/[.03]"] { background-color: rgba(20,39,42,.035) !important; }
+        [data-theme="light"] [class*="text-white/30"] { color: rgba(20,39,42,.4) !important; }
+        [data-theme="light"] [class*="text-white/35"] { color: rgba(20,39,42,.44) !important; }
+        [data-theme="light"] [class*="text-white/40"] { color: rgba(20,39,42,.5) !important; }
+        [data-theme="light"] [class*="text-white/45"] { color: rgba(20,39,42,.55) !important; }
+        [data-theme="light"] [class*="text-white/50"] { color: rgba(20,39,42,.6) !important; }
+        [data-theme="light"] [class*="text-white/55"] { color: rgba(20,39,42,.64) !important; }
+        [data-theme="light"] [class*="text-white/60"] { color: rgba(20,39,42,.7) !important; }
+        [data-theme="light"] [class*="text-white/65"] { color: rgba(20,39,42,.74) !important; }
+        [data-theme="light"] [class*="text-white/75"] { color: rgba(20,39,42,.82) !important; }`}</style>
     </main>
   );
 }
