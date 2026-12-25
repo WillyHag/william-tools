@@ -315,7 +315,7 @@ export default function WorldQuiz() {
 
   const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
   const secs = String(remaining % 60).padStart(2, "0");
-  const progressLabel = phase === "paused" ? "Pauset — tiden står stille." : phase === "finished" ? (percent === 100 ? (newRecord ? "Ny rekord! Hele utfordringen er din." : "Hele utfordringen er din.") : `Du manglet ${activeCountries.length - answers.length} land.`) : "Skriv navn på norsk eller engelsk.";
+  const progressLabel = phase === "paused" ? "Pauset — tiden står stille." : phase === "finished" ? (isMapMode ? `Du fant ${answers.length} av ${activeCountries.length} land.` : percent === 100 ? (newRecord ? "Ny rekord! Hele utfordringen er din." : "Hele utfordringen er din.") : `Du manglet ${activeCountries.length - answers.length} land.`) : isMapMode ? "Trykk på mållandet på kartet." : "Skriv navn på norsk eller engelsk.";
 
   return (
     <main className="min-h-screen overflow-x-clip bg-[#081316] text-[#f1efe4]">
@@ -338,7 +338,7 @@ export default function WorldQuiz() {
             <div className="pointer-events-none absolute -right-8 -top-14 h-52 w-52 rounded-full border border-[#c5f06b]/20 shadow-[0_0_80px_rgba(197,240,107,.08)]" />
             <div className="pointer-events-none absolute -right-1 -top-7 h-40 w-40 rounded-full border border-dashed border-[#c5f06b]/15" />
             <div className="relative flex items-start justify-between gap-6">
-              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Din utfordring</p><p className="mt-2 text-2xl font-medium tracking-[-.04em]">{isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-white/50">{activeCountries.length} land · {selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p></div>
+              <div><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Din utfordring</p><p className="mt-2 text-2xl font-medium tracking-[-.04em]">{isMapMode ? "Finn landet på kartet" : isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-white/50">{activeCountries.length} land · {isMapMode ? "60 sekunder" : selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p></div>
               <div className="text-right"><p className="text-[10px] uppercase tracking-[.2em] text-white/45">Personlig rekord</p><p className="mt-2 font-mono text-2xl tabular-nums text-[#c5f06b]">{best === null ? "—" : `${best}%`}</p>{best === 100 && bestTime !== null && <p className="mt-1 text-[10px] text-white/40">Raskeste tid · {formatDuration(bestTime)}</p>}</div>
             </div>
             <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
@@ -348,18 +348,27 @@ export default function WorldQuiz() {
                 <button type="button" onClick={() => chooseDisplayLanguage("en")} aria-pressed={displayLanguage === "en"} className={"px-3 py-1.5 text-[10px] font-semibold transition " + (displayLanguage === "en" ? "bg-[#c5f06b] text-[#081316]" : "text-white/55 hover:text-white")}>English</button>
               </div>
             </div>
-            <div className="mt-5 flex flex-wrap gap-2">
+            <div className="mt-5 grid grid-cols-2 gap-2" role="group" aria-label="Velg spillmodus">
+              <button type="button" onClick={() => chooseGameMode("type")} aria-pressed={!isMapMode} disabled={phase === "running" || phase === "paused"} className={`min-h-16 border px-3 py-2 text-left transition ${!isMapMode ? "border-[#c5f06b] bg-[#c5f06b]/10 text-[#f1efe4]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40"} disabled:opacity-45`}>
+                <span className="block text-xs font-semibold">Skriv land</span><span className="mt-1 block text-[10px] text-white/45">Skriv navn · 6–15 min</span>
+              </button>
+              <button type="button" onClick={() => chooseGameMode("map")} aria-pressed={isMapMode} disabled={phase === "running" || phase === "paused"} className={`min-h-16 border px-3 py-2 text-left transition ${isMapMode ? "border-[#c5f06b] bg-[#c5f06b]/10 text-[#f1efe4]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40"} disabled:opacity-45`}>
+                <span className="block text-xs font-semibold">Finn landet på kartet</span><span className="mt-1 block text-[10px] text-white/45">60 sekunder · hele verden</span>
+              </button>
+            </div>
+            {isMapMode ? <p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/50">Ett land om gangen. Trykk på kartet for å finne det.</p> : <div className="mt-5 flex flex-wrap gap-2">
               <button onClick={() => pickContinent("Daily")} disabled={phase === "running" || phase === "paused"} aria-pressed={selection === "Daily"} className={`border px-3 py-2 text-[11px] transition ${selection === "Daily" ? "border-[#c5f06b] bg-[#c5f06b] text-[#081316]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40 hover:text-white"} disabled:opacity-40`}><span className="mr-1.5" aria-hidden="true">✦</span>Dagens utfordring</button>
               {continents.map((item) => <button key={item.id} onClick={() => pickContinent(item.id)} disabled={phase === "running" || phase === "paused"} aria-pressed={selection === item.id} className={`border px-3 py-2 text-[11px] transition ${selection === item.id ? "border-[#c5f06b] bg-[#c5f06b] text-[#081316]" : "border-white/15 bg-white/[.03] text-white/65 hover:border-white/40 hover:text-white"} disabled:opacity-40`}>
                 <span className="mr-1.5" aria-hidden="true">{item.symbol}</span>{item.norwegian}
               </button>)}
+            </div>}
             </div>
           </div>
         </div>
 
         <div className="mt-5 flex flex-col items-start justify-between gap-3 border border-[#c5f06b]/25 bg-[#c5f06b]/[.06] px-4 py-3 sm:flex-row sm:items-center">
-          <p className="text-xs text-white/60">{phase === "ready" ? "Start når du er klar. Svarfeltet åpnes automatisk." : phase === "running" ? "Quizzen er i gang — skriv svarene med én gang." : phase === "paused" ? "Runden er pauset. Tiden står stille til du fortsetter." : "Runden er ferdig. Se hva du manglet, eller ta én runde til."}</p>
-          {phase === "running" && <span className="shrink-0 text-[10px] uppercase tracking-[.16em] text-[#c5f06b]">Skriv nå · ingen Enter</span>}
+          <p className="text-xs text-white/60">{phase === "ready" ? isMapMode ? "Start når du er klar. Finn så mange land som mulig på 60 sekunder." : "Start når du er klar. Svarfeltet åpnes automatisk." : phase === "running" ? isMapMode ? "Trykk på mållandet på kartet." : "Quizzen er i gang — skriv svarene med én gang." : phase === "paused" ? "Runden er pauset. Tiden står stille til du fortsetter." : "Runden er ferdig. Se hva du manglet, eller ta én runde til."}</p>
+          {phase === "running" && !isMapMode && <span className="shrink-0 text-[10px] uppercase tracking-[.16em] text-[#c5f06b]">Skriv nå · ingen Enter</span>}
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section ref={boardRef} className={`-mx-3 scroll-mt-28 border-0 bg-transparent p-0 sm:mx-0 sm:border sm:border-white/10 sm:bg-[#0d1b1d]/90 sm:p-5 lg:scroll-mt-3 lg:p-7 ${phase === "running" ? "order-1" : "order-2 lg:order-1"}`} aria-label="Spillbrett">
@@ -367,7 +376,11 @@ export default function WorldQuiz() {
               <div><p className="text-[10px] uppercase tracking-[.22em] text-white/40">Atlas board</p><h2 className="mt-1 text-xl font-medium">{phase === "ready" ? "Klar når du er" : phase === "running" ? (isPractice ? "Øvingen er i gang" : "Kartet fylles ut") : phase === "paused" ? "Runden er pauset" : "Runden er over"}</h2></div>
               <span key={answers.length} className="animate-[score-pop_.18s_ease-out] font-mono text-xs tabular-nums text-white/45">{answers.length} / {activeCountries.length}</span>
             </div>
-            <WorldMap activeCountries={activeCountries} found={found} language={displayLanguage} scope={selection === "World" || selection === "Daily" ? "World" : selection}/>
+            {isMapMode && phase === "running" && currentMapTarget && <div role="status" aria-live="polite" aria-atomic="true" className="mb-3 border border-[#c5f06b]/30 bg-[#c5f06b]/[.06] px-4 py-3">
+              <p className="text-[9px] uppercase tracking-[.2em] text-[#c5f06b]/75">{displayLanguage === "no" ? "Finn landet · " : "Find the country · "}{labels[currentMapTarget.continent]}</p>
+              <p className="mt-1 text-xl font-semibold tracking-[-.03em] sm:text-2xl">{countryName(currentMapTarget)}</p>
+            </div>}
+            <WorldMap activeCountries={activeCountries} found={found} language={displayLanguage} scope={selection === "World" || selection === "Daily" ? "World" : selection} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined}/>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {(selection === "World" || selection === "Daily" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
                 const list = activeCountries.filter((country) => selection === "World" || selection === "Daily" ? country.continent === continent.id : isInContinent(country, continent.id));
