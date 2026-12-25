@@ -29,6 +29,8 @@ export default function WorldQuiz() {
   const [bestTime, setBestTime] = useState<number | null>(null);
   const [newRecord, setNewRecord] = useState(false);
   const [combo, setCombo] = useState(0);
+  const [milestone, setMilestone] = useState<number | null>(null);
+  const [dailyStreak, setDailyStreak] = useState(0);
   const [playerName, setPlayerName] = useState("");
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
@@ -42,6 +44,38 @@ export default function WorldQuiz() {
   const finishTimeRef = useRef<number | null>(null);
 
   useEffect(() => setDailyDate(new Date().toISOString().slice(0, 10)), []);
+  useEffect(() => {
+    if (!dailyDate) return;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("william-world-quiz-daily-streak-v1") || "{}") as { lastDate?: string; streak?: number };
+      setDailyStreak(Number.isInteger(saved.streak) ? Math.max(0, saved.streak ?? 0) : 0);
+    } catch {
+      setDailyStreak(0);
+    }
+  }, [dailyDate]);
+  useEffect(() => {
+    if (phase !== "finished" || selection !== "Daily" || !dailyDate) return;
+    let saved: { lastDate?: string; streak?: number } = {};
+    try {
+      saved = JSON.parse(window.localStorage.getItem("william-world-quiz-daily-streak-v1") || "{}") as { lastDate?: string; streak?: number };
+    } catch {
+      saved = {};
+    }
+    if (saved.lastDate === dailyDate) {
+      setDailyStreak(saved.streak ?? 1);
+      return;
+    }
+    const yesterdayDate = new Date(dailyDate + "T00:00:00.000Z");
+    yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+    const nextStreak = saved.lastDate === yesterdayDate.toISOString().slice(0, 10) ? (saved.streak ?? 0) + 1 : 1;
+    window.localStorage.setItem("william-world-quiz-daily-streak-v1", JSON.stringify({ lastDate: dailyDate, streak: nextStreak }));
+    setDailyStreak(nextStreak);
+  }, [phase, selection, dailyDate]);
+  useEffect(() => {
+    if (milestone === null) return;
+    const timeout = window.setTimeout(() => setMilestone(null), 1800);
+    return () => window.clearTimeout(timeout);
+  }, [milestone]);
   useEffect(() => {
     if (window.localStorage.getItem("william-world-quiz-theme") === "light") setTheme("light");
   }, []);
@@ -180,6 +214,7 @@ export default function WorldQuiz() {
     setLeaderboardNotice("");
     setSeconds(0);
     setCombo(0);
+    setMilestone(null);
     lastAnswerAt.current = null;
     finishTimeRef.current = null;
     setNewRecord(false);
@@ -248,8 +283,11 @@ export default function WorldQuiz() {
     const nextCombo = lastAnswerAt.current !== null && now - lastAnswerAt.current <= 8000 ? combo + 1 : 1;
     lastAnswerAt.current = now;
     setCombo(nextCombo);
+    const nextPercent = Math.round(((answers.length + 1) / Math.max(activeCountries.length, 1)) * 100);
+    const reachedMilestone = [25, 50, 75, 100].find((value) => percent < value && nextPercent >= value);
+    setMilestone(reachedMilestone ?? null);
     setAnswers((current) => current.includes(country.id) ? current : [...current, country.id]);
-    setMessage(nextCombo >= 5 ? `${nextCombo} riktige på rad! ${countryName(country)} ✦` : "Riktig! " + countryName(country) + " ✦");
+    setMessage(reachedMilestone ? `🏁 ${reachedMilestone}% nådd! ${countryName(country)} funnet.` : nextCombo >= 5 ? `${nextCombo} riktige på rad! ${countryName(country)} ✦` : "Riktig! " + countryName(country) + " ✦");
     setGuess("");
   }
 
