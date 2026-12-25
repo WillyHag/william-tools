@@ -12,8 +12,10 @@ const totals: Record<string, number> = {
   "North America": 23,
   "South America": 12,
   Oceania: 14,
+  Map60: 197,
 };
 function storageMode(mode: string) {
+  if (mode === "Map60") return "map-v1:Map60";
   return mode === "World" || mode === "Asia" || mode === "Europe" || mode.startsWith("Daily-") ? "v2:" + mode : mode;
 }
 
