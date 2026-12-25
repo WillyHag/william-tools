@@ -581,7 +581,7 @@ export default function WorldQuiz() {
 
         {(phase==="ready"||phase==="finished") && worstCountries.length>0 && <div className="my-4 rounded-lg border border-white/15 bg-[#101e20] p-4">
           <p className="text-sm">Land du ofte mangler · basert på rundene dine på denne enheten</p>
-          <button type="button" onClick={()=>{setGameMode("type");setSelection("World");setPracticeCountries(worstCountries);setAnswers([]);setGuess("");setMessage("");setSeconds(0);setMapReview(null);setPhase("ready");}} className="mt-2 min-h-10 rounded border border-[#c5f06b]/40 px-3 text-sm text-[#c5f06b]">Øv på de {worstCountries.length} vanskeligste ↗</button>
+          <button type="button" onClick={()=>{setGameMode("type");setSelection("World");setPracticeCountries(worstCountries);setAnswers([]);setGuess("");setMessage("");setSeconds(0);setMapReview(null);setPhase("ready");requestAnimationFrame(()=>boardRef.current?.scrollIntoView({behavior:"smooth",block:"start"}));}} className="mt-2 min-h-10 rounded border border-[#c5f06b]/40 px-3 text-sm text-[#c5f06b]">Øv på de {worstCountries.length} vanskeligste ↗</button>
         </div>}
         <section ref={boardRef} aria-label="Spillbrett" className="-mx-[18px] mt-5 min-w-0 scroll-mt-1 sm:mx-0">
           {phase === "running" ? (
@@ -627,6 +627,13 @@ export default function WorldQuiz() {
               </section>}
               {phase==="finished" && <p className="text-xs text-white/65">Enter starter en ny runde · Esc pauser eller fortsetter</p>}
               {phase === "paused" && <p>Runden er pauset · {minutes}:{secs} igjen · {answers.length} funnet</p>}
+              {isPractice && phase === "ready" && <section aria-label="Land i øvingsrunden" className="rounded-lg border border-[#c5f06b]/25 bg-[#101e20] p-4">
+                <h2 className="text-base font-semibold text-[#c5f06b]">Se landene før du starter</h2>
+                <p className="mt-1 text-sm text-white/65">Landnavnene skjules når du starter runden.</p>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {activeCountries.map(country => <li key={country.id} className="rounded border border-white/15 bg-white/[.04] px-3 py-2 text-sm">{countryName(country)}</li>)}
+                </ul>
+              </section>}
               <button type="button" disabled={!activeCountries.length} onClick={phase === "paused" ? resume : start} className="w-full rounded-lg bg-[#c5f06b] px-5 py-4 text-base font-semibold text-[#081316] transition hover:bg-[#d6ff7d]">{phase === "ready" ? "Start quizzen" : phase === "paused" ? "Fortsett runden" : "Én runde til"} ↗</button>
               {phase === "paused" && <button onClick={finishRound} className="py-2 text-sm underline">Avslutt runden</button>}
               {phase === "finished" && !isPractice && !isMapMode && percent < 100 && <button onClick={practiceMissing} className="rounded-lg border border-white/20 py-3 text-sm">Øv på de {activeCountries.length-answers.length} du manglet ↗</button>}
