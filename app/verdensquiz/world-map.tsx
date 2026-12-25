@@ -132,6 +132,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     setDragging(pointers.current.size>0);
   }
   function wheelZoom(event:WheelEvent<SVGSVGElement>) {
+    if(!event.ctrlKey)return;
     event.preventDefault();
     const rect=event.currentTarget.getBoundingClientRect();
     const focusX=view.x+(event.clientX-rect.left)/rect.width*view.width;
@@ -149,7 +150,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
   const countriesWithoutShape=status==="ready"&&onCountrySelect?activeCountries.filter((country)=>!mappedIds.has(country.id)):[];
   return <div className="mt-2 overflow-hidden border border-white/10 bg-[#081416] sm:mt-5">
     <div className="flex items-center justify-between gap-2 border-b border-white/10 px-2 py-2 text-[9px] uppercase tracking-[.12em] text-white/45 sm:flex-wrap sm:gap-2 sm:px-3 sm:tracking-[.18em]">
-      <span className="hidden sm:inline">{language==="no"?"Verdenskart · "+scopeLabel+" · dobbeltklikk for å zoome":"World map · "+scopeLabel+" · double-click to zoom"}</span>
+      <span className="hidden sm:inline">{language==="no"?"Verdenskart · "+scopeLabel+" · Ctrl+scroll eller dobbeltklikk for å zoome":"World map · "+scopeLabel+" · Ctrl+scroll or double-click to zoom"}</span>
       <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">
         <span className="mr-1 font-mono normal-case tracking-normal text-white/60">{Math.round(baseView.width/view.width*100)}%</span>
         <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width<=MIN_MAP_WIDTH+0.1} aria-label={language==="no"?"Zoom inn på kartet":"Zoom in on map"} className="h-8 w-8 border border-white/15 text-sm text-white hover:border-[#c5f06b] hover:text-[#c5f06b] disabled:opacity-35 sm:h-7 sm:w-7">+</button>
