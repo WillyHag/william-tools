@@ -40,16 +40,17 @@ const MIN_MAP_WIDTH=72;
 const scopeNames:Record<string,{no:string;en:string}>={World:{no:"Verden",en:"World"},Africa:{no:"Afrika",en:"Africa"},Asia:{no:"Asia",en:"Asia"},Europe:{no:"Europa",en:"Europe"},"North America":{no:"Nord-Amerika",en:"North America"},"South America":{no:"Sør-Amerika",en:"South America"},Oceania:{no:"Oseania",en:"Oceania"}};
 export default function WorldMap({activeCountries,found,language,scope,theme="dark",onCountrySelect,incorrectCountryId}:{activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
   const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
-  const [view,setView]=useState({x:0,y:0,width:1000,height:500});
+  const [view,setView]=useState(()=>continentViews[scope]??continentViews.World);
   const [dragging,setDragging]=useState(false);
   const baseView=continentViews[scope]??continentViews.World;
   const scopeLabel=scopeNames[scope]?.[language==="no"?"no":"en"]??scope;
-  useEffect(()=>{setView(baseView)},[baseView]);
+  useEffect(()=>{setView(baseView);lastTap.current=null},[baseView]);
   const borderWeight=Math.max(0.045,0.9*Math.pow(view.width/1000,1.35));
   const dragOrigin=useRef<{pointerX:number;pointerY:number;x:number;y:number;width:number;height:number}|null>(null);
   const pointers=useRef(new Map<number,MapPointer>());
   const pinchOrigin=useRef<PinchOrigin|null>(null);
   const tapCountry=useRef<{pointerId:number;countryId:string|null}|null>(null);
+  const lastTap=useRef<{countryId:string|null;at:number}|null>(null);
   const gestureMoved=useRef(false);
   useEffect(()=>{const c=new AbortController();fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",{signal:c.signal}).then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Topo>}).then(data=>{setShapes(pathsFrom(data));setStatus("ready")}).catch(()=>{if(!c.signal.aborted)setStatus("error")});return()=>c.abort()},[]);
   function zoomBy(factor:number,focusX?:number,focusY?:number) {
@@ -112,7 +113,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     setView(current=>({...current,x:Math.max(0,Math.min(1000-current.width,origin.x-dx)),y:Math.max(0,Math.min(500-current.height,origin.y-dy))}));
   }
   function endPan(event:PointerEvent<SVGSVGElement>,cancelled=false) {
-    if(!cancelled && onCountrySelect && pointers.current.size===1 && tapCountry.current?.pointerId===event.pointerId && !gestureMoved.current)onCountrySelect(tapCountry.current.countryId);
+    if(!cancelled && onCountrySelect && pointers.current.size===1 && tapCountry.current?.pointerId===event.pointerId && !gestureMoved.current){\n      const countryId=tapCountry.current.countryId;\n      const now=performance.now();\n      const previous=lastTap.current;\n      lastTap.current={countryId,at:now};\n      if(!previous||previous.countryId!==countryId||now-previous.at>350)onCountrySelect(countryId);\n    }
     pointers.current.delete(event.pointerId);
     pinchOrigin.current=null;
     const remaining=Array.from(pointers.current.values())[0];
