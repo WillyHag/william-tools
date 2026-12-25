@@ -17,6 +17,7 @@ type LeaderboardEntry = {
 const modes = [
   { id: "Daily", label: "I dag", detail: "Dagens utfordring" },
   { id: "World", label: "Verden", detail: "Hele verden" },
+  { id: "Map60", label: "Kart 60s", detail: "Finn landet på kartet · 60 sekunder" },
   ...continents.slice(1).map((continent) => ({ id: continent.id, label: continent.norwegian, detail: continent.norwegian })),
 ];
 
