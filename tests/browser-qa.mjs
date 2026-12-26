@@ -85,7 +85,7 @@ try {
   await confirmUpload(JSON.stringify(budget), false);
   assert.equal(await storage(), before, "cancelled import must not overwrite");
   await upload("{broken");
-  await visible(page.getByRole("alert"));
+  await visible(page.getByRole("alert").filter({ hasText: /Filen har ugyldig/ }));
   assert.equal(await storage(), before, "invalid import must not overwrite");
   await confirmUpload(backup, true);
   await page.waitForFunction(() => JSON.parse(localStorage.getItem("budget-v2")).monthlyIncome === 0);
@@ -100,7 +100,7 @@ try {
   // Corruption is preserved until the user explicitly replaces it.
   await page.evaluate(() => localStorage.setItem("budget-v2", "{broken"));
   await page.reload();
-  await visible(page.getByRole("alert"));
+  await visible(page.getByRole("alert").filter({ hasText: /Det lagrede budsjettet kunne ikke leses/ }));
   assert.equal(await storage(), "{broken");
   const blocked = await browser.newContext();
   await blocked.addInitScript(value => {
@@ -112,7 +112,7 @@ try {
   await blockedPage.getByRole("button", { name: /Inntekt/ }).click();
   await blockedPage.getByPlaceholder("Månedsinntekt").fill("20000");
   await blockedPage.getByRole("button", { name: "OK" }).click();
-  await visible(blockedPage.getByRole("alert"));
+  await visible(blockedPage.getByRole("alert").filter({ hasText: /Kunne ikke lagre budsjettet/ }));
   assert.equal(await blockedPage.evaluate(() => JSON.parse(localStorage.getItem("budget-v2")).monthlyIncome), 15000);
   await blocked.close();
 
