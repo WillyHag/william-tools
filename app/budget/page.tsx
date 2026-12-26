@@ -1,5 +1,7 @@
 "use client";
 
+import PlatformNav from "../components/platform-nav";
+
 import Link from "next/link";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -776,6 +778,7 @@ export default function BudgetPage() {
   }
 
   return (
+    <>
     <div className="min-h-screen bg-[#F2F0E9] text-[#171916]" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
 
       {/* ── Header ── */}
@@ -1487,5 +1490,7 @@ export default function BudgetPage() {
         </Modal>
       )}
     </div>
+    <PlatformNav />
+    </>
   );
 }

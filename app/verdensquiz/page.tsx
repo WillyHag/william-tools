@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PlatformNav from "../components/platform-nav";
 import WorldQuiz from "./world-quiz";
 
 export const metadata: Metadata = {
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <WorldQuiz />;
+  return <><WorldQuiz /><PlatformNav /></>;
 }

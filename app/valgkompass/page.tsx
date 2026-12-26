@@ -1,4 +1,6 @@
 "use client";
+
+import PlatformNav from "../components/platform-nav";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -20,7 +22,7 @@ export default function ValgkompassPage() {
     setRows((items) => items.map((row) => row.id === id ? { ...row, [key]: value } : row));
   const aScore = score(rows, "a"), bScore = score(rows, "b");
   const winner = Math.abs(aScore - bScore) < .01 ? "Det står likt" : aScore > bScore ? nameA : nameB;
-  return <main className="min-h-screen bg-[#f2f0e9] text-[#171916]">
+  return <><main className="min-h-screen bg-[#f2f0e9] text-[#171916]">
     <header className="mx-auto flex min-h-[76px] w-[min(100%-40px,1000px)] items-center justify-between border-b border-[#171916]/20">
       <Link href="/" className="text-sm font-semibold tracking-[-.04em]">WILLIAMHAGEN<span className="text-[#52654b]">.NO</span></Link>
       <Link href="/" className="text-xs text-[#52654b] underline underline-offset-4">Alle verktøy</Link>
@@ -50,5 +52,5 @@ export default function ValgkompassPage() {
       <p className="mt-4 text-sm text-[#555950]"><strong>{winner}</strong> får høyest vektet score akkurat nå. Bruk vurderingen som støtte til å tenke gjennom valget, ikke som en fasit. Ingenting lagres.</p>
     </section>
     <footer className="mx-auto flex min-h-[80px] w-[min(100%-40px,1000px)] items-center justify-between border-t border-[#171916]/20 text-xs text-[#62665c]"><span>William Hagen · Et lite verktøy for store og små valg</span><Link href="/" className="text-[#52654b] underline underline-offset-4">Til verktøykassa</Link></footer>
-  </main>;
+  </main><PlatformNav /></>;
 }
