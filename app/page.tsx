@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { pageMetadata, canonical } from "./lib/seo";
 import StructuredData from "./components/structured-data";
 import { Arrow, BirdMark } from "./components/artwork";
@@ -35,7 +36,13 @@ export default function HomePage() {
           </li>
         ))}
       </ul>
-      <aside className="note"><BirdMark /><p>Budsjettplanleggeren bruker eksempelverdier ved første besøk. Tall du legger inn, lagres lokalt i nettleseren din.</p></aside>
+      <aside className="note">
+        <div className="signature">
+          <Image unoptimized src="/elephant-320.webp" alt="" width={320} height={213} />
+          <BirdMark />
+        </div>
+        <p>Budsjettplanleggeren bruker eksempelverdier ved første besøk. Tall du legger inn, lagres lokalt i nettleseren din.</p>
+      </aside>
     </div>
   );
 }

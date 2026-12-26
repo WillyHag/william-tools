@@ -170,11 +170,14 @@ button, a { transition: color var(--quick), background-color var(--quick), borde
 button:disabled { cursor: not-allowed; }
 .menu, .shortcut { display: none; }
 .mast { z-index: 45; }
+.skip:focus { z-index: 50; }
 .theme-switch, .link, .end a { display: inline-flex; align-items: center; min-height: var(--tap); gap: 7px; }
 .theme-switch, .shortcut { color: var(--rust); }
 .link svg, .end svg { width: 19px; flex: none; transition: transform var(--quick); }
 .note { display: flex; align-items: center; gap: 14px; margin-top: var(--space); font-size: var(--small); }
-.note svg { width: 42px; flex: none; }
+.signature { position: relative; width: 85px; flex: none; }
+.signature img { width: 70px; }
+.signature svg { width: 21px; position: absolute; top: 1px; right: 0; }
 .guide { display: grid; grid-template-columns: 1fr 1.5fr; align-items: baseline; gap: 4%; margin-block: 46px; padding-top: 24px; border-top: var(--divider); }
 .guide h2, .subhead { font: 400 clamp(24px,2.4vw,34px)/1.2 var(--serif); letter-spacing: -.04em; }
 .guide div { color: var(--muted); max-width: 75ch; font-size: .94rem; line-height: 1.7; }
@@ -275,7 +278,7 @@ button:disabled { cursor: not-allowed; }
 }
 @media(max-width:370px) {
   .wrap { width: calc(100% - 30px); }
-  .mast { gap: 11px; font-size: .8125rem; }
+  .mast { gap: 9px; font-size: .8125rem; }
   .catalogue a { grid-template-columns: 44px 1fr; gap: 0 10px; }
   .catalogue h2 { font-size: 22px; }
 }

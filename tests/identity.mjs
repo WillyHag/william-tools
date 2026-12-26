@@ -95,10 +95,16 @@ async function views(width, height) {
   await button(page, /Start quizzen/).click();
   const answer = page.getByRole("searchbox");
   for (const country of ["Japan", "Norge", "Canada", "Brasil", "Australia"]) await answer.fill(country);
-  await page.locator(".hud strong").first().filter({hasText:/^5$/}).waitFor();
+  await page.locator(".hud strong").first().filter({ hasText: /^5$/ }).waitFor();
   await capture(page, 7);
   await button(page, "Avslutt runden").click();
   await page.locator(".round-summary").waitFor();
+  const missed = button(page, /vis på kartet/).filter({ hasText: "Sverige" }).first();
+  const colors = await missed.evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.color, style.backgroundColor];
+  });
+  assert.notEqual(...colors);
   await capture(page, 8);
   assert.equal(await page.evaluate(() => localStorage.getItem("william-world-quiz-best-v2-World-count")), "5");
   await page.goto(origin + "/verdensquiz/toppliste");
@@ -142,6 +148,11 @@ async function budget() {
   await button(dialog,"Legg til").click();
   assert.equal((await stored()).expenses.find(e => e.name === "Prøvepost").amount, 723);
   await page.reload();
+  await button(page,/Inntekt/).click();
+  await page.getByPlaceholder("Månedsinntekt").fill("ugyldig");
+  await button(page,"OK").click();
+  await page.getByRole("alert").filter({hasText:"gyldig beløp"}).waitFor();
+  await button(page,"Avbryt").click();
   await tab(page, "Budsjett").click();
   await button(page,"Rediger Prøvepost").click();
   await page.locator("#expense-amount").fill("800");

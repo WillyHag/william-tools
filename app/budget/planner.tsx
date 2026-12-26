@@ -176,6 +176,12 @@ function Modal({ title, onClose, children }: ModalProps) {
     return () => {
       dialog.close();
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      // A deleted row also removes its trigger.
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) {
+          document.querySelector<HTMLElement>('.budget-bar [aria-selected="true"]')?.focus();
+        }
+      });
     };
   }, []);
 
@@ -567,6 +573,8 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
   // Income edit
   const [editingIncome, setEditingIncome] = useState(false);
+  const [incomeError, setIncomeError] = useState(false);
+  const [backupNotice, setBackupNotice] = useState("");
   const [incomeInput, setIncomeInput] = useState("");
 
   // Filter / sort for expense list
@@ -659,6 +667,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     link.href = url;
     link.download = name;
     link.click();
+    setBackupNotice("Nedlastingen av " + name + " er startet.");
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
@@ -680,9 +689,11 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     dataRef.current = next;
     setData(next);
     setStorageWarning("");
+    setBackupNotice("Budsjettet er erstattet og lagret i denne nettleseren.");
   };
 
   const importBackup = async (file: File) => {
+    setBackupNotice("");
     try {
       const next = parseBudget(await file.text());
       if (!next) {
@@ -755,7 +766,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
   const saveIncome = () => {
     const v = parseKrInput(incomeInput);
-    if (v === null) return;
+    if (v === null) { setIncomeError(true); return; }
     updateBudget((d) => ({ ...d, monthlyIncome: v }));
     setEditingIncome(false);
   };
@@ -773,7 +784,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
   if (!loaded) {
     return (
-      <div role="status" className="py-12">
+      <div role="status" className="min-h-screen py-12">
         <div className="text-muted">Henter budsjettet …</div>
       </div>
     );
@@ -785,20 +796,23 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
           {/* Income display/edit */}
           <div className="flex items-center gap-3">
             {editingIncome ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   className="w-36 rounded-md border border-ink bg-panel px-3 py-1.5 text-sm text-ink"
                   value={incomeInput}
-                  onChange={(e) => setIncomeInput(e.target.value)}
+                  aria-invalid={incomeError}
+                  onChange={(e) => { setIncomeError(false); setIncomeInput(e.target.value); }}
                   onKeyDown={(e) => { if (e.key === "Enter") saveIncome(); if (e.key === "Escape") setEditingIncome(false); }}
                   autoFocus
                   aria-label="Månedsinntekt" inputMode="decimal" placeholder="Månedsinntekt"
                 />
                 <button onClick={saveIncome} className="rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-paper hover:bg-rust">OK</button>
+                <button onClick={() => setEditingIncome(false)} className="text-sm underline">Avbryt</button>
+                {incomeError && <p className="w-full text-sm text-rust" role="alert">Skriv et gyldig beløp i kroner, minst 0.</p>}
               </div>
             ) : (
               <button
-                onClick={() => { setIncomeInput(data.monthlyIncome.toString()); setEditingIncome(true); }}
+                onClick={() => { setIncomeError(false); setIncomeInput(data.monthlyIncome.toString()); setEditingIncome(true); }}
                 className="group flex items-center gap-2 rounded-md border border-rule bg-panel px-4 py-2 transition hover:border-ink/40"
               >
                 <span className="text-xs text-muted">Inntekt</span>
@@ -845,6 +859,12 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
               if (file) void importBackup(file);
             }} />
           </div>
+          {backupNotice && !storageWarning && (
+            <div role="status" className="flex w-full items-center justify-between gap-2 bg-sage px-3 text-ink">
+              {backupNotice}
+              <button aria-label="Lukk melding" className="w-10 text-xl" onClick={() => setBackupNotice("")}>×</button>
+            </div>
+          )}
           {storageWarning && (
             <div role="alert" className="mt-3 rounded-md border border-rust/35 bg-rust/10 p-3 text-[#792E23]">
               <p>{storageWarning}</p>
@@ -917,6 +937,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
               <div className="rounded-md border border-rule bg-panel p-6 lg:col-span-3">
                 <h2 className="mb-4 text-sm font-semibold tracking-wide text-muted">Per kategori</h2>
                 <div className="space-y-3">
+                  {!donutSlices.length && <p className="text-sm text-muted">Legg til utgifter under «Budsjett» for å se fordelingen her.</p>}
                   {donutSlices.map((s) => (
                     <div key={s.label}>
                       <div className="mb-1.5 flex flex-wrap items-center justify-between text-sm">
@@ -924,11 +945,11 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                           <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
                           <span className="text-ink">{s.label}</span>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="ml-auto flex items-center gap-2">
                           <span className="text-xs text-muted">
                             {totalExpenses > 0 ? ((s.value / totalExpenses) * 100).toFixed(0) : 0}%
                           </span>
-                          <span className="w-24 text-right font-semibold text-ink">
+                          <span className="min-w-18 text-right font-semibold text-ink">
                             {formatKr(s.value)}
                           </span>
                         </div>
@@ -958,7 +979,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
             </aside>
           <div className="rounded-md border border-rule bg-panel p-6">
             <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted">Slik leser du oversikten</h2>
-            <p className="text-sm leading-6 text-muted">Alle postene summeres som månedsbeløp. Marker faste kostnader som gjentas hver måned. Datoen er kun en merknad på posten; her vises ikke historiske kontobevegelser eller bankdata.</p>
+            <p className="text-sm leading-6 text-muted">Alle postene summeres som månedsbeløp. Marker faste kostnader som gjentas hver måned. Datoen er kun en merknad på posten. Oversikten viser ingen bankbevegelser.</p>
           </div>
             </div>
 
@@ -975,7 +996,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                       ins.type === "good"
                         ? "border border-ink/20 bg-sage text-ink"
                         : ins.type === "warn"
-                        ? "border border-[#895719]/25 bg-[#895719]/10 text-[#855B1D]"
+                        ? "border border-[#895719]/25 bg-[#895719]/10 text-rust"
                         : "border border-ink/20 bg-sage text-ink"
                     }`}
                   >
@@ -993,7 +1014,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
           <div className="space-y-6">
 
             {/* Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="expense-toolbar flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   className="rounded-md border border-rule bg-panel px-3 py-2 text-sm text-ink transition focus:border-ink"
@@ -1054,7 +1075,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                     {e.category.slice(0, 2)}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium text-ink">{e.name}</div>
+                    <div className="expense-name font-medium text-ink">{e.name}</div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                       <span
                         className="rounded-full px-1.5 py-0.5 text-xs font-medium"
@@ -1145,7 +1166,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                         <div>
                           <div className="font-semibold text-ink">{g.name}</div>
                           {g.deadline && (
-                            <div className={`text-xs ${daysLeft && daysLeft < 60 ? "text-[#855B1D]" : "text-muted"}`}>
+                            <div className={`text-xs ${daysLeft && daysLeft < 60 ? "text-rust" : "text-muted"}`}>
                               {isComplete ? "Målet er fullført" : daysLeft === 0 ? "Fristen er i dag" : daysLeft !== null && daysLeft > 0
                                 ? `${daysLeft} dager igjen`
                                 : daysLeft !== null && daysLeft <= 0
@@ -1181,26 +1202,22 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                         </span>
                         <span className="text-muted">av {formatKr(g.target)}</span>
                       </div>
-                      <div className="h-3 overflow-hidden rounded-full bg-sage">
+                      <div role="progressbar" aria-label={g.name} aria-valuenow={pct} className="h-3 overflow-hidden rounded-full bg-sage">
                         <div
                           className="h-full rounded-full transition-all duration-700"
                           style={{
                             width: `${pct}%`,
                             background: isComplete
                               ? "linear-gradient(90deg, #203E32, #75866B)"
-                              : "linear-gradient(90deg, #203E32, #8b5cf6)",
+                              : "linear-gradient(90deg, #203E32, #527d64)",
                           }}
                         />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span
-                        className="rounded-full px-2 py-0.5 font-semibold"
-                        style={{
-                          background: isComplete ? "#203E3220" : "#203E3220",
-                          color: isComplete ? "#203E32" : "#203E32",
-                        }}
+                        className="rounded-full bg-ink/10 px-2 py-0.5 font-semibold text-ink"
                       >
                         {isComplete ? "✓ Fullført!" : `${pct.toLocaleString("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% fullført`}
                       </span>
@@ -1223,9 +1240,11 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
             <div>
               <h2 className="subhead">Scenarioanalyse</h2>
-              <p className="mt-1 text-sm text-muted">
-                Utforsk hva som skjer med sparingen din ved ulike endringer.
-              </p>
+              <p className="mt-1 text-sm text-muted">Prøv endringer uten å påvirke det lagrede budsjettet.</p>
+              <output className="mt-3 flex flex-wrap items-center justify-between gap-2 border-y border-ink bg-sage px-4 py-3 text-sm lg:hidden">
+                {scenSavings < 0 ? "Nytt underskudd" : "Nytt overskudd"} per måned
+                <strong className={scenSavings < 0 ? "text-rust" : "text-ink"}>{formatKr(Math.round(scenSavings))}</strong>
+              </output>
             </div>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

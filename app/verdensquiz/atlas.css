@@ -46,7 +46,8 @@
 .rankings [role=alert] { color: var(--rust); }
 .rankings table { width: 100%; margin-bottom: 20px; text-align: left; border-top: 1px solid var(--ink); }
 .rankings :is(th,td) { padding: 12px; border-bottom: var(--divider); }
-.rankings th { overflow-wrap: anywhere; }
+.rankings tbody th { overflow-wrap: anywhere; }
+.rankings thead th, .rankings td { white-space: nowrap; }
 .rankings thead th { font-size: .8125rem; color: var(--muted); font-weight: 400; }
 .rankings tr > :nth-child(n+3) { text-align: right; }
 .rankings small { font-weight: 400; color: var(--muted); margin-left: 12px; }
@@ -63,6 +64,9 @@
   .game-intro p { max-width: none; margin-top: 6px; font-size: .875rem; }
   .board { margin-top: 12px; }
 }
+@media(min-width:641px) and (max-width:1040px) {
+  .rankings nav { display: grid; grid-template-columns: repeat(5,1fr); }
+}
 @media(max-width:640px) {
   .quiz { width: calc(100% - 30px); }
   .board { margin-inline: -15px; }
@@ -76,10 +80,14 @@
   .mode-choice button { padding: 8px; }
   .mode-choice button span:nth-child(2) { font-size: .8rem; }
   .challenge .subhead { font-size: 22px; }
-  .hud [aria-label="Tempo mot personlig rekord"] { display: none; }
+  .hud [aria-label="Tempo mot personlig rekord"] { order: 4; }
+  .hud [role=timer] { margin-left: auto; }
+  .hud [aria-label="Tempo mot personlig rekord"]:not([style]) { display: none; }
   .hud button { font-size: .8125rem; }
   .rankings nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
-  .rankings section header { margin-top: 20px; }
+  .rankings section header { margin-top: 20px; gap: 10px; }
+  .rankings section header div { flex: 1 1 180px; }
+  .rankings section header .action { padding-inline: 10px; }
   .rankings :is(th,td) { padding: 10px 5px; font-size: .875rem; }
   .rankings small { display: block; margin-left: 0; font-size: .75rem; }
 }

@@ -34,8 +34,11 @@ body:has(.budget-dialog[open]) { overflow: hidden; }
   .totals strong { font-size: clamp(18px,5.35vw,26px); }
   .expense-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; padding-inline: 0; }
   .expense-row > :first-child { display: none; }
-  .expense-row > :nth-child(2) { grid-row: span 2; }
+  .expense-row > :nth-child(2) { grid-row: span 2; align-self: start; }
+  .expense-name { margin-bottom: 6px; }
   .expense-row > :last-child { justify-self: end; }
+  .expense-toolbar > div { width: 100%; display: grid; grid-template-columns: 1.15fr 1fr; }
+  .expense-toolbar select { width: 100%; padding-inline: 4px; }
   .expense-summary { gap: 4px; }
   .expense-summary > div { padding: 12px 3px; }
   .planner .p-6, .planner .p-5, .planner .p-4 { padding: 14px; }
@@ -44,5 +47,6 @@ body:has(.budget-dialog[open]) { overflow: hidden; }
 }
 @media(max-width:370px) {
   .backups > div:first-of-type { font-size: .73rem; }
+  .expense-toolbar select { font-size: .875rem; }
   .expense-summary .text-sm { font-size: .75rem; }
 }
