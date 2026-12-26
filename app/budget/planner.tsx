@@ -1,9 +1,6 @@
 "use client";
 
-import PlatformNav from "../components/platform-nav";
-
-import Link from "next/link";
-import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import {
   CATEGORIES, STORAGE_KEY, budgetTotals, exportBudget, formatKr, goalProgress,
   monthsToGoal, parseBudget, parseKrInput, readBudget, saveBudget, scenarioTotals,
@@ -17,14 +14,14 @@ type Tab = "dashboard" | "budsjett" | "mål" | "scenario";
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const CATEGORY_COLORS: Record<Category, string> = {
-  Bolig: "#52654B",
-  Mat: "#B07834",
-  Transport: "#7A9582",
-  Underholdning: "#A7654A",
-  Helse: "#6F9188",
-  Klær: "#99795F",
-  Abonnementer: "#8C8062",
-  Annet: "#7C8077",
+  Bolig: "#203E32",
+  Mat: "#895719",
+  Transport: "#35695e",
+  Underholdning: "#99482D",
+  Helse: "#28546C",
+  Klær: "#705174",
+  Abonnementer: "#68562b",
+  Annet: "#505454",
 };
 
 const GOAL_ICONS = ["🏠", "🚗", "✈️", "💻", "💍", "🎓", "🏦", "⛵"];
@@ -86,7 +83,7 @@ function DonutChart({ slices, size = 200 }: { slices: DonutSlice[]; size?: numbe
     return (
       <svg width={size} height={size}>
         <circle cx={cx} cy={cy} r={r} fill="none" stroke="#E8E6DE" strokeWidth={r - ir} />
-        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fill="#858A80" fontSize={size * 0.07}>
+        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fill="#506151" fontSize={size * 0.07}>
           Ingen data
         </text>
       </svg>
@@ -135,24 +132,24 @@ function DonutChart({ slices, size = 200 }: { slices: DonutSlice[]; size?: numbe
   const hovSlice = hovered !== null ? slices[hovered] : null;
 
   return (
-    <svg width={size} height={size} style={{ overflow: "visible" }}>
+    <svg width={size} height={size} aria-hidden="true" style={{ overflow: "visible" }}>
       {paths}
-      <circle cx={cx} cy={cy} r={ir - 2} fill="#F2F0E9" />
+      <circle cx={cx} cy={cy} r={ir - 2} fill="#FFFCF3" />
       {hovSlice ? (
         <>
-          <text x={cx} y={cy - size * 0.045} textAnchor="middle" fill="#171916" fontSize={size * 0.065} fontWeight="700">
+          <text x={cx} y={cy - size * 0.045} textAnchor="middle" fill="#203E32" fontSize={size * 0.065} fontWeight="700">
             {formatKrCompact(hovSlice.value)}
           </text>
-          <text x={cx} y={cy + size * 0.045} textAnchor="middle" fill="#60665C" fontSize={size * 0.055}>
+          <text x={cx} y={cy + size * 0.045} textAnchor="middle" fill="#506151" fontSize={size * 0.055}>
             {hovSlice.label}
           </text>
         </>
       ) : (
         <>
-          <text x={cx} y={cy - size * 0.045} textAnchor="middle" fill="#171916" fontSize={size * 0.07} fontWeight="800">
+          <text x={cx} y={cy - size * 0.045} textAnchor="middle" fill="#203E32" fontSize={size * 0.07} fontWeight="800">
             {formatKrCompact(total)}
           </text>
-          <text x={cx} y={cy + size * 0.048} textAnchor="middle" fill="#73786E" fontSize={size * 0.055}>
+          <text x={cx} y={cy + size * 0.048} textAnchor="middle" fill="#506151" fontSize={size * 0.055}>
             total
           </text>
         </>
@@ -170,32 +167,43 @@ interface ModalProps {
 }
 
 function Modal({ title, onClose, children }: ModalProps) {
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    const opener = document.activeElement;
+    dialog.showModal();
+    dialog.querySelector("input")?.focus();
+    return () => {
+      dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(4px)" }}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+    <dialog
+      ref={ref}
+      className="budget-dialog"
+      aria-labelledby="budget-modal-title"
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+      onKeyDown={event => {
+        if (event.key !== "Tab") return;
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:enabled, input:enabled, select:enabled");
+        const first = controls[0], last = controls[controls.length - 1];
+        if (document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }}
     >
-      <div role="dialog" aria-modal="true" aria-labelledby="budget-modal-title" className="w-full max-w-md rounded-2xl border border-[#171916]/10 bg-[#F8F7F2] p-6 shadow-2xl">
-        <div className="mb-5 flex items-center justify-between">
-          <h2 id="budget-modal-title" className="text-lg font-bold text-[#171916]">{title}</h2>
-          <button
-            onClick={onClose}
-            aria-label="Lukk dialog"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#60665C] transition hover:bg-[#F8F7F2] hover:text-[#2D322B]"
-          >
-            ✕
-          </button>
+      <div>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 id="budget-modal-title" className="subhead">{title}</h2>
+          <button onClick={onClose} aria-label="Lukk dialog" className="size-11 text-xl hover:text-rust">×</button>
         </div>
         {children}
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -235,21 +243,20 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
   return (
     <div className="space-y-4">
       <div>
-        <label htmlFor="expense-name" className="mb-1.5 block text-sm font-medium text-[#60665C]">Navn</label>
+        <label htmlFor="expense-name" className="mb-1.5 block text-sm font-medium text-muted">Navn</label>
         <input
           id="expense-name"
-          className="w-full rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-4 py-3 text-[#171916] placeholder-[#73786E] outline-none transition focus:border-[#52654B] focus:ring-2 focus:ring-[#52654B]/20"
+          className="w-full rounded-md border border-rule bg-panel px-4 py-3 text-ink placeholder-muted transition focus:border-ink focus:ring-2 focus:ring-ink/20"
           placeholder="f.eks. Husleie"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          autoFocus
         />
       </div>
       <div>
-        <label htmlFor="expense-amount" className="mb-1.5 block text-sm font-medium text-[#60665C]">Beløp per måned (kr)</label>
+        <label htmlFor="expense-amount" className="mb-1.5 block text-sm font-medium text-muted">Beløp per måned (kr)</label>
         <input
           id="expense-amount"
-          className="w-full rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-4 py-3 text-[#171916] placeholder-[#73786E] outline-none transition focus:border-[#52654B] focus:ring-2 focus:ring-[#52654B]/20"
+          className="w-full rounded-md border border-rule bg-panel px-4 py-3 text-ink placeholder-muted transition focus:border-ink focus:ring-2 focus:ring-ink/20"
           placeholder="0"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -258,10 +265,10 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
         />
       </div>
       <div>
-        <label htmlFor="expense-category" className="mb-1.5 block text-sm font-medium text-[#60665C]">Kategori</label>
+        <label htmlFor="expense-category" className="mb-1.5 block text-sm font-medium text-muted">Kategori</label>
         <select
           id="expense-category"
-          className="w-full rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-4 py-3 text-[#171916] outline-none transition focus:border-[#52654B] focus:ring-2 focus:ring-[#52654B]/20"
+          className="w-full rounded-md border border-rule bg-panel px-4 py-3 text-ink transition focus:border-ink focus:ring-2 focus:ring-ink/20"
           value={category}
           onChange={(e) => setCategory(e.target.value as Category)}
         >
@@ -270,39 +277,39 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
           ))}
         </select>
       </div>
-      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#171916]/10 bg-white/50 px-4 py-3">
+      <label className="flex cursor-pointer items-start gap-3 rounded-md border border-rule bg-sage px-4 py-3">
         <input
           type="checkbox"
           checked={recurring}
           onChange={(e) => setRecurring(e.target.checked)}
-          className="mt-1 h-4 w-4 accent-[#52654B]"
+          className="mt-1 h-4 w-4 accent-ink"
         />
         <span>
-          <span className="block text-sm font-medium text-[#41463E]">Fast utgift hver måned</span>
-          <span className="mt-0.5 block text-xs leading-5 text-[#73786E]">For eksempel husleie eller abonnement.</span>
+          <span className="block text-sm font-medium text-ink">Fast utgift hver måned</span>
+          <span className="mt-0.5 block text-xs leading-5 text-muted">For eksempel husleie eller abonnement.</span>
         </span>
       </label>
       <div>
-        <label htmlFor="expense-date" className="mb-1.5 block text-sm font-medium text-[#60665C]">Dato (merknad)</label>
+        <label htmlFor="expense-date" className="mb-1.5 block text-sm font-medium text-muted">Dato (merknad)</label>
         <input
           id="expense-date"
-          className="w-full rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-4 py-3 text-[#171916] outline-none transition focus:border-[#52654B] focus:ring-2 focus:ring-[#52654B]/20"
+          className="w-full rounded-md border border-rule bg-panel px-4 py-3 text-ink transition focus:border-ink focus:ring-2 focus:ring-ink/20"
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
       </div>
-      {error && <p role="alert" className="text-sm text-[#B24736]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-rust">{error}</p>}
       <div className="flex gap-3 pt-2">
         <button
           onClick={onClose}
-          className="flex-1 rounded-xl border border-[#171916]/15 py-3 text-sm font-semibold text-[#60665C] transition hover:bg-[#F8F7F2] hover:text-[#2D322B]"
+          className="flex-1 rounded-md border border-rule py-3 text-sm font-semibold text-muted transition hover:bg-panel hover:text-ink"
         >
           Avbryt
         </button>
         <button
           onClick={handleSubmit}
-          className="flex-1 rounded-xl bg-[#52654B] py-3 text-sm font-semibold text-white transition hover:bg-[#45563F]"
+          className="flex-1 rounded-md bg-ink py-3 text-sm font-semibold text-paper transition hover:bg-rust"
         >
           {initial ? "Lagre endringer" : "Legg til"}
         </button>
@@ -348,22 +355,21 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
   return (
     <div className="space-y-4">
       <div>
-        <label htmlFor="goal-name" className="mb-1.5 block text-sm font-medium text-[#60665C]">Mål</label>
+        <label htmlFor="goal-name" className="mb-1.5 block text-sm font-medium text-muted">Mål</label>
         <input
           id="goal-name"
-          className="w-full rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-4 py-3 text-[#171916] placeholder-[#73786E] outline-none transition focus:border-[#52654B] focus:ring-2 focus:ring-[#52654B]/20"
+          className="w-full rounded-md border border-rule bg-panel px-4 py-3 text-ink placeholder-muted transition focus:border-ink focus:ring-2 focus:ring-ink/20"
           placeholder="f.eks. Egenkapital bolig"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          autoFocus
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label htmlFor="goal-target" className="mb-1.5 block text-sm font-medium text-[#60665C]">Målbeløp (kr)</label>
+          <label htmlFor="goal-target" className="mb-1.5 block text-sm font-medium text-muted">Målbeløp (kr)</label>
           <input
             id="goal-target"
-            className="w-full rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-4 py-3 text-[#171916] placeholder-[#73786E] outline-none transition focus:border-[#52654B] focus:ring-2 focus:ring-[#52654B]/20"
+            className="w-full rounded-md border border-rule bg-panel px-4 py-3 text-ink placeholder-muted transition focus:border-ink focus:ring-2 focus:ring-ink/20"
             placeholder="500000"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
@@ -371,10 +377,10 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
           />
         </div>
         <div>
-          <label htmlFor="goal-saved" className="mb-1.5 block text-sm font-medium text-[#60665C]">Spart hittil (kr)</label>
+          <label htmlFor="goal-saved" className="mb-1.5 block text-sm font-medium text-muted">Spart hittil (kr)</label>
           <input
             id="goal-saved"
-            className="w-full rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-4 py-3 text-[#171916] placeholder-[#73786E] outline-none transition focus:border-[#52654B] focus:ring-2 focus:ring-[#52654B]/20"
+            className="w-full rounded-md border border-rule bg-panel px-4 py-3 text-ink placeholder-muted transition focus:border-ink focus:ring-2 focus:ring-ink/20"
             placeholder="0"
             value={saved}
             onChange={(e) => setSaved(e.target.value)}
@@ -383,17 +389,17 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
         </div>
       </div>
       <div>
-        <label htmlFor="goal-deadline" className="mb-1.5 block text-sm font-medium text-[#60665C]">Frist</label>
+        <label htmlFor="goal-deadline" className="mb-1.5 block text-sm font-medium text-muted">Frist</label>
         <input
           id="goal-deadline"
-          className="w-full rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-4 py-3 text-[#171916] outline-none transition focus:border-[#52654B] focus:ring-2 focus:ring-[#52654B]/20"
+          className="w-full rounded-md border border-rule bg-panel px-4 py-3 text-ink transition focus:border-ink focus:ring-2 focus:ring-ink/20"
           type="date"
           value={deadline}
           onChange={(e) => setDeadline(e.target.value)}
         />
       </div>
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-[#60665C]">Ikon</label>
+        <label className="mb-1.5 block text-sm font-medium text-muted">Ikon</label>
         <div className="flex flex-wrap gap-2">
           {GOAL_ICONS.map((ic) => (
             <button
@@ -401,10 +407,10 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
               onClick={() => setIcon(ic)}
               aria-label={`Velg ikon ${ic}`}
               aria-pressed={icon === ic}
-              className={`flex h-10 w-10 items-center justify-center rounded-xl text-xl transition ${
+              className={`flex h-10 w-10 items-center justify-center rounded-md text-xl transition ${
                 icon === ic
-                  ? "bg-[#52654B] ring-2 ring-[#52654B]"
-                  : "bg-[#F8F7F2] hover:bg-[#E8E6DE]"
+                  ? "bg-ink ring-2 ring-ink"
+                  : "bg-panel hover:bg-sage"
               }`}
             >
               {ic}
@@ -412,17 +418,17 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
           ))}
         </div>
       </div>
-      {error && <p role="alert" className="text-sm text-[#B24736]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-rust">{error}</p>}
       <div className="flex gap-3 pt-2">
         <button
           onClick={onClose}
-          className="flex-1 rounded-xl border border-[#171916]/15 py-3 text-sm font-semibold text-[#60665C] transition hover:bg-[#F8F7F2] hover:text-[#2D322B]"
+          className="flex-1 rounded-md border border-rule py-3 text-sm font-semibold text-muted transition hover:bg-panel hover:text-ink"
         >
           Avbryt
         </button>
         <button
           onClick={handleSubmit}
-          className="flex-1 rounded-xl bg-[#52654B] py-3 text-sm font-semibold text-white transition hover:bg-[#45563F]"
+          className="flex-1 rounded-md bg-ink py-3 text-sm font-semibold text-paper transition hover:bg-rust"
         >
           {initial ? "Lagre endringer" : "Opprett mål"}
         </button>
@@ -506,26 +512,14 @@ interface StatCardProps {
   value: string;
   sub?: string;
   color?: string;
-  icon: string;
 }
 
-function StatCard({ label, value, sub, color = "#52654B", icon }: StatCardProps) {
+function StatCard({ label, value, sub, color }: StatCardProps) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-[#171916]/10 bg-white/60 p-5 transition hover:border-[#52654B]/40">
-      <div
-        className="absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100"
-        style={{ background: `radial-gradient(circle at 0% 0%, ${color}15 0%, transparent 60%)` }}
-      />
-      <div className="relative">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="text-2xl">{icon}</span>
-          <span className="text-xs font-medium text-[#73786E] uppercase tracking-wider">{label}</span>
-        </div>
-        <div className="text-2xl font-bold tracking-tight" style={{ color }}>
-          {value}
-        </div>
-        {sub && <div className="mt-1 text-xs text-[#73786E]">{sub}</div>}
-      </div>
+    <div>
+      <span>{label}</span>
+      <strong style={{ color }}>{value}</strong>
+      <span>{sub}</span>
     </div>
   );
 }
@@ -768,100 +762,83 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
   // ── Tabs ──────────────────────────────────────────────────────────────────
 
-  const TABS: { id: Tab; label: string; icon: string }[] = [
-    { id: "dashboard", label: "Dashboard", icon: "◈" },
-    { id: "budsjett", label: "Budsjett", icon: "≡" },
-    { id: "mål", label: "Mål", icon: "◎" },
-    { id: "scenario", label: "Scenario", icon: "⟳" },
+  const TABS: { id: Tab; label: string }[] = [
+    { id: "dashboard", label: "Oversikt" },
+    { id: "budsjett", label: "Budsjett" },
+    { id: "mål", label: "Mål" },
+    { id: "scenario", label: "Scenario" },
   ];
 
   // ── Render ────────────────────────────────────────────────────────────────
 
   if (!loaded) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F2F0E9]">
-        <div className="text-[#73786E]">Laster...</div>
+      <div role="status" className="py-12">
+        <div className="text-muted">Henter budsjettet …</div>
       </div>
     );
   }
 
   return (
-    <>
-    <div className="min-h-screen bg-[#F2F0E9] text-[#171916]" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
-
-      {/* ── Header ── */}
-      <header className="sticky top-0 z-40 border-b border-[#171916]/10 bg-[#F2F0E9]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-4 sm:px-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#52654B] to-[#45563F] text-lg font-black shadow-lg shadow-[#52654B]/15">
-              W
-            </div>
-            <div>
-              <div className="text-base font-bold leading-none tracking-tight">Budsjettplanlegger</div>
-              <div className="mt-0.5 text-xs text-[#73786E]">William Hagen · personlig verktøy</div>
-            </div>
-          </div>
-
+    <div className="planner">
+      <header className="budget-bar">
           {/* Income display/edit */}
           <div className="flex items-center gap-3">
             {editingIncome ? (
               <div className="flex items-center gap-2">
                 <input
-                  className="w-36 rounded-lg border border-[#52654B] bg-[#F8F7F2] px-3 py-1.5 text-sm text-[#171916] outline-none"
+                  className="w-36 rounded-md border border-ink bg-panel px-3 py-1.5 text-sm text-ink"
                   value={incomeInput}
                   onChange={(e) => setIncomeInput(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") saveIncome(); if (e.key === "Escape") setEditingIncome(false); }}
                   autoFocus
-                  placeholder="Månedsinntekt"
+                  aria-label="Månedsinntekt" inputMode="decimal" placeholder="Månedsinntekt"
                 />
-                <button onClick={saveIncome} className="rounded-lg bg-[#52654B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#45563F]">OK</button>
+                <button onClick={saveIncome} className="rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-paper hover:bg-rust">OK</button>
               </div>
             ) : (
               <button
                 onClick={() => { setIncomeInput(data.monthlyIncome.toString()); setEditingIncome(true); }}
-                className="group flex items-center gap-2 rounded-xl border border-[#171916]/10 bg-white/60 px-4 py-2 transition hover:border-[#52654B]/40"
+                className="group flex items-center gap-2 rounded-md border border-rule bg-panel px-4 py-2 transition hover:border-ink/40"
               >
-                <span className="text-xs text-[#73786E]">Inntekt</span>
-                <span className="text-sm font-bold text-[#52654B]">{formatKr(data.monthlyIncome)}</span>
-                <span className="text-xs text-[#858A80] transition group-hover:text-[#60665C]">✎</span>
+                <span className="text-xs text-muted">Inntekt</span>
+                <span className="text-sm font-bold text-ink">{formatKr(data.monthlyIncome)}</span>
+                <span className="text-xs text-muted transition group-hover:text-muted">Endre</span>
               </button>
             )}
           </div>
-        </div>
 
-        {/* Tabs */}
-        <nav aria-label="Budsjettverktøy" className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-0">
-          {TABS.map((t) => (
+        <div role="tablist" aria-label="Budsjettverktøy">
+          {TABS.map((t, index) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
               role="tab"
+              id={`tab-${t.id}`}
+              aria-controls="budget-panel"
               aria-selected={tab === t.id}
-              className={`relative flex shrink-0 items-center gap-2 px-4 py-3 text-sm font-medium transition ${
-                tab === t.id ? "text-[#52654B]" : "text-[#73786E] hover:text-[#41463E]"
-              }`}
+              tabIndex={tab === t.id ? 0 : -1}
+              onKeyDown={event => {
+                const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: TABS.length - 1 }[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                const id = TABS[(next + TABS.length) % TABS.length].id;
+                setTab(id);
+                document.getElementById(`tab-${id}`)?.focus();
+              }}
             >
-              <span className="text-base leading-none">{t.icon}</span>
               {t.label}
-              {tab === t.id && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-full bg-[#45563F]" />
-              )}
             </button>
           ))}
-        </nav>
+        </div>
       </header>
 
-      {/* ── Content ── */}
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <Link href="/" className="mb-4 inline-flex text-xs text-[#60665C] underline decoration-[#52654B]/40 underline-offset-4 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#52654B]">
-          ← Verktøykassa
-        </Link>
-        <aside className="mb-7 rounded-2xl border border-[#171916]/15 bg-white/60 px-5 py-4 text-sm leading-6 text-[#41463E]" aria-label="Om tallene og lagringen">
-          <p>Startbudsjettet inneholder eksempeldata. Du kan redigere tallene eller importere en sikkerhetskopi.</p>
-          <p className="mt-1 text-xs text-[#60665C]">Budsjettet lagres lokalt i nettleseren på denne enheten.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button onClick={() => downloadJson(exportBudget(dataRef.current), "budsjett.json")} className="rounded-lg border border-[#52654B]/40 px-3 py-2 font-medium text-[#344432]">Eksporter budsjett (JSON)</button>
-            <button onClick={() => importRef.current?.click()} className="rounded-lg border border-[#52654B]/40 px-3 py-2 font-medium text-[#344432]">Importer sikkerhetskopi</button>
+      <div role="tabpanel" id="budget-panel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
+        <aside className="backups" aria-label="Om tallene og lagringen">
+          <p>Eksempeltall ved første besøk. Endringer lagres i denne nettleseren.</p>
+          <div className="flex flex-wrap gap-x-4">
+            <button onClick={() => downloadJson(exportBudget(dataRef.current), "budsjett.json")} className="rounded-md border border-ink/40 px-3 py-2 font-medium text-[#344432]">Eksporter budsjett (JSON)</button>
+            <button onClick={() => importRef.current?.click()} className="rounded-md border border-ink/40 px-3 py-2 font-medium text-[#344432]">Importer sikkerhetskopi</button>
             <input ref={importRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
@@ -869,12 +846,12 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
             }} />
           </div>
           {storageWarning && (
-            <div role="alert" className="mt-3 rounded-xl border border-[#B24736]/35 bg-[#B24736]/10 p-3 text-[#792E23]">
+            <div role="alert" className="mt-3 rounded-md border border-rust/35 bg-rust/10 p-3 text-[#792E23]">
               <p>{storageWarning}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {storageBlocked && <>
-                  <button onClick={retrySave} className="rounded-lg border border-current px-3 py-1.5">Prøv å lagre igjen</button>
-                  <button onClick={loadStored} className="rounded-lg border border-current px-3 py-1.5">Last inn lagret budsjett</button>
+                  <button onClick={retrySave} className="rounded-md border border-current px-3 py-1.5">Prøv å lagre igjen</button>
+                  <button onClick={loadStored} className="rounded-md border border-current px-3 py-1.5">Last inn lagret budsjett</button>
                 </>}
                 {storageBlocked && (
                   <>
@@ -885,11 +862,11 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                       } else {
                         setStorageWarning("Det finnes ingen tilgjengelige rådata å eksportere.");
                       }
-                    }} className="rounded-lg border border-current px-3 py-1.5">Eksporter lagrede rådata</button>
+                    }} className="rounded-md border border-current px-3 py-1.5">Eksporter lagrede rådata</button>
                     <button onClick={() => replaceBudget(
                       { monthlyIncome: 0, expenses: [], savingsGoals: [] },
                       "Vil du erstatte både budsjettet i denne fanen og alle lagrede data med et tomt budsjett? Dette kan ikke angres."
-                    )} className="rounded-lg border border-current px-3 py-1.5">Start med tomt budsjett</button>
+                    )} className="rounded-md border border-current px-3 py-1.5">Start med tomt budsjett</button>
                   </>
                 )}
               </div>
@@ -899,75 +876,64 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
         {/* ═══════════════════════════════ DASHBOARD ═══════════════════════════════ */}
         {tab === "dashboard" && (
-          <div className="space-y-8">
+          <div className="space-y-5">
 
             {/* Stat cards */}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="totals">
               <StatCard
-                icon="💰"
                 label="Inntekt"
                 value={formatKr(data.monthlyIncome)}
                 sub="per måned"
-                color="#52654B"
+                color="#203E32"
               />
               <StatCard
-                icon="📤"
                 label="Utgifter"
                 value={formatKr(totalExpenses)}
                 sub={`${data.expenses.length} månedsbeløp`}
-                color="#B24736"
+                color="#984029"
               />
               <StatCard
-                icon="🏦"
-                label="Overskudd"
+                label={savings < 0 ? "Underskudd" : "Overskudd"}
                 value={formatKr(savings)}
                 sub="denne måneden"
-                color={savings >= 0 ? "#52654B" : "#B24736"}
+                color={savings >= 0 ? "#203E32" : "#984029"}
               />
               <StatCard
-                icon="📈"
                 label="Sparerate"
                 value={savingsRate !== null ? `${savingsRate.toLocaleString("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}
                 sub="av registrert inntekt"
-                color={savingsRate === null || savingsRate >= 0 ? "#52654B" : "#B24736"}
+                color={savingsRate === null || savingsRate >= 0 ? "#203E32" : "#984029"}
               />
             </div>
 
-            <aside className="rounded-2xl border border-[#171916]/15 bg-white/60 p-5" aria-labelledby="savings-rate-note">
-              <h2 id="savings-rate-note" className="text-sm font-semibold text-[#171916]">Sparerate som referanse</h2>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-[#60665C]">
-                Spareraten viser inntekten minus postene du har lagt inn, delt på månedsinntekten. Den er en enkel oversikt, ikke en anbefaling.
-              </p>
-            </aside>
-
             {/* Chart + legend */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#171916]/10 bg-white/60 p-6 lg:col-span-2">
-                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[#60665C]">
+              <div className="flex flex-col items-center justify-center rounded-md border border-rule bg-panel p-6 lg:col-span-2">
+                <h2 className="mb-4 text-sm font-semibold tracking-wide text-muted">
                   Fordeling
                 </h2>
                 <DonutChart slices={donutSlices} size={200} />
               </div>
-              <div className="rounded-2xl border border-[#171916]/10 bg-white/60 p-6 lg:col-span-3">
-                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[#60665C]">Per kategori</h2>
+              <div className="rounded-md border border-rule bg-panel p-6 lg:col-span-3">
+                <h2 className="mb-4 text-sm font-semibold tracking-wide text-muted">Per kategori</h2>
                 <div className="space-y-3">
                   {donutSlices.map((s) => (
                     <div key={s.label}>
-                      <div className="mb-1.5 flex items-center justify-between text-sm">
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between text-sm">
                         <div className="flex items-center gap-2">
                           <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
-                          <span className="text-[#41463E]">{s.label}</span>
+                          <span className="text-ink">{s.label}</span>
                         </div>
                         <div className="flex items-center gap-3">
-                          <span className="text-xs text-[#73786E]">
+                          <span className="text-xs text-muted">
                             {totalExpenses > 0 ? ((s.value / totalExpenses) * 100).toFixed(0) : 0}%
                           </span>
-                          <span className="w-24 text-right font-semibold text-[#2D322B]">
+                          <span className="w-24 text-right font-semibold text-ink">
                             {formatKr(s.value)}
                           </span>
                         </div>
                       </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-[#52654B]/10">
+                      <div className="h-1.5 overflow-hidden rounded-full bg-sage">
                         <div
                           className="h-full rounded-full transition-all duration-700"
                           style={{
@@ -980,31 +946,40 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                   ))}
                 </div>
 
-          <div className="rounded-2xl border border-[#171916]/10 bg-white/60 p-6 lg:col-span-3">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-[#60665C]">Slik leser du oversikten</h2>
-            <p className="text-sm leading-6 text-[#60665C]">Alle postene summeres som månedsbeløp. Marker faste kostnader som gjentas hver måned. Datoen er kun en merknad på posten; her vises ikke historiske kontobevegelser eller bankdata.</p>
-          </div>
               </div>
             </div>
 
+            <div className="grid gap-4 md:grid-cols-2">
+            <aside className="rounded-md border border-rule bg-panel p-5" aria-labelledby="savings-rate-note">
+              <h2 id="savings-rate-note" className="text-sm font-semibold text-ink">Sparerate som referanse</h2>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
+                Spareraten viser inntekten minus postene du har lagt inn, delt på månedsinntekten. Den er en enkel oversikt, ikke en anbefaling.
+              </p>
+            </aside>
+          <div className="rounded-md border border-rule bg-panel p-6">
+            <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted">Slik leser du oversikten</h2>
+            <p className="text-sm leading-6 text-muted">Alle postene summeres som månedsbeløp. Marker faste kostnader som gjentas hver måned. Datoen er kun en merknad på posten; her vises ikke historiske kontobevegelser eller bankdata.</p>
+          </div>
+            </div>
+
             {/* Insights */}
-            <div className="rounded-2xl border border-[#171916]/10 bg-white/60 p-6">
-              <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[#60665C]">
-                💡 Smarte innsikter
+            <div className="rounded-md border border-rule bg-panel p-6">
+              <h2 className="mb-4 text-sm font-semibold tracking-wide text-muted">
+                Om budsjettet ditt
               </h2>
               <div className="space-y-3">
                 {insights.map((ins, i) => (
                   <div
                     key={i}
-                    className={`flex items-start gap-3 rounded-xl p-3.5 text-sm ${
+                    className={`flex items-start gap-3 rounded-md p-3.5 text-sm ${
                       ins.type === "good"
-                        ? "border border-[#52654B]/20 bg-[#52654B]/10 text-[#52654B]"
+                        ? "border border-ink/20 bg-sage text-ink"
                         : ins.type === "warn"
-                        ? "border border-[#B07834]/25 bg-[#B07834]/10 text-[#855B1D]"
-                        : "border border-[#52654B]/20 bg-[#52654B]/10 text-[#52654B]"
+                        ? "border border-[#895719]/25 bg-[#895719]/10 text-[#855B1D]"
+                        : "border border-ink/20 bg-sage text-ink"
                     }`}
                   >
-                    <span className="mt-0.5 text-base">{ins.icon}</span>
+                    <span aria-hidden="true">—</span>
                     <p className="leading-relaxed">{ins.text}</p>
                   </div>
                 ))}
@@ -1021,16 +996,16 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <select
-                  className="rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-3 py-2 text-sm text-[#41463E] outline-none transition focus:border-[#52654B]"
-                  value={filterCat}
+                  className="rounded-md border border-rule bg-panel px-3 py-2 text-sm text-ink transition focus:border-ink"
+                  aria-label="Filtrer etter kategori" value={filterCat}
                   onChange={(e) => setFilterCat(e.target.value as Category | "Alle")}
                 >
                   <option value="Alle">Alle kategorier</option>
                   {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <select
-                  className="rounded-xl border border-[#171916]/15 bg-[#F8F7F2] px-3 py-2 text-sm text-[#41463E] outline-none transition focus:border-[#52654B]"
-                  value={sortBy}
+                  className="rounded-md border border-rule bg-panel px-3 py-2 text-sm text-ink transition focus:border-ink"
+                  aria-label="Sorter utgifter" value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as "amount" | "date" | "name")}
                 >
                   <option value="amount">Størst beløp</option>
@@ -1040,21 +1015,21 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
               </div>
               <button
                 onClick={() => setShowAddExpense(true)}
-                className="flex items-center gap-2 rounded-xl bg-[#52654B] px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-[#52654B]/15 transition hover:bg-[#45563F]"
+                className="flex items-center gap-2 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper transition hover:bg-rust"
               >
                 <span className="text-base leading-none">+</span> Legg til
               </button>
             </div>
 
             {/* Summary bar */}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="expense-summary grid grid-cols-3 gap-3">
               {[
-                { label: "Totalt", value: formatKr(totalExpenses), color: "text-[#2D322B]" },
-                { label: "Viser", value: `${visibleExpenses.length} poster`, color: "text-[#60665C]" },
-                { label: "Synlig sum", value: formatKr(visibleExpenses.reduce((s, e) => s + e.amount, 0)), color: "text-[#52654B]" },
+                { label: "Totalt", value: formatKr(totalExpenses), color: "text-ink" },
+                { label: "Viser", value: `${visibleExpenses.length} poster`, color: "text-muted" },
+                { label: "Synlig sum", value: formatKr(visibleExpenses.reduce((s, e) => s + e.amount, 0)), color: "text-ink" },
               ].map((x) => (
-                <div key={x.label} className="rounded-xl border border-[#171916]/10 bg-white/60 px-4 py-3 text-center">
-                  <div className="text-xs text-[#73786E]">{x.label}</div>
+                <div key={x.label} className="rounded-md border border-rule bg-panel px-4 py-3 text-center">
+                  <div className="text-xs text-muted">{x.label}</div>
                   <div className={`mt-0.5 text-sm font-bold ${x.color}`}>{x.value}</div>
                 </div>
               ))}
@@ -1063,44 +1038,44 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
             {/* Expense list */}
             <div className="space-y-2">
               {visibleExpenses.length === 0 && (
-                <div className="py-16 text-center text-[#73786E]">
-                  Ingen utgifter. Trykk «Legg til» for å starte.
+                <div className="py-16 text-center text-muted">
+                  {data.expenses.length ? "Ingen utgifter i denne kategorien. Velg en annen kategori." : "Velg «Legg til» for å registrere din første utgift."}
                 </div>
               )}
               {visibleExpenses.map((e) => (
                 <div
                   key={e.id}
-                  className="group flex items-center gap-4 rounded-xl border border-[#171916]/10 bg-white/60 px-4 py-3.5 transition hover:border-[#52654B]/40 hover:bg-[#E7E5DD]"
+                  className="expense-row group flex items-center gap-4 rounded-md border border-rule bg-panel px-4 py-3.5 transition hover:border-ink/40 hover:bg-sage"
                 >
                   <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
-                    style={{ background: CATEGORY_COLORS[e.category] + "33", color: CATEGORY_COLORS[e.category] }}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-xs font-bold text-paper"
+                    style={{ background: CATEGORY_COLORS[e.category] + "33", color: "var(--ink)" }}
                   >
                     {e.category.slice(0, 2)}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium text-[#2D322B]">{e.name}</div>
-                    <div className="flex items-center gap-2 text-xs text-[#73786E]">
+                    <div className="truncate font-medium text-ink">{e.name}</div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                       <span
                         className="rounded-full px-1.5 py-0.5 text-xs font-medium"
-                        style={{ background: CATEGORY_COLORS[e.category] + "22", color: CATEGORY_COLORS[e.category] }}
+                        style={{ background: CATEGORY_COLORS[e.category] + "22", color: "var(--ink)" }}
                       >
                         {e.category}
                       </span>
                       <span>{formatDate(e.date)}</span>
-                      {e.recurring && <span className="rounded-full bg-[#52654B]/10 px-1.5 py-0.5 text-[#52654B]">Fast hver måned</span>}
+                      {e.recurring && <span className="rounded-full bg-sage px-1.5 py-0.5 text-ink">Fast hver måned</span>}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-[#171916]">{formatKr(e.amount)}</div>
-                    <div className="text-xs text-[#73786E]">
+                    <div className="font-bold text-ink">{formatKr(e.amount)}</div>
+                    <div className="text-xs text-muted">
                       {totalExpenses > 0 ? ((e.amount / totalExpenses) * 100).toLocaleString("nb-NO", { maximumFractionDigits: 1 }) : 0}%
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       onClick={() => setEditingExpense(e)}
-                      className="rounded-lg p-2 text-[#73786E] transition hover:bg-[#E8E6DE] hover:text-[#2D322B]"
+                      className="rounded-md p-2 text-muted transition hover:bg-sage hover:text-ink"
                       title="Rediger"
                       aria-label={`Rediger ${e.name}`}
                     >
@@ -1108,7 +1083,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                     </button>
                     <button
                       onClick={() => setDeleteConfirm(e.id)}
-                      className="rounded-lg p-2 text-[#73786E] transition hover:bg-[#B24736]/10 hover:text-[#B24736]"
+                      className="rounded-md p-2 text-muted transition hover:bg-rust/10 hover:text-rust"
                       title="Slett"
                       aria-label={`Slett ${e.name}`}
                     >
@@ -1125,25 +1100,25 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
         {tab === "mål" && (
           <div className="space-y-6">
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap gap-3 items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-[#171916]">Sparemål</h2>
-                <p className="mt-0.5 text-sm text-[#73786E]">
+                <h2 className="subhead">Sparemål</h2>
+                <p className="mt-0.5 text-sm text-muted">
                   {data.savingsGoals.length} aktive mål · Totalt spart{" "}
                   {formatKr(data.savingsGoals.reduce((s, g) => s + g.saved, 0))}
                 </p>
               </div>
               <button
                 onClick={() => setShowAddGoal(true)}
-                className="flex items-center gap-2 rounded-xl bg-[#52654B] px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-[#52654B]/15 transition hover:bg-[#45563F]"
+                className="flex items-center gap-2 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-paper transition hover:bg-rust"
               >
                 <span className="text-base leading-none">+</span> Nytt mål
               </button>
             </div>
 
             {data.savingsGoals.length === 0 && (
-              <div className="py-16 text-center text-[#73786E]">
-                Ingen sparemål enda. Opprett ditt første!
+              <div className="py-16 text-center text-muted">
+                Velg «Nytt mål» og legg inn beløpet du vil spare.
               </div>
             )}
 
@@ -1158,19 +1133,19 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                 return (
                   <div
                     key={g.id}
-                    className={`group relative rounded-2xl border p-5 transition ${
+                    className={`group relative rounded-md border p-5 transition ${
                       isComplete
-                        ? "border-[#52654B]/25 bg-[#52654B]/10"
-                        : "border-[#171916]/10 bg-white/60 hover:border-[#52654B]/40"
+                        ? "border-ink/25 bg-sage"
+                        : "border-rule bg-panel hover:border-ink/40"
                     }`}
                   >
                     <div className="mb-4 flex items-start justify-between">
                       <div className="flex items-center gap-3">
                         <span className="text-3xl">{g.icon}</span>
                         <div>
-                          <div className="font-semibold text-[#171916]">{g.name}</div>
+                          <div className="font-semibold text-ink">{g.name}</div>
                           {g.deadline && (
-                            <div className={`text-xs ${daysLeft && daysLeft < 60 ? "text-[#855B1D]" : "text-[#73786E]"}`}>
+                            <div className={`text-xs ${daysLeft && daysLeft < 60 ? "text-[#855B1D]" : "text-muted"}`}>
                               {isComplete ? "Målet er fullført" : daysLeft === 0 ? "Fristen er i dag" : daysLeft !== null && daysLeft > 0
                                 ? `${daysLeft} dager igjen`
                                 : daysLeft !== null && daysLeft <= 0
@@ -1180,18 +1155,18 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                      <div className="flex shrink-0 items-center gap-1">
                         <button
                           onClick={() => setEditingGoal(g)}
                           aria-label={`Rediger målet ${g.name}`}
-                          className="rounded-lg p-1.5 text-[#73786E] transition hover:bg-[#E8E6DE] hover:text-[#2D322B]"
+                          className="rounded-md p-1.5 text-muted transition hover:bg-sage hover:text-ink"
                         >
                           ✎
                         </button>
                         <button
                           onClick={() => setDeleteConfirm(`goal-${g.id}`)}
                           aria-label={`Slett målet ${g.name}`}
-                          className="rounded-lg p-1.5 text-[#73786E] transition hover:bg-[#B24736]/10 hover:text-[#B24736]"
+                          className="rounded-md p-1.5 text-muted transition hover:bg-rust/10 hover:text-rust"
                         >
                           ✕
                         </button>
@@ -1200,20 +1175,20 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
                     {/* Progress */}
                     <div className="mb-3">
-                      <div className="mb-1.5 flex items-center justify-between text-sm">
-                        <span className="font-bold" style={{ color: "#52654B" }}>
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between text-sm">
+                        <span className="font-bold" style={{ color: "#203E32" }}>
                           {formatKr(g.saved)}
                         </span>
-                        <span className="text-[#73786E]">av {formatKr(g.target)}</span>
+                        <span className="text-muted">av {formatKr(g.target)}</span>
                       </div>
-                      <div className="h-3 overflow-hidden rounded-full bg-[#52654B]/10">
+                      <div className="h-3 overflow-hidden rounded-full bg-sage">
                         <div
                           className="h-full rounded-full transition-all duration-700"
                           style={{
                             width: `${pct}%`,
                             background: isComplete
-                              ? "linear-gradient(90deg, #52654B, #75866B)"
-                              : "linear-gradient(90deg, #52654B, #8b5cf6)",
+                              ? "linear-gradient(90deg, #203E32, #75866B)"
+                              : "linear-gradient(90deg, #203E32, #8b5cf6)",
                           }}
                         />
                       </div>
@@ -1223,14 +1198,14 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                       <span
                         className="rounded-full px-2 py-0.5 font-semibold"
                         style={{
-                          background: isComplete ? "#52654B20" : "#52654B20",
-                          color: isComplete ? "#52654B" : "#52654B",
+                          background: isComplete ? "#203E3220" : "#203E3220",
+                          color: isComplete ? "#203E32" : "#203E32",
                         }}
                       >
                         {isComplete ? "✓ Fullført!" : `${pct.toLocaleString("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% fullført`}
                       </span>
                       {!isComplete && monthlyNeeded && (
-                        <span className="text-[#73786E]">
+                        <span className="text-muted">
                           Trenger {formatKr(Math.round(monthlyNeeded))}/mnd
                         </span>
                       )}
@@ -1247,8 +1222,8 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
           <div className="space-y-6">
 
             <div>
-              <h2 className="text-lg font-bold text-[#171916]">Scenarioanalyse</h2>
-              <p className="mt-1 text-sm text-[#73786E]">
+              <h2 className="subhead">Scenarioanalyse</h2>
+              <p className="mt-1 text-sm text-muted">
                 Utforsk hva som skjer med sparingen din ved ulike endringer.
               </p>
             </div>
@@ -1256,14 +1231,14 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
 
               {/* Sliders */}
-              <div className="space-y-6 rounded-2xl border border-[#171916]/10 bg-white/60 p-6">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-[#60665C]">Juster parametre</h3>
+              <div className="space-y-6 rounded-md border border-rule bg-panel p-6">
+                <h3 className="text-sm font-semibold tracking-wide text-muted">Hva vil du endre?</h3>
 
                 {/* Salary increase */}
                 <div>
                   <div className="mb-3 flex items-center justify-between">
-                    <label className="text-sm font-medium text-[#41463E]">Lønnsøkning</label>
-                    <span className="rounded-lg bg-[#52654B]/10 px-2.5 py-1 text-sm font-bold text-[#52654B]">
+                    <label className="text-sm font-medium text-ink">Lønnsøkning</label>
+                    <span className="rounded-md bg-sage px-2.5 py-1 text-sm font-bold text-ink">
                       +{scenarioSalary}%
                     </span>
                   </div>
@@ -1275,9 +1250,9 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                     step={1}
                     value={scenarioSalary}
                     onChange={(e) => setScenarioSalary(Number(e.target.value))}
-                    className="w-full accent-[#52654B]"
+                    className="w-full accent-ink"
                   />
-                  <div className="mt-1.5 flex justify-between text-xs text-[#858A80]">
+                  <div className="mt-1.5 flex justify-between text-xs text-muted">
                     <span>0%</span>
                     <span>+{formatKr(Math.round(data.monthlyIncome * scenarioSalary / 100))}/mnd</span>
                     <span>50%</span>
@@ -1287,8 +1262,8 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                 {/* Extra savings */}
                 <div>
                   <div className="mb-3 flex items-center justify-between">
-                    <label className="text-sm font-medium text-[#41463E]">Ekstra nettoinntekt</label>
-                    <span className="rounded-lg bg-[#52654B]/10 px-2.5 py-1 text-sm font-bold text-[#52654B]">
+                    <label className="text-sm font-medium text-ink">Ekstra nettoinntekt</label>
+                    <span className="rounded-md bg-sage px-2.5 py-1 text-sm font-bold text-ink">
                       {formatKr(scenarioExtra)}
                     </span>
                   </div>
@@ -1300,20 +1275,20 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                     step={500}
                     value={scenarioExtra}
                     onChange={(e) => setScenarioExtra(Number(e.target.value))}
-                    className="w-full accent-[#52654B]"
+                    className="w-full accent-ink"
                   />
-                  <div className="mt-1.5 flex justify-between text-xs text-[#858A80]">
+                  <div className="mt-1.5 flex justify-between text-xs text-muted">
                     <span>0 kr</span>
                     <span>15 000 kr</span>
                   </div>
-                  <p className="mt-2 text-xs leading-5 text-[#73786E]">Forutsetter ekstra inntekt hver måned. Hele overskuddet kan spares når utgiftene er trukket fra.</p>
+                  <p className="mt-2 text-xs leading-5 text-muted">Forutsetter ekstra inntekt hver måned. Hele overskuddet kan spares når utgiftene er trukket fra.</p>
                 </div>
 
                 {/* Cut expenses */}
                 <div>
                   <div className="mb-3 flex items-center justify-between">
-                    <label className="text-sm font-medium text-[#41463E]">Kutt i utgifter</label>
-                    <span className="rounded-lg bg-[#B24736]/10 px-2.5 py-1 text-sm font-bold text-[#B24736]">
+                    <label className="text-sm font-medium text-ink">Kutt i utgifter</label>
+                    <span className="rounded-md bg-rust/10 px-2.5 py-1 text-sm font-bold text-rust">
                       -{scenarioCutPct}%
                     </span>
                   </div>
@@ -1325,9 +1300,9 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                     step={5}
                     value={scenarioCutPct}
                     onChange={(e) => setScenarioCutPct(Number(e.target.value))}
-                    className="w-full accent-[#B24736]"
+                    className="w-full accent-rust"
                   />
-                  <div className="mt-1.5 flex justify-between text-xs text-[#858A80]">
+                  <div className="mt-1.5 flex justify-between text-xs text-muted">
                     <span>0%</span>
                     <span>-{formatKr(Math.round(totalExpenses * scenarioCutPct / 100))}/mnd</span>
                     <span>50%</span>
@@ -1336,7 +1311,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
                 <button
                   onClick={() => { setScenarioSalary(0); setScenarioExtra(0); setScenarioCutPct(0); }}
-                  className="w-full rounded-xl border border-[#171916]/15 py-2.5 text-sm font-medium text-[#73786E] transition hover:bg-[#F8F7F2] hover:text-[#41463E]"
+                  className="w-full rounded-md border border-rule py-2.5 text-sm font-medium text-muted transition hover:bg-panel hover:text-ink"
                 >
                   Nullstill scenario
                 </button>
@@ -1344,19 +1319,19 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
               {/* Results */}
               <div className="space-y-4">
-                <div className="rounded-2xl border border-[#52654B]/25 bg-[#52654B]/10 p-6">
-                  <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[#52654B]">Nytt scenario</h3>
+                <div className="rounded-md border border-ink/25 bg-sage p-6">
+                  <h3 className="mb-4 text-sm font-semibold tracking-wide text-ink">Nytt scenario</h3>
                   <div className="space-y-3">
                     {[
-                      { label: "Månedsinntekt", current: data.monthlyIncome, next: Math.round(scenIncome), color: "#52654B" },
-                      { label: "Månedlige utgifter", current: totalExpenses, next: Math.round(Math.max(0, scenExpenses)), color: "#B24736" },
-                      { label: "Månedlig overskudd / underskudd", current: savings, next: Math.round(scenSavings), color: scenSavings < 0 ? "#B24736" : "#52654B" },
+                      { label: "Månedsinntekt", current: data.monthlyIncome, next: Math.round(scenIncome), color: "#203E32" },
+                      { label: "Månedlige utgifter", current: totalExpenses, next: Math.round(Math.max(0, scenExpenses)), color: "#984029" },
+                      { label: "Månedlig overskudd / underskudd", current: savings, next: Math.round(scenSavings), color: scenSavings < 0 ? "#984029" : "#203E32" },
                     ].map((row) => (
-                      <div key={row.label} className="flex items-center justify-between text-sm">
-                        <span className="text-[#60665C]">{row.label}</span>
+                      <div key={row.label} className="projection">
+                        <span className="text-muted">{row.label}</span>
                         <div className="flex items-center gap-3">
-                          <span className="text-[#73786E] line-through">{formatKr(row.current)}</span>
-                          <span className="font-bold" style={{ color: row.color }}>{formatKr(row.next)}</span>
+                          <span className="text-muted"><span className="sr-only">Nå </span>{formatKr(row.current)}</span>
+                          <span className="font-bold" style={{ color: row.color }}><span aria-hidden="true">→ </span><span className="sr-only">Scenario </span>{formatKr(row.next)}</span>
                         </div>
                       </div>
                     ))}
@@ -1364,33 +1339,33 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl border border-[#171916]/10 bg-white/60 p-4 text-center">
-                    <div className="text-xs text-[#73786E]">Årlig overskudd / underskudd (nå)</div>
-                    <div className="mt-1 text-xl font-bold text-[#41463E]">{formatKr(currentSavingsYear)}</div>
+                  <div className="rounded-md border border-rule bg-panel p-4 text-center">
+                    <div className="text-xs text-muted">Årlig overskudd / underskudd (nå)</div>
+                    <div className="mt-1 text-xl font-bold text-ink">{formatKr(currentSavingsYear)}</div>
                   </div>
-                  <div className="rounded-2xl border border-[#52654B]/25 bg-[#52654B]/10 p-4 text-center">
-                    <div className="text-xs text-[#52654B]">Årlig overskudd / underskudd (scenario)</div>
-                    <div className={`mt-1 text-xl font-bold ${scenSavingsYear < 0 ? "text-[#B24736]" : "text-[#52654B]"}`}>{formatKr(Math.round(scenSavingsYear))}</div>
+                  <div className="rounded-md border border-ink/25 bg-sage p-4 text-center">
+                    <div className="text-xs text-ink">Årlig overskudd / underskudd (scenario)</div>
+                    <div className={`mt-1 text-xl font-bold ${scenSavingsYear < 0 ? "text-rust" : "text-ink"}`}>{formatKr(Math.round(scenSavingsYear))}</div>
                   </div>
                 </div>
 
                 <div
-                  className={`rounded-2xl p-5 text-center ${
+                  className={`rounded-md p-5 text-center ${
                     scenDiff > 0
-                      ? "border border-[#52654B]/25 bg-[#52654B]/10"
-                      : "border border-[#171916]/10 bg-white/60"
+                      ? "border border-ink/25 bg-sage"
+                      : "border border-rule bg-panel"
                   }`}
                 >
-                  <div className="text-sm text-[#60665C]">Endring i årlig saldo</div>
+                  <div className="text-sm text-muted">Endring i årlig saldo</div>
                   <div
                     className={`mt-1 text-3xl font-black tracking-tight ${
-                      scenDiff > 0 ? "text-[#52654B]" : scenDiff < 0 ? "text-[#B24736]" : "text-[#60665C]"
+                      scenDiff > 0 ? "text-ink" : scenDiff < 0 ? "text-rust" : "text-muted"
                     }`}
                   >
                     {scenDiff > 0 ? "+" : ""}{formatKr(Math.round(scenDiff))}
                   </div>
                   {scenDiff > 0 && (
-                    <div className="mt-2 text-xs text-[#52654B]">
+                    <div className="mt-2 text-xs text-ink">
                       Over 10 år uten avkastning: {formatKr(Math.round(scenDiff * 10))} ekstra
                     </div>
                   )}
@@ -1398,11 +1373,11 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
                 {/* Goal projection */}
                 {data.savingsGoals.length > 0 && (
-                  <div className="rounded-2xl border border-[#171916]/10 bg-white/60 p-5">
-                    <h4 className="mb-1 text-xs font-semibold uppercase tracking-wider text-[#73786E]">
+                  <div className="rounded-md border border-rule bg-panel p-5">
+                    <h4 className="mb-1 text-xs font-semibold tracking-wide text-muted">
                       Hvis hele overskuddet går til ett mål
                     </h4>
-                    <p className="mb-3 text-xs leading-5 text-[#73786E]">Omtrentlig tid per mål, uten å fordele sparingen mellom flere mål.</p>
+                    <p className="mb-3 text-xs leading-5 text-muted">Omtrentlig tid per mål, uten å fordele sparingen mellom flere mål.</p>
                     {data.savingsGoals.slice(0, 3).map((g) => {
                       const remaining = Math.max(g.target - g.saved, 0);
                       const currentMonths = monthsToGoal(g, savings);
@@ -1410,17 +1385,17 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                       const diff = currentMonths !== null && scenMonths !== null ? currentMonths - scenMonths : null;
                       return (
                         <div key={g.id} className="mb-3 flex items-center justify-between text-sm last:mb-0">
-                          <span className="flex items-center gap-2 text-[#60665C]">
+                          <span className="flex items-center gap-2 text-muted">
                             <span>{g.icon}</span> {g.name}
                           </span>
                           {remaining === 0 ? (
-                            <span className="font-semibold text-[#52654B]">Fullført</span>
+                            <span className="font-semibold text-ink">Fullført</span>
                           ) : diff !== null && diff > 0 ? (
-                            <span className="font-semibold text-[#52654B]">{diff} mnd raskere</span>
+                            <span className="font-semibold text-ink">{diff} mnd raskere</span>
                           ) : scenMonths !== null ? (
-                            <span className="text-[#73786E]">om {scenMonths} mnd</span>
+                            <span className="text-muted">om {scenMonths} mnd</span>
                           ) : (
-                            <span className="text-[#858A80]">—</span>
+                            <span className="text-muted">—</span>
                           )}
                         </div>
                       );
@@ -1431,7 +1406,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* ── Modals ── */}
 
@@ -1472,13 +1447,13 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
           title="Bekreft sletting"
           onClose={() => setDeleteConfirm(null)}
         >
-          <p className="mb-6 text-[#60665C]">
+          <p className="mb-6 text-muted">
             Er du sikker på at du vil slette dette? Handlingen kan ikke angres.
           </p>
           <div className="flex gap-3">
             <button
               onClick={() => setDeleteConfirm(null)}
-              className="flex-1 rounded-xl border border-[#171916]/15 py-3 text-sm font-semibold text-[#60665C] transition hover:bg-[#F8F7F2]"
+              className="flex-1 rounded-md border border-rule py-3 text-sm font-semibold text-muted transition hover:bg-panel"
             >
               Avbryt
             </button>
@@ -1490,7 +1465,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                   deleteExpense(deleteConfirm);
                 }
               }}
-              className="flex-1 rounded-xl bg-red-600 py-3 text-sm font-semibold text-white transition hover:bg-red-500"
+              className="flex-1 rounded-md bg-rust py-3 text-sm font-semibold text-paper transition hover:bg-[#702917]"
             >
               Slett
             </button>
@@ -1498,7 +1473,5 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
         </Modal>
       )}
     </div>
-    <PlatformNav />
-    </>
   );
 }
