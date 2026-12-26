@@ -22,7 +22,8 @@ export default function WorldQuiz() {
   const completed=useRef(false);
   const offered=useRef(new Set<string>());
   const [paceRound,setPaceRound]=useState<PaceRound|null>(null);
-  const missStats=parseStored<MissStats | null>(useStoredValue("william-quiz-misses-v1"), {}) ?? {};
+  const rawMissStats=useStoredValue("william-quiz-misses-v1");
+  const missStats=useMemo(()=>parseStored<MissStats | null>(rawMissStats,{}) ?? {},[rawMissStats]);
   const [dailyEligible,setDailyEligible]=useState(false);
   const [dailyPending,setDailyPending]=useState(false);
   const [dailyNotice,setDailyNotice]=useState("");

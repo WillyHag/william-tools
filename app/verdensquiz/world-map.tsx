@@ -140,7 +140,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
       const y=pointY-((pointY-current.y)/current.height)*height;
       return {x:Math.max(0,Math.min(1000-width,x)),y:Math.max(0,Math.min(500-height,y)),width,height};
     });
-  },[baseView]);
+  },[baseView,setView]);
   function beginPan(event:PointerEvent<SVGSVGElement>) {
     if(event.pointerType==="mouse" && event.button!==0)return;
     event.currentTarget.setPointerCapture(event.pointerId);

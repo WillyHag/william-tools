@@ -37,11 +37,11 @@ test("preview and production indexing policies use the production canonical", ()
   try {
     for (const environment of ["preview", "production"]) {
       process.env.VERCEL_ENV = environment;
-      const module = new Module(filename);
-      module._compile(ts.transpileModule(readFileSync(filename, "utf8"), {
+      const environmentModule = new Module(filename);
+      environmentModule._compile(ts.transpileModule(readFileSync(filename, "utf8"), {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
       }).outputText, filename);
-      const metadata = module.exports.pageMetadata("Eksempel", "Beskrivelse", "/journal");
+      const metadata = environmentModule.exports.pageMetadata("Eksempel", "Beskrivelse", "/journal");
       assert.equal(metadata.robots.index, environment === "production");
       assert.ok(!metadata.alternates.canonical.includes("vercel.app"));
     }
