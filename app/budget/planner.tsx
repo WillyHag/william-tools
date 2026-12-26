@@ -791,7 +791,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
       {/* ── Header ── */}
       <header className="sticky top-0 z-40 border-b border-[#171916]/10 bg-[#F2F0E9]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-4 sm:px-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#52654B] to-[#45563F] text-lg font-black shadow-lg shadow-[#52654B]/15">
               W

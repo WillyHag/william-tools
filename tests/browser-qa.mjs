@@ -37,6 +37,7 @@ try {
       : { entries: [] } });
   });
   await context.route("**/countries-50m.json", route => route.fulfill({
+    headers: { "access-control-allow-origin": "*" },
     json: { transform: { scale: [1,1], translate: [0,0] },
       arcs: [[[0,0],[10,0],[0,10],[-10,0],[0,-10]]],
       objects: { countries: { geometries: [{ type: "Polygon", properties: { name: "Norway" }, arcs: [[0]] }] } } },
