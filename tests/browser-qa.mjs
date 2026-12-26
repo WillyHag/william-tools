@@ -47,13 +47,19 @@ try {
     for (const path of ["/", "/budget", "/valgkompass", "/verdensquiz", "/verdensquiz/toppliste"]) {
       await page.goto(origin + path);
       await visible(page.locator("h1"));
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + " horizontal overflow");
+      if (path === "/budget") await visible(button(/Inntekt/));
+      const layout = await page.evaluate(() => ({
+        width: innerWidth, scroll: document.documentElement.scrollWidth,
+        overflow: [...document.querySelectorAll("body *")].map(el => ({tag:el.tagName, cls:el.getAttribute("class"), right:Math.round(el.getBoundingClientRect().right)}))
+          .filter(el => el.right > innerWidth + 1).slice(0, 12),
+      }));
+      assert.ok(layout.scroll <= layout.width, path + " horizontal overflow " + JSON.stringify(layout));
     }
   }
   await page.goto(origin + "/budget");
   await visible(button(/Inntekt/));
   assert.equal(JSON.parse(await storage()).monthlyIncome, 15000);
-  await visible(page.getByText(/underskudd/i).first());
+  await visible(page.getByText(/høyere enn inntekten per måned/i));
   await button(/Inntekt/).click();
   await page.getByPlaceholder("Månedsinntekt").fill("0");
   await button("OK").click();
