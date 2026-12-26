@@ -1,3 +1,4 @@
+import { pageMetadata, seo } from "./lib/seo";
 import type { Metadata } from "next";
 import { DM_Sans, DM_Mono } from "next/font/google";
 import "./globals.css";
@@ -15,11 +16,8 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  title: {
-    default: "William Hagen · Verktøy",
-    template: "%s · William Hagen",
-  },
-  description: "Nyttige verktøy, små eksperimenter og litt lek laget av William Hagen.",
+  ...pageMetadata(seo.defaultTitle, seo.defaultDescription, "/"),
+  metadataBase: new URL(seo.base),
 };
 
 export default function RootLayout({
@@ -29,7 +27,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="no"
+      lang="nb"
       className={`${dmSans.variable} ${dmMono.variable} h-full`}
     >
       {/* antialiased fjernet — håndteres av globals.css */}

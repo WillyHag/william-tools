@@ -1,0 +1,30 @@
+name: Phase 2 checks
+on:
+  push:
+    branches: [improvement/phase-2-quick-wins]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ESLint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+      - name: TypeScript
+        if: ${{ !cancelled() }}
+        run: npx --no-install next typegen && npx --no-install tsc --noEmit
+      - name: Budget and SEO tests
+        if: ${{ !cancelled() }}
+        run: node --test tests/*.test.mjs
+      - name: Production build
+        if: ${{ !cancelled() }}
+        run: npm run build
