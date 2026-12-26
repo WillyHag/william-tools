@@ -26,5 +26,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: node --test tests/*.test.mjs
       - name: Production build
+        id: build
         if: ${{ !cancelled() }}
         run: npm run build
+      - name: Verify rendered SEO
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          npm run start -- --port 3100 > /tmp/next-start.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3100/ > /dev/null; then break; fi
+            sleep 2
+          done
+          node scripts/verify-seo.mjs
