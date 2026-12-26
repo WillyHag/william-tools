@@ -39,3 +39,16 @@ jobs:
             sleep 2
           done
           node scripts/verify-seo.mjs
+
+      - name: Browser regression tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" --no-save --no-package-lock --ignore-scripts playwright@1.55.0
+          npm run start -- --port 3101 > /tmp/next-browser.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3101/ > /dev/null; then break; fi
+            sleep 2
+          done
+          TEST_ORIGIN="http://localhost:3101" PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" node tests/browser-qa.mjs

@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
+  headless: true,
+  args: ["--no-sandbox"],
+});
+const origin = process.env.TEST_ORIGIN || "http://localhost:3100";
+const budget = {
+  monthlyIncome: 15000,
+  expenses: [{ id: "e1", name: "Testleie", amount: 18000, category: "Bolig", date: "2026-12-01", recurring: true }],
+  savingsGoals: [{ id: "g1", name: "Testmål", target: 12000, saved: 2000, deadline: "2027-01-26", icon: "✈️" }],
+};
+const context = await browser.newContext();
+const page = await context.newPage();
+const visible = async locator => { await locator.waitFor({ state: "visible" }); };
+const button = name => page.getByRole("button", { name });
+const storage = () => page.evaluate(() => localStorage.getItem("budget-v2"));
+
+try {
+  await context.addInitScript(value => {
+    if (!sessionStorage.getItem("qa-seeded")) {
+      localStorage.setItem("budget-v2", JSON.stringify(value));
+      sessionStorage.setItem("qa-seeded", "1");
+    }
+  }, budget);
+  // All leaderboard traffic is intercepted. No test scores leave the browser.
+  await context.route("**/api/leaderboard**", async route => {
+    const request = route.request();
+    const body = request.method() === "POST" ? request.postDataJSON() : null;
+    await route.fulfill({ json: body?.action === "daily-start"
+      ? { eligible: true, attemptToken: "synthetic-token" }
+      : { entries: [] } });
+  });
+  await context.route("**/countries-50m.json", route => route.fulfill({
+    json: { transform: { scale: [1,1], translate: [0,0] },
+      arcs: [[[0,0],[10,0],[0,10],[-10,0],[0,-10]]],
+      objects: { countries: { geometries: [{ type: "Polygon", properties: { name: "Norway" }, arcs: [[0]] }] } } },
+  }));
+
+  for (const width of [375, 430, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["/", "/budget", "/valgkompass", "/verdensquiz", "/verdensquiz/toppliste"]) {
+      await page.goto(origin + path);
+      await visible(page.locator("h1"));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + " horizontal overflow");
+    }
+  }
+  await page.goto(origin + "/budget");
+  await visible(button(/Inntekt/));
+  assert.equal(JSON.parse(await storage()).monthlyIncome, 15000);
+  await visible(page.getByText(/underskudd/i).first());
+  await button(/Inntekt/).click();
+  await page.getByPlaceholder("Månedsinntekt").fill("0");
+  await button("OK").click();
+  assert.equal(JSON.parse(await storage()).monthlyIncome, 0);
+  await page.reload();
+  await visible(button(/Inntekt/));
+  assert.equal(JSON.parse(await storage()).monthlyIncome, 0);
+
+  const downloadPromise = page.waitForEvent("download");
+  await button("Eksporter budsjett (JSON)").click();
+  const download = await downloadPromise;
+  const backup = await readFile(await download.path(), "utf8");
+  assert.equal(JSON.parse(backup).monthlyIncome, 0);
+  const file = page.locator('input[type="file"]');
+  const upload = text => file.setInputFiles({ name: "test.json", mimeType: "application/json", buffer: Buffer.from(text) });
+  const before = await storage();
+  const confirmUpload = async (content, accept) => {
+    const dialog = page.waitForEvent("dialog").then(d => accept ? d.accept() : d.dismiss());
+    await upload(content);
+    await dialog;
+  };
+  await confirmUpload(JSON.stringify(budget), false);
+  assert.equal(await storage(), before, "cancelled import must not overwrite");
+  await upload("{broken");
+  await visible(page.getByRole("alert"));
+  assert.equal(await storage(), before, "invalid import must not overwrite");
+  await confirmUpload(backup, true);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("budget-v2")).monthlyIncome === 0);
+  await confirmUpload(JSON.stringify(budget), true);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("budget-v2")).monthlyIncome === 15000);
+  await page.getByRole("tab", { name: /Mål/ }).click();
+  await visible(page.getByText("Testmål").first());
+  await page.getByRole("tab", { name: /Scenario/ }).click();
+  await page.getByLabel("Kutt i utgifter i prosent").press("ArrowRight");
+  await visible(page.getByText("Scenarioanalyse"));
+
+  // Corruption is preserved until the user explicitly replaces it.
+  await page.evaluate(() => localStorage.setItem("budget-v2", "{broken"));
+  await page.reload();
+  await visible(page.getByRole("alert"));
+  assert.equal(await storage(), "{broken");
+  const blocked = await browser.newContext();
+  await blocked.addInitScript(value => {
+    localStorage.setItem("budget-v2", JSON.stringify(value));
+    Storage.prototype.setItem = () => { throw new Error("quota"); };
+  }, budget);
+  const blockedPage = await blocked.newPage();
+  await blockedPage.goto(origin + "/budget");
+  await blockedPage.getByRole("button", { name: /Inntekt/ }).click();
+  await blockedPage.getByPlaceholder("Månedsinntekt").fill("20000");
+  await blockedPage.getByRole("button", { name: "OK" }).click();
+  await visible(blockedPage.getByRole("alert"));
+  assert.equal(await blockedPage.evaluate(() => JSON.parse(localStorage.getItem("budget-v2")).monthlyIncome), 15000);
+  await blocked.close();
+
+  await page.goto(origin + "/verdensquiz");
+  await visible(button(/Start quizzen/));
+  await button("English").click();
+  assert.equal(await button("English").getAttribute("aria-pressed"), "true");
+  await button(/Bytt til lys modus/).click();
+  await button("Asia").click();
+  await button(/Start quizzen/).click();
+  const answer = page.getByRole("searchbox", { name: "Skriv et land" });
+  await answer.fill("Japan");
+  await answer.fill("Japan");
+  await visible(page.getByText(/already in|allerede med/));
+  await button("Pause").click();
+  await visible(button("Fortsett runden"));
+  await button("Fortsett runden").click();
+  await button("Avslutt runden").click();
+  await visible(button(/Øv på de/));
+  await button(/Øv på de/).click();
+  await visible(page.getByText("Se landene før du starter"));
+  await button(/Start quizzen/).click();
+  await button("Avslutt runden").click();
+  await button(/Finn landet på kartet/).click();
+  await button(/Start quizzen/).click();
+  await visible(button("Pause"));
+  await button("Pause").click();
+  await button("Fortsett runden").click();
+  await button("Avslutt runden").click();
+  await button(/Skriv land/).click();
+  await button("Dagens utfordring").click();
+  await button(/Start quizzen/).click();
+  await visible(page.getByText(/Første forsøk|Øvingsforsøk/));
+  await button("Avslutt runden").click();
+  await button(/Én runde til/).click();
+  await visible(button("Pause"));
+  await button("Avslutt runden").click();
+  await page.goto(origin + "/verdensquiz/toppliste");
+  await visible(page.getByText(/Ingen resultater på denne lista/));
+  await button("Verden").click();
+  await visible(page.getByRole("heading", { name: "Hele verden" }));
+  const timed = await context.newPage();
+  await timed.clock.install();
+  await timed.goto(origin + "/verdensquiz");
+  await timed.getByRole("button", { name: /Start quizzen/ }).click();
+  await timed.getByRole("searchbox", { name: "Skriv et land" }).fill("Norge");
+  await timed.clock.fastForward(901000);
+  await visible(timed.getByRole("button", { name: /Én runde til/ }));
+  await timed.close();
+  console.log("Browser QA passed with isolated storage and mocked leaderboard");
+} finally {
+  await context.close();
+  await browser.close();
+}
