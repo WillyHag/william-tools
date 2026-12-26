@@ -131,8 +131,8 @@ try {
   await visible(button("Fortsett runden"));
   await button("Fortsett runden").click();
   await button("Avslutt runden").click();
-  await visible(button(/Øv på de/));
-  await button(/Øv på de/).click();
+  await visible(button(/du manglet/));
+  await button(/du manglet/).click();
   await visible(page.getByText("Se landene før du starter"));
   await button(/Start quizzen/).click();
   await button("Avslutt runden").click();
