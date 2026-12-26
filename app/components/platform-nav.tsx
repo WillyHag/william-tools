@@ -1,13 +1,43 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useStoredValue, writeStored } from "../lib/browser-store";
+import { MobileMenu } from "./mobile-menu";
+
+const links = [
+  ["/", "Alle verktøy"],
+  ["/budget", "Budsjett"],
+  ["/valgkompass", "Valgkompass"],
+  ["/verdensquiz", "Land for land"],
+  ["/verdensquiz/toppliste", "Toppliste"],
+];
+
 export default function PlatformNav() {
+  const path = usePathname();
+  const dark = useStoredValue("william-world-quiz-theme") === "dark";
+  const game = path.startsWith("/verdensquiz");
+  const items = links.filter(([url]) => game || url !== "/verdensquiz/toppliste")
+    .map(([url, label]) => <Link href={url} key={url} aria-current={path === url ? "page" : undefined}>{label}</Link>);
+
   return (
-    <footer className="border-t border-[#171916]/20 bg-[#F2F0E9] px-5 py-6 text-[#344432]">
-      <nav aria-label="William Hagen og andre verktøy" className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <a className="font-semibold focus-visible:outline-2 focus-visible:outline-offset-4" href="https://www.williamhagen.no">wh· William Hagen</a>
-        <a className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4" href="https://www.williamhagen.no/verktoy">Alle verktøy</a>
-        <a className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4" href="/budget">Budsjettplanlegger</a>
-        <a className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4" href="/valgkompass">Valgkompass</a>
-        <a className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4" href="/verdensquiz">Land for land</a>
-      </nav>
-    </footer>
+    <header className="mast wrap">
+      <a className="logo" href="https://www.williamhagen.no" aria-label="wh· – William Hagen, hjem">wh<b>·</b></a>
+      <nav className="nav" aria-label="Verktøy">{items}</nav>
+      {game && <>
+        <Link className="shortcut" href={path === "/verdensquiz" ? "/verdensquiz/toppliste" : "/verdensquiz"}>
+          {path === "/verdensquiz" ? "Toppliste" : "Spill quizzen"}
+        </Link>
+        <button className="theme-switch" type="button" aria-label={dark ? "Bytt til lys modus" : "Bytt til mørk modus"}
+          onClick={() => writeStored("william-world-quiz-theme", dark ? "light" : "dark")}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6">
+            {dark ? <><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></> :
+              <path d="M21 14A9.4 9.4 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/>}
+          </svg>
+          {dark ? "Lys" : "Mørk"}
+        </button>
+      </>}
+      <MobileMenu>{items}</MobileMenu>
+    </header>
   );
 }
