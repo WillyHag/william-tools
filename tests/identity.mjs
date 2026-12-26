@@ -21,7 +21,13 @@ async function fresh(width, height) {
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: "nb-NO" });
   page.setDefaultTimeout(8000);
   page.on("pageerror", error => errors.push(error.message));
-  await page.route("**/api/leaderboard**", route => route.fulfill({ json: { entries } }));
+  await page.route("**/api/leaderboard**", route => {
+    if (route.request().method() === "POST") {
+      assert.equal(route.request().postDataJSON().action, "daily-start");
+      return route.fulfill({ json: { eligible: true, attemptToken: "synthetic" } });
+    }
+    return route.fulfill({ json: { entries } });
+  });
   await page.route("**/countries-50m.json", route => route.fulfill({
     path: require.resolve("world-atlas/countries-50m.json"),
     contentType: "application/json", headers: { "access-control-allow-origin": "*" },
@@ -104,7 +110,7 @@ async function views(width, height) {
     const style = getComputedStyle(el);
     return [style.color, style.backgroundColor];
   });
-  assert.notEqual(...colors);
+  assert.notEqual(colors[0], colors[1]);
   await capture(page, 8);
   assert.equal(await page.evaluate(() => localStorage.getItem("william-world-quiz-best-v2-World-count")), "5");
   await page.goto(origin + "/verdensquiz/toppliste");
@@ -186,6 +192,10 @@ async function budget() {
 async function interactions() {
   const page = await fresh(375,812);
   await page.goto(origin + "/valgkompass");
+  await page.locator(".menu summary").click();
+  await page.locator(".menu a").first().focus();
+  await page.keyboard.press("Escape");
+  assert.ok(await page.locator(".menu summary").evaluate(el => document.activeElement === el && !el.parentElement.open));
   const result = page.getByRole("status");
   await result.filter({hasText:"Det står likt"}).waitFor();
   await page.locator(".criterion select").nth(1).selectOption("5");
@@ -226,6 +236,33 @@ async function interactions() {
   await button(page,"Fortsett runden").click();
   await page.getByRole("timer").waitFor();
   await button(page,"Avslutt runden").click();
+
+  await button(page, /Finn landet på kartet/).click();
+  await button(page, /Start quizzen/).click();
+  const target = await page.locator(".hud [aria-live] strong").innerText();
+  const wrong = target === "Brasil" ? "Japan" : "Brasil";
+  await map.getByRole("button", { name: wrong, exact: true }).first().press("Enter");
+  await page.getByText(/−2 sek · du valgte/).waitFor();
+  await button(page, "Hopp over").click();
+  await button(page, "Avslutt runden").click();
+
+  // Discover today's countries from the same isolated game's review, without
+  // duplicating the selection algorithm or submitting a leaderboard result.
+  await button(page, /Skriv land/).click();
+  await button(page, "Dagens utfordring").click();
+  await button(page, /Start quizzen/).click();
+  await page.getByText(/Første forsøk/).waitFor();
+  await button(page, "Avslutt runden").click();
+  const daily = button(page, /vis på kartet/);
+  assert.equal(await daily.count(), 30);
+  const country = await daily.first().innerText();
+  await button(page, /Én runde til/).click();
+  await page.getByText(/Første forsøk/).waitFor();
+  await page.getByRole("searchbox").fill(country);
+  await page.locator(".hud strong").first().filter({hasText:/^1$/}).waitFor();
+  await button(page, "Avslutt runden").click();
+  await page.locator(".challenge").filter({hasText:"1 dag på rad"}).waitFor();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("william-world-quiz-daily-streak-v1")).streak), 1);
   await page.goto(origin + "/verdensquiz/toppliste");
   await page.locator("tbody").waitFor();
   await scan(page,"dark-rankings");
@@ -233,7 +270,7 @@ async function interactions() {
   await button(page,"Verden").click();
   await page.getByRole("alert").filter({hasText:"Testfeil"}).waitFor();
   await page.close();
-  console.log("Verified weighting, tie, empty state, theme, pan, zoom, pause and leaderboard failure");
+  console.log("Verified weighting, tie, empty state, theme, pan, zoom, pause, map penalties, daily streak and leaderboard failure");
 }
 try {
   for (const [width,height] of sizes) await views(width,height);

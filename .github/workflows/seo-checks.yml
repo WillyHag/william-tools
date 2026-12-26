@@ -63,30 +63,6 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused "$TEST_ORIGIN/" > /dev/null
           node tests/identity.mjs
-      - name: Review isolated localhost screenshots for this design pass
-        if: ${{ !cancelled() && github.head_ref == 'feat/phase-2-6-tools-visual-identity' && steps.build.outcome == 'success' }}
-        run: |
-          node - <<'JS'
-          const fs = require("node:fs"), sharp = require("sharp");
-          const dir = "/tmp/checks/";
-          function send(id, data) {
-            for (const chunk of data.toString("base64").match(/.{1,6000}/g)) console.log("capture-"+id, chunk);
-          }
-          (async () => {
-            for (const width of [390,1440,320,375,430,768,1024,1920]) {
-              const w = width <= 430 ? 156 : 258;
-              const parts = [];
-              for (let i=0;i<10;i++) {
-                const id = i+"-"+width;
-                const file=dir+id+".webp";
-                if (!fs.existsSync(file)) continue;
-                if ([390,1440].includes(width)) send(id,fs.readFileSync(file));
-                else parts.push({input:await sharp(file).resize(w).png().toBuffer(),left:(i%5)*(w+3),top:Math.floor(i/5)*350});
-              }
-              if(parts.length) send("sheet-"+width, await sharp({create:{width:5*(w+3),height:700,channels:3,background:"#c5c9b5"}}).composite(parts).webp().toBuffer());
-            }
-          })();
-          JS
       - name: Lighthouse on local production build
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
