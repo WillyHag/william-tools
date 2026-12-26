@@ -1,52 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import {
+  CATEGORIES, STORAGE_KEY, budgetTotals, exportBudget, formatKr, goalProgress,
+  monthsToGoal, parseBudget, parseKrInput, readBudget, saveBudget, scenarioTotals,
+  type BudgetData, type Category, type Expense, type SavingsGoal, type Snapshot,
+} from "./budget-core";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-type Category =
-  | "Bolig"
-  | "Mat"
-  | "Transport"
-  | "Underholdning"
-  | "Helse"
-  | "Klær"
-  | "Abonnementer"
-  | "Annet";
-
-interface Expense {
-  id: string;
-  name: string;
-  amount: number;
-  category: Category;
-  date: string;
-    recurring?: boolean;
-}
-
-interface SavingsGoal {
-  id: string;
-  name: string;
-  target: number;
-  saved: number;
-  deadline: string;
-  icon: string;
-}
-
-interface BudgetData {
-  monthlyIncome: number;
-  expenses: Expense[];
-  savingsGoals: SavingsGoal[];
-}
 
 type Tab = "dashboard" | "budsjett" | "mål" | "scenario";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
-const CATEGORIES: Category[] = [
-  "Bolig", "Mat", "Transport", "Underholdning",
-  "Helse", "Klær", "Abonnementer", "Annet",
-];
 
 const CATEGORY_COLORS: Record<Category, string> = {
   Bolig: "#52654B",
@@ -84,17 +50,6 @@ const DEFAULT_DATA: BudgetData = {
 
 function uid(): string {
   return Math.random().toString(36).slice(2, 10);
-}
-
-function formatKr(n: number): string {
-  return n.toLocaleString("nb-NO", { maximumFractionDigits: 0 }) + " kr";
-}
-
-function parseKrInput(value: string): number | null {
-  const normalized = value.trim().replace(/[\s\u00a0]/g, "").replace(/\.(?=\d{3}(?:\D|$))/g, "").replace(",", ".");
-  if (!/^\d+(?:\.\d+)?$/.test(normalized)) return null;
-  const amount = Number(normalized);
-  return Number.isFinite(amount) ? amount : null;
 }
 
 function formatDate(value: string): string {
@@ -476,7 +431,7 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
 
 // ─── Insights ─────────────────────────────────────────────────────────────────
 
-function generateInsights(data: BudgetData): { icon: string; text: string; type: "good" | "warn" | "info" }[] {
+function generateInsights(data: BudgetData, today: string | null): { icon: string; text: string; type: "good" | "warn" | "info" }[] {
   const totalExp = data.expenses.reduce((s, e) => s + e.amount, 0);
   const savings = data.monthlyIncome - totalExp;
   const savingsRate = data.monthlyIncome > 0 ? (savings / data.monthlyIncome) * 100 : 0;
@@ -484,7 +439,9 @@ function generateInsights(data: BudgetData): { icon: string; text: string; type:
 
   // Show the calculation without presenting a general savings target as a rule.
   if (data.monthlyIncome <= 0) {
-    insights.push({ icon: "ℹ️", text: "Legg inn månedsinntekten din for å beregne spareraten.", type: "info" });
+    insights.push({ icon: "ℹ️", text: savings < 0
+      ? `Med registrert inntekt er det et månedlig underskudd på ${formatKr(Math.abs(savings))}. Spareraten kan ikke beregnes uten inntekt.`
+      : "Legg inn månedsinntekten din for å beregne spareraten.", type: "info" });
   } else if (savings < 0) {
     insights.push({ icon: "↗", text: `De registrerte utgiftene er ${formatKr(Math.abs(savings))} høyere enn inntekten per måned.`, type: "warn" });
   } else {
@@ -515,18 +472,16 @@ function generateInsights(data: BudgetData): { icon: string; text: string; type:
   }
 
   // Goals progress
-  const closeGoals = data.savingsGoals.filter((g) => {
-    if (!g.deadline) return false;
-    const daysLeft = (new Date(g.deadline).getTime() - Date.now()) / 86400000;
-    const pct = g.target > 0 ? g.saved / g.target : 0;
-    return daysLeft > 0 && daysLeft < 180 && pct < 0.8;
-  });
-  if (closeGoals.length > 0) {
-    const g = closeGoals[0];
-    const remaining = g.target - g.saved;
-    const days = Math.ceil((new Date(g.deadline).getTime() - Date.now()) / 86400000);
-    const monthly = (remaining / days) * 30;
-    insights.push({ icon: "⏳", text: `«${g.name}» mangler ${formatKr(remaining)} – du trenger ${formatKr(Math.round(monthly))}/mnd for å nå fristen.`, type: "warn" });
+  const closeGoal = today ? data.savingsGoals.find((g) => {
+    const progress = goalProgress(g, today);
+    return !progress.complete && progress.daysLeft !== null && progress.daysLeft >= 0 &&
+      progress.daysLeft < 180 && progress.percent < 80;
+  }) : undefined;
+  if (closeGoal && today) {
+    const progress = goalProgress(closeGoal, today);
+    if (progress.monthlyNeeded !== null) {
+      insights.push({ icon: "⏳", text: `«${closeGoal.name}» mangler ${formatKr(progress.remaining)}. Du trenger omtrent ${formatKr(progress.monthlyNeeded)}/mnd for å nå fristen.`, type: "warn" });
+    }
   }
 
   // Entertainment
@@ -601,43 +556,142 @@ export default function BudgetPage() {
   const [filterCat, setFilterCat] = useState<Category | "Alle">("Alle");
   const [sortBy, setSortBy] = useState<"amount" | "date" | "name">("amount");
 
-  // ── Persistence ───────────────────────────────────────────────────────────
+  // Storage is read once after mounting. Never write on initial load.
+  const dataRef = useRef(data);
+  const snapshotRef = useRef<Snapshot>({ kind: "unavailable" });
+  const blockedRef = useRef(true);
+  const [storageBlocked, setStorageBlocked] = useState(true);
+  const [storageWarning, setStorageWarning] = useState("");
+  const importRef = useRef<HTMLInputElement>(null);
+  const accessStorage = () => window.localStorage;
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    // The clock is read only after mount to keep the server and initial client render in sync.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    const snapshot = readBudget(() => window.localStorage);
+    snapshotRef.current = snapshot;
+    blockedRef.current = snapshot.kind === "invalid" || snapshot.kind === "unavailable";
+    setStorageBlocked(blockedRef.current);
+    if (snapshot.kind === "valid") {
+      dataRef.current = snapshot.data;
+      setData(snapshot.data);
+    } else if (snapshot.kind === "invalid") {
+      setStorageWarning("Det lagrede budsjettet kunne ikke leses. Det er bevart i nettleseren. Automatisk lagring er stanset.");
+    } else if (snapshot.kind === "unavailable") {
+      setStorageWarning("Nettleserlagringen er utilgjengelig. Endringer lagres foreløpig bare i denne fanen.");
+    }
     setCurrentTime(Date.now());
-  }, []);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem("budget-v2");
-      if (raw) {
-        const parsed = JSON.parse(raw) as BudgetData;
-        // Browser storage is only available after mount; hydrate the saved budget once.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setData(parsed);
-      }
-    } catch {
-      // ignore
-    }
     setLoaded(true);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+      blockedRef.current = true;
+      setStorageBlocked(true);
+      setStorageWarning("Budsjettet i nettleseren er endret i en annen fane. Automatisk lagring er stanset. Last inn lagret budsjett eller bruk sikkerhetskopi.");
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  const updateBudget = useCallback((update: (previous: BudgetData) => BudgetData) => {
+    const next = update(dataRef.current);
+    dataRef.current = next;
+    setData(next);
+    if (blockedRef.current) return;
+    const result = saveBudget(() => window.localStorage, snapshotRef.current, next);
+    if (result.kind === "saved") {
+      snapshotRef.current = result.snapshot;
+      setStorageWarning("");
+    } else {
+      blockedRef.current = true;
+      setStorageBlocked(true);
+      setStorageWarning(result.kind === "conflict"
+        ? "Det lagrede budsjettet er endret eller kan ikke erstattes automatisk. Endringene finnes bare i denne fanen."
+        : "Kunne ikke lagre budsjettet i nettleseren. Endringene finnes bare i denne fanen. Eksporter en sikkerhetskopi før du lukker den.");
+    }
   }, []);
 
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem("budget-v2", JSON.stringify(data));
-    } catch {
-      // ignore
+  const loadStored = () => {
+    const snapshot = readBudget(accessStorage);
+    if (snapshot.kind !== "valid") {
+      setStorageWarning(snapshot.kind === "invalid"
+        ? "Det lagrede budsjettet er ugyldig. Du kan eksportere rådata eller importere en gyldig sikkerhetskopi."
+        : snapshot.kind === "empty" ? "Det finnes ikke noe lagret budsjett i nettleseren."
+        : "Nettleserlagringen er fortsatt utilgjengelig.");
+      return;
     }
-  }, [data, loaded]);
+    if (!window.confirm("Vil du erstatte innholdet i denne fanen med budsjettet som er lagret i nettleseren?")) return;
+    snapshotRef.current = snapshot;
+    blockedRef.current = false;
+    setStorageBlocked(false);
+    dataRef.current = snapshot.data;
+    setData(snapshot.data);
+    setStorageWarning("");
+  };
+
+  const retrySave = () => {
+    const current = readBudget(accessStorage);
+    const previous = snapshotRef.current;
+    const unchanged = current.kind !== "unavailable" && previous.kind !== "unavailable" && current.raw === previous.raw;
+    const emptyAfterUnavailable = previous.kind === "unavailable" && current.kind === "empty";
+    if (!((unchanged && (current.kind === "valid" || current.kind === "empty")) || emptyAfterUnavailable)) {
+      setStorageWarning("Lagret innhold kan være endret eller ugyldig. Last inn lagret budsjett eller importer en sikkerhetskopi før du erstatter det.");
+      return;
+    }
+    const result = saveBudget(accessStorage, current, dataRef.current);
+    if (result.kind === "saved") {
+      snapshotRef.current = result.snapshot;
+      blockedRef.current = false;
+      setStorageBlocked(false);
+      setStorageWarning("");
+    } else {
+      setStorageWarning("Kunne fortsatt ikke lagre. Eksporter en sikkerhetskopi før du lukker fanen.");
+    }
+  };
+
+  const downloadJson = (text: string, name: string) => {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const replaceBudget = (next: BudgetData, confirmation: string) => {
+    const current = readBudget(accessStorage);
+    if (current.kind === "unavailable") {
+      setStorageWarning("Kan ikke erstatte lagret budsjett mens nettleserlagringen er utilgjengelig.");
+      return;
+    }
+    if (!window.confirm(confirmation)) return;
+    const result = saveBudget(accessStorage, current, next, true);
+    if (result.kind !== "saved") {
+      setStorageWarning("Kunne ikke erstatte budsjettet. Eksisterende data er bevart. Prøv igjen eller eksporter en sikkerhetskopi.");
+      return;
+    }
+    snapshotRef.current = result.snapshot;
+    blockedRef.current = false;
+    setStorageBlocked(false);
+    dataRef.current = next;
+    setData(next);
+    setStorageWarning("");
+  };
+
+  const importBackup = async (file: File) => {
+    try {
+      const next = parseBudget(await file.text());
+      if (!next) {
+        setStorageWarning("Filen har ugyldig JSON eller en ugyldig budsjettstruktur. Ingen data ble erstattet.");
+        return;
+      }
+      replaceBudget(next, "Vil du erstatte både budsjettet i denne fanen og eventuelle lagrede data med den importerte sikkerhetskopien?");
+    } catch {
+      setStorageWarning("Kunne ikke lese sikkerhetskopien. Ingen data ble erstattet.");
+    }
+  };
 
   // ── Derived values ────────────────────────────────────────────────────────
-
-  const totalExpenses = data.expenses.reduce((s, e) => s + e.amount, 0);
-  const savings = data.monthlyIncome - totalExpenses;
-  const savingsRate = data.monthlyIncome > 0 ? (savings / data.monthlyIncome) * 100 : 0;
+  const { expenses: totalExpenses, balance: savings, savingsRate } = budgetTotals(data);
 
   const byCat: Partial<Record<Category, number>> = {};
   data.expenses.forEach((e) => { byCat[e.category] = (byCat[e.category] ?? 0) + e.amount; });
@@ -647,15 +701,16 @@ export default function BudgetPage() {
     color: CATEGORY_COLORS[cat as Category],
   })).sort((a, b) => b.value - a.value);
 
-  const insights = generateInsights(data);
+  const now = currentTime === null ? null : new Date(currentTime);
+  const today = now ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` : null;
+  const insights = generateInsights(data, today);
 
   // Scenario
-  const scenIncome = data.monthlyIncome * (1 + scenarioSalary / 100);
-  const scenExpenses = totalExpenses * (1 - scenarioCutPct / 100);
-  const scenSavings = scenIncome - scenExpenses + scenarioExtra;
-  const scenSavingsYear = scenSavings * 12;
-  const currentSavingsYear = savings * 12;
-  const scenDiff = scenSavingsYear - currentSavingsYear;
+  const {
+    income: scenIncome, expenses: scenExpenses, balance: scenSavings,
+    annualBalance: scenSavingsYear, currentAnnualBalance: currentSavingsYear,
+    annualDifference: scenDiff,
+  } = scenarioTotals(data, scenarioSalary, scenarioExtra, scenarioCutPct);
 
   // Filtered / sorted expenses
   const visibleExpenses = data.expenses
@@ -669,35 +724,35 @@ export default function BudgetPage() {
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const addExpense = useCallback((e: Expense) => {
-    setData((d) => ({ ...d, expenses: [...d.expenses, e] }));
-  }, []);
+    updateBudget((d) => ({ ...d, expenses: [...d.expenses, e] }));
+  }, [updateBudget]);
 
   const updateExpense = useCallback((e: Expense) => {
-    setData((d) => ({ ...d, expenses: d.expenses.map((x) => x.id === e.id ? e : x) }));
-  }, []);
+    updateBudget((d) => ({ ...d, expenses: d.expenses.map((x) => x.id === e.id ? e : x) }));
+  }, [updateBudget]);
 
   const deleteExpense = useCallback((id: string) => {
-    setData((d) => ({ ...d, expenses: d.expenses.filter((e) => e.id !== id) }));
+    updateBudget((d) => ({ ...d, expenses: d.expenses.filter((e) => e.id !== id) }));
     setDeleteConfirm(null);
-  }, []);
+  }, [updateBudget]);
 
   const addGoal = useCallback((g: SavingsGoal) => {
-    setData((d) => ({ ...d, savingsGoals: [...d.savingsGoals, g] }));
-  }, []);
+    updateBudget((d) => ({ ...d, savingsGoals: [...d.savingsGoals, g] }));
+  }, [updateBudget]);
 
   const updateGoal = useCallback((g: SavingsGoal) => {
-    setData((d) => ({ ...d, savingsGoals: d.savingsGoals.map((x) => x.id === g.id ? g : x) }));
-  }, []);
+    updateBudget((d) => ({ ...d, savingsGoals: d.savingsGoals.map((x) => x.id === g.id ? g : x) }));
+  }, [updateBudget]);
 
   const deleteGoal = useCallback((id: string) => {
-    setData((d) => ({ ...d, savingsGoals: d.savingsGoals.filter((g) => g.id !== id) }));
+    updateBudget((d) => ({ ...d, savingsGoals: d.savingsGoals.filter((g) => g.id !== id) }));
     setDeleteConfirm(null);
-  }, []);
+  }, [updateBudget]);
 
   const saveIncome = () => {
     const v = parseKrInput(incomeInput);
     if (v === null) return;
-    setData((d) => ({ ...d, monthlyIncome: v }));
+    updateBudget((d) => ({ ...d, monthlyIncome: v }));
     setEditingIncome(false);
   };
 
@@ -791,8 +846,44 @@ export default function BudgetPage() {
           ← Verktøykassa
         </Link>
         <aside className="mb-7 rounded-2xl border border-[#171916]/15 bg-white/60 px-5 py-4 text-sm leading-6 text-[#41463E]" aria-label="Om tallene og lagringen">
-          <p><strong className="font-semibold text-[#171916]">Eksempeldata:</strong> Inntekt, utgifter og sparemål er kun eksempler. Bytt dem ut med dine egne tall.</p>
-          <p className="mt-1 text-xs text-[#60665C]">Endringene lagres lokalt i nettleseren på denne enheten.</p>
+          <p>Startbudsjettet inneholder eksempeldata. Du kan redigere tallene eller importere en sikkerhetskopi.</p>
+          <p className="mt-1 text-xs text-[#60665C]">Budsjettet lagres lokalt i nettleseren på denne enheten.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={() => downloadJson(exportBudget(dataRef.current), "budsjett.json")} className="rounded-lg border border-[#52654B]/40 px-3 py-2 font-medium text-[#344432]">Eksporter budsjett (JSON)</button>
+            <button onClick={() => importRef.current?.click()} className="rounded-lg border border-[#52654B]/40 px-3 py-2 font-medium text-[#344432]">Importer sikkerhetskopi</button>
+            <input ref={importRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void importBackup(file);
+            }} />
+          </div>
+          {storageWarning && (
+            <div role="alert" className="mt-3 rounded-xl border border-[#B24736]/35 bg-[#B24736]/10 p-3 text-[#792E23]">
+              <p>{storageWarning}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {storageBlocked && <>
+                  <button onClick={retrySave} className="rounded-lg border border-current px-3 py-1.5">Prøv å lagre igjen</button>
+                  <button onClick={loadStored} className="rounded-lg border border-current px-3 py-1.5">Last inn lagret budsjett</button>
+                </>}
+                {storageBlocked && (
+                  <>
+                    <button onClick={() => {
+                      const snapshot = readBudget(accessStorage);
+                      if (snapshot.kind === "valid" || snapshot.kind === "invalid") {
+                        downloadJson(snapshot.raw, "budsjett-original.txt");
+                      } else {
+                        setStorageWarning("Det finnes ingen tilgjengelige rådata å eksportere.");
+                      }
+                    }} className="rounded-lg border border-current px-3 py-1.5">Eksporter lagrede rådata</button>
+                    <button onClick={() => replaceBudget(
+                      { monthlyIncome: 0, expenses: [], savingsGoals: [] },
+                      "Vil du erstatte både budsjettet i denne fanen og alle lagrede data med et tomt budsjett? Dette kan ikke angres."
+                    )} className="rounded-lg border border-current px-3 py-1.5">Start med tomt budsjett</button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </aside>
 
         {/* ═══════════════════════════════ DASHBOARD ═══════════════════════════════ */}
@@ -825,9 +916,9 @@ export default function BudgetPage() {
               <StatCard
                 icon="📈"
                 label="Sparerate"
-                value={data.monthlyIncome > 0 ? `${savingsRate.toLocaleString("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}
+                value={savingsRate !== null ? `${savingsRate.toLocaleString("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}
                 sub="av registrert inntekt"
-                color={savingsRate >= 0 ? "#52654B" : "#B24736"}
+                color={savingsRate === null || savingsRate >= 0 ? "#52654B" : "#B24736"}
               />
             </div>
 
@@ -992,7 +1083,7 @@ export default function BudgetPage() {
                   <div className="text-right">
                     <div className="font-bold text-[#171916]">{formatKr(e.amount)}</div>
                     <div className="text-xs text-[#73786E]">
-                      {totalExpenses > 0 ? ((e.amount / totalExpenses) * 100).toFixed(1) : 0}%
+                      {totalExpenses > 0 ? ((e.amount / totalExpenses) * 100).toLocaleString("nb-NO", { maximumFractionDigits: 1 }) : 0}%
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
@@ -1047,15 +1138,11 @@ export default function BudgetPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {data.savingsGoals.map((g) => {
-                const pct = g.target > 0 ? Math.min(Math.max((g.saved / g.target) * 100, 0), 100) : 0;
-                const remaining = Math.max(g.target - g.saved, 0);
-                const daysLeft = g.deadline && currentTime !== null
-                  ? Math.ceil((new Date(g.deadline).getTime() - currentTime) / 86400000)
-                  : null;
-                const monthsLeft = daysLeft !== null ? daysLeft / 30 : null;
-                const monthlyNeeded =
-                  monthsLeft && monthsLeft > 0 ? remaining / monthsLeft : null;
-                const isComplete = pct >= 100;
+                const progress = goalProgress(g, today ?? "1970-01-01");
+                const pct = progress.percent;
+                const daysLeft = today ? progress.daysLeft : null;
+                const monthlyNeeded = today ? progress.monthlyNeeded : null;
+                const isComplete = progress.complete;
 
                 return (
                   <div
@@ -1073,7 +1160,7 @@ export default function BudgetPage() {
                           <div className="font-semibold text-[#171916]">{g.name}</div>
                           {g.deadline && (
                             <div className={`text-xs ${daysLeft && daysLeft < 60 ? "text-[#855B1D]" : "text-[#73786E]"}`}>
-                              {daysLeft !== null && daysLeft > 0
+                              {isComplete ? "Målet er fullført" : daysLeft === 0 ? "Fristen er i dag" : daysLeft !== null && daysLeft > 0
                                 ? `${daysLeft} dager igjen`
                                 : daysLeft !== null && daysLeft <= 0
                                 ? "Fristen er passert"
@@ -1103,7 +1190,7 @@ export default function BudgetPage() {
                     {/* Progress */}
                     <div className="mb-3">
                       <div className="mb-1.5 flex items-center justify-between text-sm">
-                        <span className="font-bold" style={{ color: isComplete ? "#52654B" : "#52654B" }}>
+                        <span className="font-bold" style={{ color: "#52654B" }}>
                           {formatKr(g.saved)}
                         </span>
                         <span className="text-[#73786E]">av {formatKr(g.target)}</span>
@@ -1129,7 +1216,7 @@ export default function BudgetPage() {
                           color: isComplete ? "#52654B" : "#52654B",
                         }}
                       >
-                        {isComplete ? "✓ Fullført!" : `${pct.toFixed(1)}% fullført`}
+                        {isComplete ? "✓ Fullført!" : `${pct.toLocaleString("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% fullført`}
                       </span>
                       {!isComplete && monthlyNeeded && (
                         <span className="text-[#73786E]">
@@ -1170,6 +1257,7 @@ export default function BudgetPage() {
                     </span>
                   </div>
                   <input
+                    aria-label="Lønnsøkning i prosent"
                     type="range"
                     min={0}
                     max={50}
@@ -1188,12 +1276,13 @@ export default function BudgetPage() {
                 {/* Extra savings */}
                 <div>
                   <div className="mb-3 flex items-center justify-between">
-                    <label className="text-sm font-medium text-[#41463E]">Ekstra månedssparing</label>
+                    <label className="text-sm font-medium text-[#41463E]">Ekstra nettoinntekt</label>
                     <span className="rounded-lg bg-[#52654B]/10 px-2.5 py-1 text-sm font-bold text-[#52654B]">
                       {formatKr(scenarioExtra)}
                     </span>
                   </div>
                   <input
+                    aria-label="Ekstra nettoinntekt per måned"
                     type="range"
                     min={0}
                     max={15000}
@@ -1206,7 +1295,7 @@ export default function BudgetPage() {
                     <span>0 kr</span>
                     <span>15 000 kr</span>
                   </div>
-                  <p className="mt-2 text-xs leading-5 text-[#73786E]">Legges til sparingen i scenariet uten å endre utgiftspostene.</p>
+                  <p className="mt-2 text-xs leading-5 text-[#73786E]">Forutsetter ekstra inntekt hver måned. Hele overskuddet kan spares når utgiftene er trukket fra.</p>
                 </div>
 
                 {/* Cut expenses */}
@@ -1218,6 +1307,7 @@ export default function BudgetPage() {
                     </span>
                   </div>
                   <input
+                    aria-label="Kutt i utgifter i prosent"
                     type="range"
                     min={0}
                     max={50}
@@ -1249,7 +1339,7 @@ export default function BudgetPage() {
                     {[
                       { label: "Månedsinntekt", current: data.monthlyIncome, next: Math.round(scenIncome), color: "#52654B" },
                       { label: "Månedlige utgifter", current: totalExpenses, next: Math.round(Math.max(0, scenExpenses)), color: "#B24736" },
-                      { label: "Månedlig sparing", current: savings, next: Math.round(scenSavings), color: "#52654B" },
+                      { label: "Månedlig overskudd / underskudd", current: savings, next: Math.round(scenSavings), color: scenSavings < 0 ? "#B24736" : "#52654B" },
                     ].map((row) => (
                       <div key={row.label} className="flex items-center justify-between text-sm">
                         <span className="text-[#60665C]">{row.label}</span>
@@ -1264,12 +1354,12 @@ export default function BudgetPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-2xl border border-[#171916]/10 bg-white/60 p-4 text-center">
-                    <div className="text-xs text-[#73786E]">Årlig sparing (nå)</div>
+                    <div className="text-xs text-[#73786E]">Årlig overskudd / underskudd (nå)</div>
                     <div className="mt-1 text-xl font-bold text-[#41463E]">{formatKr(currentSavingsYear)}</div>
                   </div>
                   <div className="rounded-2xl border border-[#52654B]/25 bg-[#52654B]/10 p-4 text-center">
-                    <div className="text-xs text-[#52654B]">Årlig sparing (scenario)</div>
-                    <div className="mt-1 text-xl font-bold text-[#52654B]">{formatKr(Math.round(scenSavingsYear))}</div>
+                    <div className="text-xs text-[#52654B]">Årlig overskudd / underskudd (scenario)</div>
+                    <div className={`mt-1 text-xl font-bold ${scenSavingsYear < 0 ? "text-[#B24736]" : "text-[#52654B]"}`}>{formatKr(Math.round(scenSavingsYear))}</div>
                   </div>
                 </div>
 
@@ -1280,7 +1370,7 @@ export default function BudgetPage() {
                       : "border border-[#171916]/10 bg-white/60"
                   }`}
                 >
-                  <div className="text-sm text-[#60665C]">Endring i årlig sparing</div>
+                  <div className="text-sm text-[#60665C]">Endring i årlig saldo</div>
                   <div
                     className={`mt-1 text-3xl font-black tracking-tight ${
                       scenDiff > 0 ? "text-[#52654B]" : scenDiff < 0 ? "text-[#B24736]" : "text-[#60665C]"
@@ -1304,8 +1394,8 @@ export default function BudgetPage() {
                     <p className="mb-3 text-xs leading-5 text-[#73786E]">Omtrentlig tid per mål, uten å fordele sparingen mellom flere mål.</p>
                     {data.savingsGoals.slice(0, 3).map((g) => {
                       const remaining = Math.max(g.target - g.saved, 0);
-                      const currentMonths = remaining === 0 ? 0 : savings > 0 ? Math.ceil(remaining / savings) : null;
-                      const scenMonths = remaining === 0 ? 0 : scenSavings > 0 ? Math.ceil(remaining / scenSavings) : null;
+                      const currentMonths = monthsToGoal(g, savings);
+                      const scenMonths = monthsToGoal(g, scenSavings);
                       const diff = currentMonths !== null && scenMonths !== null ? currentMonths - scenMonths : null;
                       return (
                         <div key={g.id} className="mb-3 flex items-center justify-between text-sm last:mb-0">
