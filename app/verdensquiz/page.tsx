@@ -1,7 +1,6 @@
 import { pageMetadata, canonical, breadcrumbs } from "../lib/seo";
 import StructuredData from "../components/structured-data";
 import ToolIntro from "../components/tool-intro";
-import type { Metadata } from "next";
 import PlatformNav from "../components/platform-nav";
 import WorldQuiz from "./world-quiz";
 
