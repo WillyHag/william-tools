@@ -1,0 +1,93 @@
+@keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
+@keyframes milestone-pop { 0% { opacity: 0; transform: scale(.65) translateY(3px); } 65% { transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes score-pop { 0% { transform: scale(.82); color: var(--rust); } 100% { transform: scale(1); } }
+@keyframes target-arrive { from { opacity: .5; transform: translateY(5px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes country-reveal { 0% { filter: brightness(.7); } 55% { filter: brightness(2.1); } 100% { filter: brightness(1.15); } }
+@keyframes confetti-fall { 0% { opacity: 0; transform: translateY(-12px) rotate(0deg); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(190px) rotate(520deg); } }
+.atlas { font-variant-numeric: tabular-nums; }
+.atlas button, .atlas input { border-radius: 5px; }
+.atlas button { min-height: 40px; }
+.atlas input { font-size: 1rem; border-color: var(--muted); }
+.atlas input::placeholder { color: var(--muted); }
+.atlas [aria-pressed=false]:hover { border-color: var(--ink); }
+.quiz { padding-block: 26px 8px; display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: 18px 5%; }
+.quiz > * { grid-column: 1/-1; min-width: 0; }
+.game-intro { grid-column: 1; align-self: center; padding: 20px 0; }
+.game-intro svg { width: clamp(75px,9vw,136px); color: #203e32; margin-bottom: 18px; transform: rotate(-9deg); }
+.game-intro h1 { font: 400 clamp(49px,5.9vw,86px)/1.05 var(--serif); letter-spacing: -.06em; }
+.game-intro h1 em { display: block; }
+.game-intro p { max-width: 36ch; color: var(--muted); margin-top: 18px; }
+.settings { grid-column: 2; background: var(--panel); border-block: 1px solid var(--ink); padding: clamp(14px,2vw,26px); }
+.challenge { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.challenge .subhead { margin-top: 4px; }
+.settings [aria-label="Språk på landnavn"] { border-radius: 5px; }
+.mode-choice, .regions { display: grid; gap: 8px; margin-top: 14px; }
+.mode-choice { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.mode-choice button { min-height: 70px; }
+.mode-choice button[aria-pressed=true] { box-shadow: inset 0 -3px var(--ink); }
+.mode-choice button span:nth-child(2) { font-size: .9rem; }
+.regions { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.regions button { font-size: .8125rem; }
+.board { scroll-margin-top: 4px; }
+.hud { box-shadow: 0 9px 16px -16px #132e24; }
+.hud [role=timer] { font-weight: 700; color: var(--rust); }
+.hud form { min-width: 0; }
+.hud button { font-size: .875rem; }
+.hud button:hover { color: var(--rust); }
+.hud [role=status][aria-atomic] { font-size: .875rem; font-weight: 700; }
+.round-summary { padding: 20px; background: var(--sage); border-block: 1px solid var(--ink); }
+.rankings { max-width: 1080px; padding-bottom: 60px; }
+.rankings nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.rankings button { flex: 1 1 auto; border: var(--divider); padding: 7px 10px; font-size: .875rem; }
+.rankings [aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.rankings section header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 32px 0 18px; }
+.rankings p { color: var(--muted); font-size: .875rem; margin-top: 6px; }
+.rankings [role=status], .rankings [role=alert] { border-block: var(--divider); background-color: var(--sage); padding: 32px 12px; margin-bottom: 18px; text-align: center; }
+.rankings [role=alert] { color: var(--rust); }
+.rankings table { width: 100%; margin-bottom: 20px; text-align: left; border-top: 1px solid var(--ink); }
+.rankings :is(th,td) { padding: 12px; border-bottom: var(--divider); }
+.rankings tbody th { overflow-wrap: anywhere; }
+.rankings thead th, .rankings td { white-space: nowrap; }
+.rankings thead th { font-size: .8125rem; color: var(--muted); font-weight: 400; }
+.rankings tr > :nth-child(n+3) { text-align: right; }
+.rankings small { font-weight: 400; color: var(--muted); margin-left: 12px; }
+.rankings td:first-child { width: 8%; color: var(--rust); }
+.rankings td:nth-child(3) { font-weight: 700; }
+.rankings tbody tr:first-child { background: var(--sage); }
+.rankings .tool-heading svg { color: #203e32; }
+@media(max-width:1000px) {
+  .quiz { display: block; padding-block: 0; }
+  .game-intro { display: flex; align-items: center; gap: 12px; }
+  .game-intro h1 { font-size: clamp(31px,8.8vw,48px); }
+  .game-intro h1 em { display: inline; }
+  .game-intro svg { width: clamp(50px,12vw,82px); flex: none; margin: 0; }
+  .game-intro p { max-width: none; margin-top: 6px; font-size: .875rem; }
+  .board { margin-top: 12px; }
+}
+@media(min-width:641px) and (max-width:1040px) {
+  .rankings nav { display: grid; grid-template-columns: repeat(5,1fr); }
+}
+@media(max-width:640px) {
+  .quiz { width: calc(100% - 30px); }
+  .board { margin-inline: -15px; }
+  .game-intro { padding-block: 14px; }
+  .game-intro p { font-size: .8125rem; }
+  .settings { padding: 12px 8px; }
+  .settings .mt-5 { margin-top: 10px; padding-top: 10px; }
+  .mode-choice, .regions { gap: 5px; margin-top: 9px; }
+  .regions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .regions button, .rankings button { font-size: .8rem; padding: 6px 2px; }
+  .mode-choice button { padding: 8px; }
+  .mode-choice button span:nth-child(2) { font-size: .8rem; }
+  .challenge .subhead { font-size: 22px; }
+  .hud [aria-label="Tempo mot personlig rekord"] { order: 4; }
+  .hud [role=timer] { margin-left: auto; }
+  .hud [aria-label="Tempo mot personlig rekord"]:not([style]) { display: none; }
+  .hud button { font-size: .8125rem; }
+  .rankings nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+  .rankings section header { margin-top: 20px; gap: 10px; }
+  .rankings section header div { flex: 1 1 180px; }
+  .rankings section header .action { padding-inline: 10px; }
+  .rankings :is(th,td) { padding: 10px 5px; font-size: .875rem; }
+  .rankings small { display: block; margin-left: 0; font-size: .75rem; }
+}
