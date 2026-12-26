@@ -43,7 +43,7 @@ jobs:
       - name: Browser regression tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          npm install --prefix "$RUNNER_TEMP/qa" --no-save --no-package-lock --ignore-scripts playwright@1.55.0
+          npm install --prefix "$RUNNER_TEMP/qa" --no-save --no-package-lock --ignore-scripts playwright@1.55.0 axe-core@4.11.0 world-atlas@2.0.2 lighthouse@13.9.1
           npm run start -- --port 3101 > /tmp/next-browser.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -52,3 +52,45 @@ jobs:
             sleep 2
           done
           TEST_ORIGIN="http://localhost:3101" PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" node tests/browser-qa.mjs
+
+      - name: Responsive application states, accessibility and interaction tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          export TEST_ORIGIN="http://localhost:3101"
+          npm run start -- --port 3101 > /tmp/next-visual.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused "$TEST_ORIGIN/" > /dev/null
+          node tests/identity.mjs
+      - name: Lighthouse on local production build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          export TEST_ORIGIN="http://localhost:3103"
+          npm run start -- --port 3103 > /tmp/next-audit.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused "$TEST_ORIGIN/" > /dev/null
+          mkdir -p /tmp/checks
+          for route in "" budget valgkompass verdensquiz verdensquiz/toppliste; do
+            "$RUNNER_TEMP/qa/node_modules/.bin/lighthouse" "$TEST_ORIGIN/$route" \
+              --quiet --chrome-flags="--headless" --only-categories=performance,accessibility,seo \
+              --output=json --output-path="/tmp/checks/lighthouse-${route##*/}.json"
+          done
+          node - <<'JS'
+          const fs = require('node:fs');
+          const dir = '/tmp/checks/';
+          for (const file of fs.readdirSync(dir).filter(name => /^lighthouse.*\.json$/.test(name))) {
+            const { categories, audits } = require(dir + file);
+            const scores = Object.values(categories).map(c => [c.title, Math.round(c.score * 100)]);
+            const metrics = ['largest-contentful-paint', 'cumulative-layout-shift', 'total-blocking-time']
+              .map(id => [id, audits[id].displayValue]);
+            console.log('Lighthouse result', file, JSON.stringify([...scores,...metrics]));
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        with:
+          name: tools-chromium
+          path: /tmp/checks/
+          retention-days: 7

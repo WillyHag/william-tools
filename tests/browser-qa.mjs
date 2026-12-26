@@ -120,6 +120,7 @@ try {
   await visible(button(/Start quizzen/));
   await button("English").click();
   assert.equal(await button("English").getAttribute("aria-pressed"), "true");
+  await button(/Bytt til mørk modus/).click();
   await button(/Bytt til lys modus/).click();
   await button("Asia").click();
   await button(/Start quizzen/).click();

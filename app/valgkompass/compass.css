@@ -1,0 +1,29 @@
+.decision { max-width: 1040px; font-variant-numeric: tabular-nums; }
+.weigh { display: grid; align-items: center; grid-template-columns: 1fr 24% 1fr; background: var(--sage); border-block: 1px solid var(--ink); padding: 16px 5%; text-align: center; }
+.weigh label { min-width: 0; font-size: .875rem; }
+.weigh input { display: block; width: 100%; font-size: clamp(16px,2vw,22px); border-bottom: var(--divider); text-align: center; padding-block: 8px; }
+.weigh strong { font: 400 clamp(30px,4vw,50px)/1.3 var(--serif); letter-spacing: -.055em; }
+.weigh label:nth-child(2) strong { color: var(--rust); }
+.weigh svg { grid-area: 1/2; width: 100%; }
+.weigh svg g { transition: transform 350ms ease; }
+.weigh p { grid-column: 1/-1; overflow-wrap: anywhere; }
+.weigh p strong { font: 700 1rem var(--sans); letter-spacing: normal; }
+.decision section { margin-top: 26px; }
+.decision section p { font-size: .875rem; color: var(--muted); margin: 8px 0 16px; }
+.criterion { display: grid; align-items: end; grid-template-columns: minmax(0,2.5fr) repeat(3,minmax(90px,1fr)) 44px; gap: 14px; padding: 10px 0; border-top: var(--divider); }
+.criterion label { min-width: 0; }
+.criterion span { display: block; font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.criterion input, .criterion select { width: 100%; border: 1px solid #788670; border-radius: 4px; padding-inline: 10px; height: 44px; background: var(--panel); }
+.criterion select { margin-top: 4px; }
+.criterion label:first-of-type select { background-color: var(--sage); }
+.criterion button { color: var(--rust); font-size: 22px; width: 44px; height: 44px; }
+.criterion button:hover { background: var(--sage); }
+.decision .action { margin-top: 10px; }
+@media(max-width:740px) {
+  .weigh { padding: 10px 3%; grid-template-columns: 1fr 19% 1fr; }
+  .weigh p { margin-top: 6px; }
+  .criterion { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; position: relative; }
+  .criterion input { grid-column: 1/-1; width: calc(100% - 46px); }
+  .criterion select { padding-inline: 6px; }
+  .criterion button { position: absolute; top: 10px; right: 0; }
+}
