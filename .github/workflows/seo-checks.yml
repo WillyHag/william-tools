@@ -1,7 +1,6 @@
 name: Phase 2 checks
 on:
-  push:
-    branches: [improvement/phase-2-quick-wins]
+  workflow_dispatch:
   pull_request:
     branches: [main]
 permissions:

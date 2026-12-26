@@ -3,7 +3,7 @@
 import PlatformNav from "../components/platform-nav";
 
 import Link from "next/link";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import {
   CATEGORIES, STORAGE_KEY, budgetTotals, exportBudget, formatKr, goalProgress,
   monthsToGoal, parseBudget, parseKrInput, readBudget, saveBudget, scenarioTotals,
@@ -532,11 +532,32 @@ function StatCard({ label, value, sub, color = "#52654B", icon }: StatCardProps)
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
+const subscribeHydration = () => () => {};
+const clientHydrated = () => true;
+const serverHydrated = () => false;
+function subscribeDay(callback: () => void) {
+  const timer = window.setInterval(callback, 60_000);
+  window.addEventListener("focus", callback);
+  return () => { window.clearInterval(timer); window.removeEventListener("focus", callback); };
+}
+const clientDay = () => {
+  const date = new Date();
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+};
+const serverDay = () => null;
+
 export default function BudgetPage() {
+  const hydrated = useSyncExternalStore(subscribeHydration, clientHydrated, serverHydrated);
+  return <BudgetPlanner key={String(hydrated)} hydrated={hydrated} />;
+}
+
+function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
+  const [initialSnapshot] = useState<Snapshot>(() => hydrated
+    ? readBudget(() => window.localStorage) : { kind: "unavailable" });
   const [tab, setTab] = useState<Tab>("dashboard");
-  const [data, setData] = useState<BudgetData>(DEFAULT_DATA);
-  const [loaded, setLoaded] = useState(false);
-  const [currentTime, setCurrentTime] = useState<number | null>(null);
+  const [data, setData] = useState<BudgetData>(() => initialSnapshot.kind === "valid" ? initialSnapshot.data : DEFAULT_DATA);
+  const loaded = hydrated;
+  const currentTime = useSyncExternalStore(subscribeDay, clientDay, serverDay);
 
   // Modals
   const [showAddExpense, setShowAddExpense] = useState(false);
@@ -560,29 +581,18 @@ export default function BudgetPage() {
 
   // Storage is read once after mounting. Never write on initial load.
   const dataRef = useRef(data);
-  const snapshotRef = useRef<Snapshot>({ kind: "unavailable" });
-  const blockedRef = useRef(true);
-  const [storageBlocked, setStorageBlocked] = useState(true);
-  const [storageWarning, setStorageWarning] = useState("");
+  const snapshotRef = useRef<Snapshot>(initialSnapshot);
+  const blockedRef = useRef(initialSnapshot.kind === "invalid" || initialSnapshot.kind === "unavailable");
+  const [storageBlocked, setStorageBlocked] = useState(initialSnapshot.kind === "invalid" || initialSnapshot.kind === "unavailable");
+  const [storageWarning, setStorageWarning] = useState(() =>
+    !hydrated ? "" : initialSnapshot.kind === "invalid"
+      ? "Det lagrede budsjettet kunne ikke leses. Det er bevart i nettleseren. Automatisk lagring er stanset."
+      : initialSnapshot.kind === "unavailable"
+        ? "Nettleserlagringen er utilgjengelig. Endringer lagres foreløpig bare i denne fanen." : "");
   const importRef = useRef<HTMLInputElement>(null);
   const accessStorage = () => window.localStorage;
 
-  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    const snapshot = readBudget(() => window.localStorage);
-    snapshotRef.current = snapshot;
-    blockedRef.current = snapshot.kind === "invalid" || snapshot.kind === "unavailable";
-    setStorageBlocked(blockedRef.current);
-    if (snapshot.kind === "valid") {
-      dataRef.current = snapshot.data;
-      setData(snapshot.data);
-    } else if (snapshot.kind === "invalid") {
-      setStorageWarning("Det lagrede budsjettet kunne ikke leses. Det er bevart i nettleseren. Automatisk lagring er stanset.");
-    } else if (snapshot.kind === "unavailable") {
-      setStorageWarning("Nettleserlagringen er utilgjengelig. Endringer lagres foreløpig bare i denne fanen.");
-    }
-    setCurrentTime(Date.now());
-    setLoaded(true);
     const onStorage = (event: StorageEvent) => {
       if (event.key !== STORAGE_KEY && event.key !== null) return;
       blockedRef.current = true;
@@ -592,7 +602,6 @@ export default function BudgetPage() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
 
   const updateBudget = useCallback((update: (previous: BudgetData) => BudgetData) => {
     const next = update(dataRef.current);
@@ -703,8 +712,7 @@ export default function BudgetPage() {
     color: CATEGORY_COLORS[cat as Category],
   })).sort((a, b) => b.value - a.value);
 
-  const now = currentTime === null ? null : new Date(currentTime);
-  const today = now ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` : null;
+  const today = currentTime === null ? null : `${Math.floor(currentTime / 10000)}-${String(Math.floor(currentTime / 100) % 100).padStart(2, "0")}-${String(currentTime % 100).padStart(2, "0")}`;
   const insights = generateInsights(data, today);
 
   // Scenario

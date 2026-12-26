@@ -9,6 +9,13 @@ for (const path of routes) {
   const response = await fetch(origin + path);
   assert.equal(response.status, 200, path);
   const html = await response.text();
+  const robotsMeta = html.match(/<meta[^>]*name="robots"[^>]*content="([^"]+)"/)?.[1] ?? "";
+  const expectNoindex = process.env.EXPECT_NOINDEX === "true" || noindex.has(path);
+  assert.equal(robotsMeta.includes("noindex"), expectNoindex, path + " indexing policy");
+  const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
+  assert.ok(title && !title.includes(" | William Hagen | "), path + " title");
+  assert.ok(!/<link[^>]*rel="canonical"[^>]*vercel\.app/.test(html), path + " preview canonical");
+
   const url = production + path;
   const canonical = html.match(/<link[^>]*rel="canonical"[^>]*>/)?.[0];
   const href = canonical?.match(/href="([^"]+)"/)?.[1];
@@ -27,6 +34,7 @@ for (const path of routes) {
   const image = await fetch(origin + (path === "/" ? "" : path) + "/opengraph-image");
   assert.equal(image.status, 200, path + " image");
   const bytes = Buffer.from(await image.arrayBuffer());
+  assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", path + " PNG");
   assert.equal(bytes.readUInt32BE(16), 1200, path + " image width");
   assert.equal(bytes.readUInt32BE(20), 630, path + " image height");
   console.log("Verified", path);

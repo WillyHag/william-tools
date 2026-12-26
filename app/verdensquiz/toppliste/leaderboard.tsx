@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useStoredValue, useUtcDay, writeStored } from "../../lib/browser-store";
 import { continents } from "../../lib/countries";
 
 type LeaderboardEntry = {
@@ -27,44 +28,30 @@ function formatDuration(value: number) {
 
 export default function LeaderboardPage() {
   const [mode, setMode] = useState("Daily");
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [dailyDate, setDailyDate] = useState("");
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState("");
+  const theme = useStoredValue("william-world-quiz-theme") === "light" ? "light" : "dark";
+  const dailyDate = useUtcDay();
+  const [result, setResult] = useState<{ mode: string; entries: LeaderboardEntry[]; notice: string } | null>(null);
   const apiMode = mode === "Daily" ? "Daily-" + dailyDate : mode;
   const activeMode = useMemo(() => modes.find((item) => item.id === mode), [mode]);
-
-  useEffect(() => setDailyDate(new Date().toISOString().slice(0, 10)), []);
-  useEffect(() => {
-    if (window.localStorage.getItem("william-world-quiz-theme") === "light") setTheme("light");
-  }, []);
+  const loading = !result || result.mode !== apiMode;
+  const entries = loading ? [] : result.entries;
+  const notice = loading ? "" : result.notice;
 
   function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    window.localStorage.setItem("william-world-quiz-theme", next);
+    writeStored("william-world-quiz-theme", theme === "dark" ? "light" : "dark");
   }
 
   useEffect(() => {
     if (mode === "Daily" && !dailyDate) return;
     const controller = new AbortController();
-    setLoading(true);
-    setNotice("");
     fetch("/api/leaderboard?mode=" + encodeURIComponent(apiMode), { signal: controller.signal })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Topplisten er ikke tilgjengelig.");
-        setEntries(data.entries as LeaderboardEntry[]);
+        if (!controller.signal.aborted) setResult({mode:apiMode, entries:data.entries as LeaderboardEntry[], notice:""});
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setEntries([]);
-          setNotice(error instanceof Error ? error.message : "Topplisten er ikke tilgjengelig.");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) setResult({mode:apiMode, entries:[], notice:error instanceof Error ? error.message : "Topplisten er ikke tilgjengelig."});
       });
     return () => controller.abort();
   }, [apiMode, dailyDate, mode]);

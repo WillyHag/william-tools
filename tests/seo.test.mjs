@@ -31,3 +31,22 @@ test("structured data safely escapes script delimiters", () => {
   assert.equal(person()["@id"], "https://www.williamhagen.no/#person");
   assert.equal(breadcrumbs([{ name: "Hjem", path: "/" }]).itemListElement[0].position, 1);
 });
+
+test("preview and production indexing policies use the production canonical", () => {
+  const previous = process.env.VERCEL_ENV;
+  try {
+    for (const environment of ["preview", "production"]) {
+      process.env.VERCEL_ENV = environment;
+      const module = new Module(filename);
+      module._compile(ts.transpileModule(readFileSync(filename, "utf8"), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+      }).outputText, filename);
+      const metadata = module.exports.pageMetadata("Eksempel", "Beskrivelse", "/journal");
+      assert.equal(metadata.robots.index, environment === "production");
+      assert.ok(!metadata.alternates.canonical.includes("vercel.app"));
+    }
+  } finally {
+    if (previous === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = previous;
+  }
+});

@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import Module, { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const ts = createRequire(import.meta.url)("typescript");
+function loadTypeScript(url) {
+  const filename = fileURLToPath(url);
+  const compiled = new Module(filename);
+  compiled._compile(ts.transpileModule(readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, filename);
+  return compiled.exports;
+}
+const { countries, continents, isInContinent } = loadTypeScript(new URL("../app/lib/countries.ts", import.meta.url));
+const { findAnswer, normalizeAnswer, elapsedSeconds } = loadTypeScript(new URL("../app/verdensquiz/quiz-core.ts", import.meta.url));
+
+test("Norwegian, English, aliases and diacritics resolve to the same country", () => {
+  assert.equal(findAnswer(countries, "Norge")?.english, "Norway");
+  assert.equal(findAnswer(countries, "norway")?.norwegian, "Norge");
+  assert.equal(findAnswer(countries, "Sor-Korea")?.english, "South Korea");
+  assert.equal(findAnswer(countries, "Turkey")?.norwegian, "Tyrkia");
+  assert.equal(normalizeAnswer("São Tomé"), "sao tome");
+  assert.equal(findAnswer(countries, "unknown"), undefined);
+  assert.equal(findAnswer(countries, ""), undefined);
+});
+
+test("country ids are unique and cross-continent selection is supported", () => {
+  assert.equal(new Set(countries.map(country => country.id)).size, countries.length);
+  const russia = findAnswer(countries, "Russia");
+  assert.ok(isInContinent(russia, "Europe"));
+  assert.ok(isInContinent(russia, "Asia"));
+  for (const continent of continents.slice(1)) {
+    assert.ok(countries.some(country => isInContinent(country, continent.id)));
+  }
+});
+
+test("elapsed time includes map penalties and respects a resumed start", () => {
+  assert.equal(elapsedSeconds(10999, 1000, 2), 11);
+  assert.equal(elapsedSeconds(11000, 1000, 0), 10);
+  assert.equal(elapsedSeconds(2000, 5000, 0), 0);
+});
