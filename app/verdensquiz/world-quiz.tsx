@@ -2,12 +2,13 @@
 
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { continents, countries, isInContinent } from "../lib/countries";
 import WorldMap from "./world-map";
+import { parseStored, readStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
 
-const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+import { normalizeAnswer as normalize, findAnswer, elapsedSeconds } from "./quiz-core";
 const labels: Record<string, string> = { "Africa": "AFRIKA", "Asia": "ASIA", "Europe": "EUROPA", "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", "Oceania": "OSEANIA" };
 type Split = { id: string; at: number };
 type PaceRound = { splits: Split[]; seconds: number };
@@ -21,37 +22,40 @@ export default function WorldQuiz() {
   const completed=useRef(false);
   const offered=useRef(new Set<string>());
   const [paceRound,setPaceRound]=useState<PaceRound|null>(null);
-  const [missStats,setMissStats]=useState<MissStats>({});
+  const rawMissStats=useStoredValue("william-quiz-misses-v1");
+  const missStats=useMemo(()=>parseStored<MissStats | null>(rawMissStats,{}) ?? {},[rawMissStats]);
   const [dailyEligible,setDailyEligible]=useState(false);
   const [dailyPending,setDailyPending]=useState(false);
   const [dailyNotice,setDailyNotice]=useState("");
   const dailyToken=useRef<string|null>(null);
   const dailyRequest=useRef(0);
+  const wrongTimer=useRef<number|null>(null);
+  useEffect(()=>()=>{if(wrongTimer.current!==null) window.clearTimeout(wrongTimer.current);},[]);
   const [selection, setSelection] = useState<string>("World");
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const theme = useStoredValue("william-world-quiz-theme") === "light" ? "light" : "dark";
   const [gameMode, setGameMode] = useState<"type" | "map">("type");
   const [mapTargetIds, setMapTargetIds] = useState<string[]>([]);
   const [wrongCountryId, setWrongCountryId] = useState<string | null>(null);
-  const [dailyDate, setDailyDate] = useState("");
+  const dailyDate = useUtcDay();
   const [practiceCountries, setPracticeCountries] = useState<typeof countries | null>(null);
   const [phase, setPhase] = useState<"ready" | "running" | "paused" | "finished">("ready");
-  const [displayLanguage, setDisplayLanguage] = useState<"no" | "en">("no");
+  const displayLanguage = useStoredValue("william-world-quiz-language") === "en" ? "en" : "no";
   const [answers, setAnswers] = useState<string[]>([]);
   const [mapReview,setMapReview]=useState<{id:string;sequence:number}|null>(null);
   const [guess, setGuess] = useState("");
   const [message, setMessage] = useState("");
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [seconds, setSeconds] = useState(0);
-  const [bestCount,setBestCount]=useState<number|null>(null);
-  const [best, setBest] = useState<number | null>(null);
-  const [bestTime, setBestTime] = useState<number | null>(null);
+
+
+
   const [newRecord, setNewRecord] = useState(false);
   const [combo, setCombo] = useState(0);
   const [milestone, setMilestone] = useState<number | null>(null);
-  const [dailyStreak, setDailyStreak] = useState(0);
+
   const [playerName, setPlayerName] = useState("");
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
-  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+
   const [leaderboardNotice, setLeaderboardNotice] = useState("");
   const [savingScore, setSavingScore] = useState(false);
   const [scoreSaved, setScoreSaved] = useState(false);
@@ -60,48 +64,16 @@ export default function WorldQuiz() {
   const elapsedBeforePause = useRef(0);
   const boardRef = useRef<HTMLElement>(null);
   const lastAnswerAt = useRef<number | null>(null);
-  const finishTimeRef = useRef<number | null>(null);
+  const [penaltySeconds,setPenaltySeconds]=useState(0);
 
-  useEffect(() => setDailyDate(new Date().toISOString().slice(0, 10)), []);
-  useEffect(() => {
-    if (!dailyDate) return;
-    try {
-      const saved = JSON.parse(window.localStorage.getItem("william-world-quiz-daily-streak-v1") || "{}") as { lastDate?: string; streak?: number };
-      setDailyStreak(saved.lastDate && [0,86400000].includes(Date.parse(dailyDate)-Date.parse(saved.lastDate)) && Number.isInteger(saved.streak) ? Math.max(0, saved.streak ?? 0) : 0);
-    } catch {
-      setDailyStreak(0);
-    }
-  }, [dailyDate]);
-  useEffect(() => {
-    if (phase !== "finished" || selection !== "Daily" || practiceCountries || !answers.length || !dailyDate) return;
-    let saved: { lastDate?: string; streak?: number } = {};
-    try {
-      saved = JSON.parse(window.localStorage.getItem("william-world-quiz-daily-streak-v1") || "{}") as { lastDate?: string; streak?: number };
-    } catch {
-      saved = {};
-    }
-    if (saved.lastDate === dailyDate) {
-      setDailyStreak(saved.streak ?? 1);
-      return;
-    }
-    const yesterdayDate = new Date(dailyDate + "T00:00:00.000Z");
-    yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
-    const nextStreak = saved.lastDate === yesterdayDate.toISOString().slice(0, 10) ? (saved.streak ?? 0) + 1 : 1;
-    window.localStorage.setItem("william-world-quiz-daily-streak-v1", JSON.stringify({ lastDate: dailyDate, streak: nextStreak }));
-    setDailyStreak(nextStreak);
-  }, [phase, selection, dailyDate, practiceCountries, answers.length]);
+  const streak = parseStored<{lastDate?: string; streak?: number}>(useStoredValue("william-world-quiz-daily-streak-v1"), {});
+  const dayDifference = dailyDate && streak.lastDate ? Date.parse(dailyDate)-Date.parse(streak.lastDate) : NaN;
+  const dailyStreak = [0,86400000].includes(dayDifference) && Number.isInteger(streak.streak) ? Math.max(0,streak.streak ?? 0) : 0;
   useEffect(() => {
     if (milestone === null) return;
     const timeout = window.setTimeout(() => setMilestone(null), 1800);
     return () => window.clearTimeout(timeout);
   }, [milestone]);
-  useEffect(() => {
-    if (window.localStorage.getItem("william-world-quiz-theme") === "light") setTheme("light");
-  }, []);
-  useEffect(() => {
-    if (window.localStorage.getItem("william-world-quiz-language") === "en") setDisplayLanguage("en");
-  }, []);
-
   const dailyCountries = useMemo(() => {
     if (!dailyDate) return [];
     const score = (value: string) => {
@@ -138,65 +110,76 @@ export default function WorldQuiz() {
   const paceDelta=paceRound?answers.length-paceRound.splits.filter(split=>split.at<=seconds*1000).length:null;
   const worstCountries=useMemo(()=>countries.filter(country=>(missStats[country.id]?.misses??0)>0)
     .sort((a,b)=>(missStats[b.id]?.misses??0)-(missStats[a.id]?.misses??0) || a.id.localeCompare(b.id)).slice(0,10),[missStats]);
+  const readNumber = (raw: string | null) => {
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  };
+  const bestCount=readNumber(useStoredValue(bestKey+"-count"));
+  const best=readNumber(useStoredValue(bestKey));
+  const bestTime=readNumber(useStoredValue(bestKey+"-time"));
+  const storedPace=useStoredValue(bestKey+"-pace");
   useEffect(()=>{
-    try{const saved=JSON.parse(localStorage.getItem("william-quiz-misses-v1")??"{}");if(saved&&typeof saved==="object")setMissStats(saved);}catch{}
-  },[]);
-  useEffect(()=>{
-    try{
-      const saved=JSON.parse(localStorage.getItem(bestKey+"-pace")??"null");
-      setPaceRound(saved && Array.isArray(saved.splits) && saved.splits.every((s:Split)=>typeof s.id==="string"&&Number.isFinite(s.at)) && Number.isFinite(saved.seconds)?saved:null);
-    }catch{setPaceRound(null);}
-  },[bestKey]);
-  useEffect(()=>{if(phase==="running" && currentMapTarget)offered.current.add(currentMapTarget.id);},[phase,currentMapTarget]);
-  function saveRoundLearning(){
+    if(phase==="running" && currentMapTarget) offered.current.add(currentMapTarget.id);
+  },[phase,currentMapTarget]);
+
+  function saveRoundLearning(finalAnswers: string[]){
     if(completed.current)return;
     completed.current=true;
     const candidates=isMapMode?activeCountries.filter(country=>offered.current.has(country.id)):activeCountries;
     if(!candidates.length)return;
-    let stats:MissStats={};
-    try{stats=JSON.parse(localStorage.getItem("william-quiz-misses-v1")??"{}")??{};}catch{}
+    const stats=parseStored<MissStats>(readStored("william-quiz-misses-v1"), {}) ?? {};
     for(const country of candidates){
       const previous=stats[country.id];
-      stats[country.id]={misses:(Number(previous?.misses)||0)+(answers.includes(country.id)&&!missedTargets.current.has(country.id)?0:1),rounds:(Number(previous?.rounds)||0)+1};
+      stats[country.id]={misses:(Number(previous?.misses)||0)+(finalAnswers.includes(country.id)&&!missedTargets.current.has(country.id)?0:1),rounds:(Number(previous?.rounds)||0)+1};
     }
-    localStorage.setItem("william-quiz-misses-v1",JSON.stringify(stats));
-    setMissStats(stats);
+    writeStored("william-quiz-misses-v1",JSON.stringify(stats));
   }
-  useEffect(()=>{
-    if(phase!=="finished")return;
-    saveRoundLearning();
-    const round={splits:[...splits.current],seconds:finishTimeRef.current??seconds};
+
+  function completeRound(finalAnswers: string[], elapsed: number) {
+    const finalSeconds=Math.min(elapsed,limit);
+    setSeconds(finalSeconds);
+    setPhase("finished");
+    saveRoundLearning(finalAnswers);
+    const score=Math.round(finalAnswers.length / Math.max(activeCountries.length,1)*100);
+    let record=false;
+    if(finalAnswers.length>(bestCount??0) && score>=(best??0)){
+      if(bestCount!==null && !isPractice) record=true;
+      writeStored(bestKey+"-count",String(finalAnswers.length));
+    }
+    if(best===null || score>best){
+      if(best!==null && !isPractice) record=true;
+      writeStored(bestKey,String(score));
+    }
+    if(score===100 && (bestTime===null || finalSeconds<bestTime)){
+      writeStored(bestKey+"-time",String(finalSeconds));
+      record=true;
+    }
+    setNewRecord(record);
+    const round={splits:[...splits.current],seconds:finalSeconds};
     if(round.splits.length && (!paceRound || round.splits.length>paceRound.splits.length ||
-      (round.splits.length===paceRound.splits.length&&round.seconds<paceRound.seconds))){
-      localStorage.setItem(bestKey+"-pace",JSON.stringify(round));
+      (round.splits.length===paceRound.splits.length && round.seconds<paceRound.seconds))){
+      writeStored(bestKey+"-pace",JSON.stringify(round));
     }
-  },[phase]); // Snapshot only once. Keep the previous record as this round's opponent.
-  const keyboardActions=useRef({phase,start:()=>{},pause:()=>{},resume:()=>{}});
-  keyboardActions.current={phase,start,pause,resume};
+    if(selection==="Daily" && !isPractice && finalAnswers.length && dailyDate && streak.lastDate!==dailyDate){
+      const next=dayDifference===86400000 ? (streak.streak??0)+1 : 1;
+      writeStored("william-world-quiz-daily-streak-v1",JSON.stringify({lastDate:dailyDate,streak:next}));
+    }
+  }
+  const onKeyboard = useEffectEvent((event: KeyboardEvent) => {
+    if(event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey)return;
+    const target=event.target as HTMLElement;
+    if(target.closest("input,textarea,select,button,a,[contenteditable=true]") && event.key!=="Escape")return;
+    if(event.key==="Escape" && (phase==="running"||phase==="paused")){
+      event.preventDefault();
+      if(phase==="running") pause(); else resume();
+    }
+    if(event.key==="Enter" && phase==="finished"){event.preventDefault();start();}
+  });
   useEffect(()=>{
-    function keys(event:KeyboardEvent){
-      if(event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey)return;
-      const target=event.target as HTMLElement;
-      if(target.closest("input,textarea,select,button,a,[contenteditable=true]") && event.key!=="Escape")return;
-      const current=keyboardActions.current;
-      if(event.key==="Escape" && (current.phase==="running"||current.phase==="paused")){
-        event.preventDefault();current.phase==="running"?current.pause():current.resume();
-      }
-      if(event.key==="Enter" && current.phase==="finished"){event.preventDefault();current.start();}
-    }
-    window.addEventListener("keydown",keys);
-    return()=>window.removeEventListener("keydown",keys);
+    const listener=(event: KeyboardEvent)=>onKeyboard(event);
+    window.addEventListener("keydown",listener);
+    return()=>window.removeEventListener("keydown",listener);
   },[]);
-
-  useEffect(() => {
-    const value = Number(window.localStorage.getItem(bestKey));
-    const time = Number(window.localStorage.getItem(bestKey + "-time"));
-    const count = Number(window.localStorage.getItem(bestKey + "-count"));
-    setBestCount(count > 0 ? count : null);
-    setBest(value > 0 ? value : null);
-    setBestTime(time > 0 ? time : null);
-  }, [bestKey]);
-
   useEffect(() => {
     if (phase === "finished" || phase === "paused") boardRef.current?.scrollIntoView({block:"start",behavior:"instant"});
   }, [phase]);
@@ -228,70 +211,46 @@ export default function WorldQuiz() {
     setMessage(countryName(currentMapTarget)+" flyttet bakerst i køen.");
   }
 
+  const [loadedMode,setLoadedMode]=useState<string|null>(null);
+  const leaderboardLoading=!isPractice && loadedMode!==leaderboardMode;
   useEffect(() => {
-    if (isPractice || !dailyDate && selection === "Daily") {
-      setLeaderboard([]);
-      setLeaderboardLoading(false);
-      return;
-    }
+    if (isPractice || !dailyDate && selection === "Daily") return;
     const controller = new AbortController();
-    setLeaderboardLoading(true);
-    setLeaderboardNotice("");
     fetch("/api/leaderboard?mode=" + encodeURIComponent(leaderboardMode), { signal: controller.signal })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Topplisten er ikke tilgjengelig.");
-        setLeaderboard(data.entries as LeaderboardEntry[]);
+        if (!controller.signal.aborted) {
+          setLeaderboard(data.entries as LeaderboardEntry[]);
+          setLeaderboardNotice("");
+          setLoadedMode(leaderboardMode);
+        }
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setLeaderboardNotice(error instanceof Error ? error.message : "Topplisten er ikke tilgjengelig.");
-      })
-      .finally(() => { if (!controller.signal.aborted) setLeaderboardLoading(false); });
+        if (!controller.signal.aborted) {
+          setLeaderboard([]);
+          setLeaderboardNotice(error instanceof Error ? error.message : "Topplisten er ikke tilgjengelig.");
+          setLoadedMode(leaderboardMode);
+        }
+      });
     return () => controller.abort();
   }, [selection, leaderboardMode, isPractice, dailyDate]);
-  useEffect(() => {
-    if (phase !== "running" || startedAt === null) return;
-    const interval = window.setInterval(() => {
-      const elapsed = Math.floor((Date.now() - startedAt) / 1000)+penalties.current;
-      setSeconds(Math.min(elapsed,limit));
-      if (lastAnswerAt.current !== null && Date.now() - lastAnswerAt.current > 8000) {
-        lastAnswerAt.current = null;
-        setCombo(0);
-      }
-      if (elapsed >= limit) setPhase("finished");
-    }, 250);
-    return () => window.clearInterval(interval);
-  }, [phase, startedAt, limit]);
 
-  useEffect(() => {
-    if (phase === "running" && answers.length === activeCountries.length) setPhase("finished");
-  }, [answers.length, activeCountries.length, phase]);
-
-  useEffect(() => {
-    if (phase === "finished") {
-      const score = Math.round((answers.length / Math.max(activeCountries.length, 1)) * 100);
-      if (answers.length > (bestCount ?? 0) && score >= (best ?? 0)) {
-        if (bestCount !== null && !isPractice) setNewRecord(true);
-        setBestCount(answers.length);
-        window.localStorage.setItem(bestKey + "-count", String(answers.length));
-      }
-      if (best === null || score > best) {
-        if (best !== null && !isPractice) setNewRecord(true);
-        setBest(score);
-        window.localStorage.setItem(bestKey, String(score));
-      }
-      if (score === 100 && startedAt !== null) {
-        const finishTime = finishTimeRef.current ?? Math.floor((Date.now() - startedAt) / 1000)+penalties.current;
-        finishTimeRef.current = finishTime;
-        setSeconds(finishTime);
-        if (bestTime === null || finishTime < bestTime) {
-          setBestTime(finishTime);
-          setNewRecord(true);
-          window.localStorage.setItem(bestKey + "-time", String(finishTime));
-        }
-      }
+  const tick = useEffectEvent(() => {
+    if (startedAt===null) return;
+    const elapsed=elapsedSeconds(Date.now(),startedAt,penalties.current);
+    if(elapsed>=limit){completeRound(answers,limit);return;}
+    setSeconds(elapsed);
+    if(lastAnswerAt.current!==null && Date.now()-lastAnswerAt.current>8000){
+      lastAnswerAt.current=null;
+      setCombo(0);
     }
-  }, [phase, answers.length, activeCountries.length, bestCount, best, bestKey, bestTime, startedAt]);
+  });
+  useEffect(() => {
+    if(phase!=="running" || startedAt===null)return;
+    const interval=window.setInterval(()=>tick(),250);
+    return()=>window.clearInterval(interval);
+  },[phase,startedAt]);
 
   function reviewCountry(id:string) {
     setMapReview(previous=>({id,sequence:(previous?.sequence??0)+1}));
@@ -300,12 +259,14 @@ export default function WorldQuiz() {
 
   function start() {
     if(dailyPending)return;
-    if(phase==="running"||phase==="paused")saveRoundLearning();
+    if(phase==="running"||phase==="paused")saveRoundLearning(answers);
     completed.current=false;
     offered.current.clear();
     missedTargets.current.clear();
     splits.current=[];
     penalties.current=0;
+    if(wrongTimer.current!==null) window.clearTimeout(wrongTimer.current);
+    wrongTimer.current=null;
     dailyToken.current=null;
     setDailyEligible(false);
     setDailyNotice("");
@@ -324,7 +285,7 @@ export default function WorldQuiz() {
         .finally(()=>{if(request===dailyRequest.current)setDailyPending(false);});
     }
     try{
-      const saved=JSON.parse(localStorage.getItem(bestKey+"-pace")??"null");
+      const saved=parseStored<PaceRound|null>(storedPace,null);
       setPaceRound(saved && Array.isArray(saved.splits)?saved:null);
     }catch{setPaceRound(null);}
     setMapReview(null);
@@ -348,7 +309,7 @@ export default function WorldQuiz() {
     setCombo(0);
     setMilestone(null);
     lastAnswerAt.current = null;
-    finishTimeRef.current = null;
+    setPenaltySeconds(0);
     setNewRecord(false);
     setPeak(0);
     setStartedAt(Date.now());
@@ -357,19 +318,18 @@ export default function WorldQuiz() {
 
   function pause() {
     if (phase !== "running" || startedAt === null) return;
-    const elapsed = Math.floor((Date.now() - startedAt) / 1000)+penalties.current;
+    const elapsed = elapsedSeconds(Date.now(),startedAt,penalties.current);
     setSeconds(Math.min(elapsed, limit));
     elapsedBeforePause.current=Date.now()-startedAt;
     resetCombo();
-    setPhase(elapsed >= limit ? "finished" : "paused");
+    if(elapsed>=limit) completeRound(answers,limit); else setPhase("paused");
   }
 
   function finishRound() {
-    if (phase === "paused") { setPhase("finished"); return; }
+    if (phase === "paused") { completeRound(answers,seconds); return; }
     if (phase !== "running") return;
-    const elapsed = startedAt === null ? seconds : Math.floor((Date.now() - startedAt) / 1000)+penalties.current;
-    setSeconds(Math.min(elapsed, limit));
-    setPhase("finished");
+    const elapsed = startedAt === null ? seconds : elapsedSeconds(Date.now(),startedAt,penalties.current);
+    completeRound(answers,elapsed);
   }
 
   function resume() {
@@ -380,13 +340,11 @@ export default function WorldQuiz() {
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    window.localStorage.setItem("william-world-quiz-theme", next);
+    writeStored("william-world-quiz-theme", next);
   }
 
   function chooseDisplayLanguage(language: "no" | "en") {
-    setDisplayLanguage(language);
-    window.localStorage.setItem("william-world-quiz-language", language);
+    writeStored("william-world-quiz-language", language);
   }
 
   async function saveScore(event: FormEvent<HTMLFormElement>) {
@@ -423,11 +381,8 @@ export default function WorldQuiz() {
 
   function acceptAnswer(country: (typeof countries)[number]) {
     const now = Date.now();
-    if (startedAt === null || now - startedAt + penalties.current*1000 >= limit * 1000) { setSeconds(limit); setPhase("finished"); return; }
-    if (answers.length + 1 === activeCountries.length) {
-      finishTimeRef.current = Math.floor((now-startedAt)/1000)+penalties.current;
-      setSeconds(finishTimeRef.current);
-    }
+    if (startedAt === null) return;
+    if (now - startedAt + penalties.current*1000 >= limit * 1000) { completeRound(answers,limit); return; }
     const nextCombo = lastAnswerAt.current !== null && now - lastAnswerAt.current <= 8000 ? combo + 1 : 1;
     lastAnswerAt.current = now;
     setCombo(nextCombo);
@@ -439,6 +394,7 @@ export default function WorldQuiz() {
     setAnswers((current) => current.includes(country.id) ? current : [...current, country.id]);
     setMessage("✓ " + countryName(country));
     setGuess("");
+    if(answers.length+1===activeCountries.length) completeRound([...answers,country.id],elapsedSeconds(now,startedAt,penalties.current));
   }
 
   function handleGuessChange(value: string) {
@@ -446,7 +402,7 @@ export default function WorldQuiz() {
     if (phase !== "running") return;
     const normalized = normalize(value);
     if (!normalized) return;
-    const match = activeCountries.find((country) => [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name) === normalized));
+    const match = findAnswer(activeCountries, normalized);
     if (!match) return;
     if (answers.includes(match.id)) {
       const canContinue = canContinueCountryName(normalized, match.id);
@@ -461,7 +417,7 @@ export default function WorldQuiz() {
     if (phase !== "running") return;
     const value = normalize(guess);
     if (!value) return;
-    const match = activeCountries.find((country) => [country.english, country.norwegian, ...(country.aliases ?? [])].some((name) => normalize(name) === value));
+    const match = findAnswer(activeCountries, value);
     if (!match) {
       setMessage("Det landet fant jeg ikke. Prøv et annet navn.");
       return;
@@ -507,11 +463,16 @@ export default function WorldQuiz() {
     resetCombo();
     missedTargets.current.add(currentMapTarget.id);
     penalties.current+=2;
-    const elapsed=Math.min(limit,Math.floor((Date.now()-(startedAt??Date.now()))/1000)+penalties.current);
+    setPenaltySeconds(penalties.current);
+    const elapsed=Math.min(limit,elapsedSeconds(Date.now(),startedAt??Date.now(),penalties.current));
     setSeconds(elapsed);
-    if(elapsed>=limit)setPhase("finished");
+    if(elapsed>=limit)completeRound(answers,limit);
     setWrongCountryId(countryId);
-    window.setTimeout(() => setWrongCountryId((current) => current === countryId ? null : current), 900);
+    if(wrongTimer.current!==null) window.clearTimeout(wrongTimer.current);
+    wrongTimer.current=window.setTimeout(() => {
+      setWrongCountryId(null);
+      wrongTimer.current=null;
+    }, 900);
     const chosenName = countryName(chosen);
     setMessage(displayLanguage === "no" ? `−2 sek · du valgte ${chosenName}. Prøv igjen.` : `−2 sec · you chose ${chosenName}. Try again.`);
   }
@@ -622,7 +583,7 @@ export default function WorldQuiz() {
               {phase === "finished" && <section role="status" className="rounded-lg border border-white/15 bg-[#101e20] p-5">
                 <p className="text-xs uppercase tracking-widest text-[#c5f06b]">{newRecord ? "Ny personlig rekord!" : percent === 100 ? "Alle land funnet!" : "Runden er over"}</p>
                 <h2 className="my-2 text-3xl font-semibold tracking-tight">{answers.length} av {activeCountries.length} land · {percent}%</h2>
-                <p className="text-sm">Tid {formatDuration(seconds)} · Beste serie {peak} · Tidsstraff {penalties.current} sek · {activeCountries.length-answers.length} igjen</p>
+                <p className="text-sm">Tid {formatDuration(seconds)} · Beste serie {peak} · Tidsstraff {penaltySeconds} sek · {activeCountries.length-answers.length} igjen</p>
                 {!isPractice && (selection!=="Daily"||dailyEligible) && <a className="mt-3 inline-block text-sm underline underline-offset-4" href="#resultat">Legg inn resultat på topplisten ↓</a>}
               </section>}
               {phase==="finished" && <p className="text-xs text-white/65">Enter starter en ny runde · Esc pauser eller fortsetter</p>}

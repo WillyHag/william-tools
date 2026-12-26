@@ -1,0 +1,190 @@
+export const CATEGORIES = [
+  "Bolig", "Mat", "Transport", "Underholdning",
+  "Helse", "Klær", "Abonnementer", "Annet",
+] as const;
+
+export type Category = typeof CATEGORIES[number];
+
+export interface Expense {
+  id: string;
+  name: string;
+  amount: number;
+  category: Category;
+  date: string;
+  recurring?: boolean;
+}
+
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  target: number;
+  saved: number;
+  deadline: string;
+  icon: string;
+}
+
+export interface BudgetData {
+  monthlyIncome: number;
+  expenses: Expense[];
+  savingsGoals: SavingsGoal[];
+}
+
+export const STORAGE_KEY = "budget-v2";
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function money(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) &&
+    value >= 0 && value <= Number.MAX_SAFE_INTEGER;
+}
+
+function nonempty(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+// Existing forms allow an empty date or deadline.
+function dateString(value: unknown): value is string {
+  if (value === "") return true;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function expense(value: unknown): value is Expense {
+  return record(value) && nonempty(value.id) && nonempty(value.name) &&
+    money(value.amount) && CATEGORIES.some((category) => category === value.category) &&
+    dateString(value.date) && (value.recurring === undefined || typeof value.recurring === "boolean");
+}
+
+function goal(value: unknown): value is SavingsGoal {
+  return record(value) && nonempty(value.id) && nonempty(value.name) &&
+    money(value.target) && value.target > 0 && money(value.saved) &&
+    dateString(value.deadline) && typeof value.icon === "string";
+}
+
+function uniqueIds(items: { id: string }[]): boolean {
+  return new Set(items.map((item) => item.id)).size === items.length;
+}
+
+export function isBudgetData(value: unknown): value is BudgetData {
+  return record(value) && money(value.monthlyIncome) &&
+    Array.isArray(value.expenses) && value.expenses.every(expense) && uniqueIds(value.expenses) &&
+    Array.isArray(value.savingsGoals) && value.savingsGoals.every(goal) && uniqueIds(value.savingsGoals);
+}
+
+export function parseBudget(raw: string): BudgetData | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return isBudgetData(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function formatKr(amount: number): string {
+  return amount.toLocaleString("nb-NO", { maximumFractionDigits: 0 }) + " kr";
+}
+
+export function parseKrInput(value: string): number | null {
+  const normalized = value.trim().replace(/[\s\u00a0]/g, "")
+    .replace(/\.(?=\d{3}(?:\D|$))/g, "").replace(",", ".");
+  if (!/^\d+(?:\.\d+)?$/.test(normalized)) return null;
+  const amount = Number(normalized);
+  return money(amount) ? amount : null;
+}
+
+export function budgetTotals(data: BudgetData) {
+  const expenses = data.expenses.reduce((sum, item) => sum + item.amount, 0);
+  const balance = data.monthlyIncome - expenses;
+  return { expenses, balance, savingsRate: data.monthlyIncome > 0 ? balance / data.monthlyIncome * 100 : null };
+}
+
+// Extra savings are funded by additional net income. Expense cuts and salary
+// increases are counted once, and a deficit remains visible as a negative balance.
+export function scenarioTotals(data: BudgetData, salaryPercent: number, extraIncome: number, cutPercent: number) {
+  const base = budgetTotals(data);
+  const income = data.monthlyIncome * (1 + salaryPercent / 100) + extraIncome;
+  const expenses = base.expenses * (1 - cutPercent / 100);
+  const balance = income - expenses;
+  return {
+    income, expenses, balance,
+    annualBalance: balance * 12,
+    currentAnnualBalance: base.balance * 12,
+    annualDifference: (balance - base.balance) * 12,
+  };
+}
+
+export function goalProgress(goal: SavingsGoal, today: string) {
+  const remaining = Math.max(goal.target - goal.saved, 0);
+  const daysLeft = goal.deadline
+    ? Math.round((Date.parse(goal.deadline + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000)
+    : null;
+  const complete = remaining === 0;
+  return {
+    remaining, complete, daysLeft,
+    percent: Math.min(100, Math.max(0, goal.saved / goal.target * 100)),
+    // A deadline today is still actionable. Past deadlines have no monthly estimate.
+    monthlyNeeded: !complete && daysLeft !== null && daysLeft >= 0
+      ? remaining / Math.max(1, daysLeft / 30) : null,
+  };
+}
+
+export function monthsToGoal(goal: SavingsGoal, monthlyBalance: number): number | null {
+  const remaining = Math.max(goal.target - goal.saved, 0);
+  return remaining === 0 ? 0 : monthlyBalance > 0 ? Math.ceil(remaining / monthlyBalance) : null;
+}
+
+export interface BudgetStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export type StorageAccess = () => BudgetStorage;
+export type Snapshot =
+  | { kind: "empty"; raw: null }
+  | { kind: "valid"; raw: string; data: BudgetData }
+  | { kind: "invalid"; raw: string }
+  | { kind: "unavailable" };
+
+export function readBudget(access: StorageAccess): Snapshot {
+  try {
+    const raw = access().getItem(STORAGE_KEY);
+    if (raw === null) return { kind: "empty", raw };
+    const data = parseBudget(raw);
+    return data ? { kind: "valid", raw, data } : { kind: "invalid", raw };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+export type SaveResult =
+  | { kind: "saved"; snapshot: Extract<Snapshot, { kind: "valid" }> }
+  | { kind: "conflict" | "unavailable" | "write-failed" | "invalid" };
+
+export function saveBudget(access: StorageAccess, expected: Snapshot, data: BudgetData, allowReplacement = false): SaveResult {
+  if (!isBudgetData(data)) return { kind: "invalid" };
+  if (expected.kind === "unavailable" || (expected.kind === "invalid" && !allowReplacement)) {
+    return { kind: "conflict" };
+  }
+  let storage: BudgetStorage;
+  try {
+    storage = access();
+    if (storage.getItem(STORAGE_KEY) !== expected.raw) return { kind: "conflict" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+  try {
+    const raw = JSON.stringify(data);
+    storage.setItem(STORAGE_KEY, raw);
+    return { kind: "saved", snapshot: { kind: "valid", raw, data } };
+  } catch {
+    return { kind: "write-failed" };
+  }
+}
+
+export function exportBudget(data: BudgetData): string {
+  if (!isBudgetData(data)) throw new Error("Ugyldig budsjett");
+  return JSON.stringify(data, null, 2);
+}

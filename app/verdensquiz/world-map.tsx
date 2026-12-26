@@ -1,6 +1,6 @@
 "use client";
-import { useCallback, useMemo, useEffect, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent, PointerEvent } from "react";
+import { useCallback, useMemo, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent, SetStateAction } from "react";
 import { countries, type Country } from "../lib/countries";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 type Geo={type:string;arcs:unknown;properties?:{name?:string}};
@@ -61,7 +61,7 @@ function pathsFrom(top:Topo):Shape[] {
   const getArc=(ref:number):Array<[number,number]>=>{const rev=ref<0, i=rev?~ref:ref;let pts=cache.get(i);if(!pts){let x=0,y=0;pts=top.arcs[i].map(([dx,dy])=>{x+=dx;y+=dy;return [x*scale[0]+translate[0],y*scale[1]+translate[1]] as [number,number]});cache.set(i,pts)}return rev?[...pts].reverse():pts};
   const lookup=new Map<string,string>();
   countries.forEach(c=>[c.english,c.norwegian,...(c.aliases??[])].forEach(n=>lookup.set(norm(n),c.id)));
-  const shapes:Shape[]=top.objects.countries.geometries.flatMap((g,index)=>{
+  const shapes:Shape[]=top.objects.countries.geometries.flatMap((g)=>{
     const name=g.properties?.name??"Land";if(name==="Antarctica"||name==="Fr. S. Antarctic Lands"||name==="N. Cyprus")return [];
     const key=norm(name), id=lookup.get(key)??lookup.get(norm(mapAliases[key]??""));
     const polys=(g.type==="Polygon"?[g.arcs]:g.arcs) as number[][][];
@@ -96,20 +96,24 @@ const portraitViews:typeof continentViews={
   Oceania:{x:733,y:174,width:267,height:236}
 };
 const MIN_MAP_WIDTH=48;
+const portraitQuery = "(max-width: 639px) and (orientation: portrait)";
+function subscribePortrait(callback: () => void) {
+  const media = window.matchMedia(portraitQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+const portraitSnapshot = () => window.matchMedia(portraitQuery).matches;
+const serverPortrait = () => false;
 const scopeNames:Record<string,{no:string;en:string}>={World:{no:"Verden",en:"World"},Africa:{no:"Afrika",en:"Africa"},Asia:{no:"Asia",en:"Asia"},Europe:{no:"Europa",en:"Europe"},"North America":{no:"Nord-Amerika",en:"North America"},"South America":{no:"Sør-Amerika",en:"South America"},Oceania:{no:"Oseania",en:"Oceania"}};
 export default function WorldMap({activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId}:{activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
   const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
-  const [view,setView]=useState(()=>continentViews[scope]??continentViews.World);
-  const [,setDragging]=useState(false);
-  const [portrait,setPortrait]=useState(false);
-  useEffect(()=>{
-    const narrow=window.matchMedia("(max-width: 639px) and (orientation: portrait)");
-    const update=()=>setPortrait(narrow.matches);
-    update();
-    narrow.addEventListener("change",update);
-    return ()=>narrow.removeEventListener("change",update);
-  },[]);
+  const portrait = useSyncExternalStore(subscribePortrait, portraitSnapshot, serverPortrait);
   const baseView=(portrait && portraitViews[scope]) || continentViews[scope] || continentViews.World;
+  const [viewState,setViewState]=useState(()=>({baseView,view:baseView}));
+  const view=viewState.baseView===baseView?viewState.view:baseView;
+  const setView=useCallback((update: SetStateAction<typeof baseView>) => {
+    setViewState(previous => ({baseView, view:typeof update==="function"?update(previous.baseView===baseView?previous.view:baseView):update}));
+  },[baseView]);
   const scopeLabel=scopeNames[scope]?.[language==="no"?"no":"en"]??scope;
   
   const borderWeight=Math.max(0.045,(portrait?1.6:0.9)*Math.pow(view.width/1000,1.18));
@@ -120,12 +124,10 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
   const lastTap=useRef<{countryId:string|null;at:number;x:number;y:number}|null>(null);
   const gestureMoved=useRef(false);
   useEffect(()=>{
-    setView(baseView);
     pointers.current.clear();
     tapCountry.current=null;
     dragOrigin.current=null;
     pinchOrigin.current=null;
-    setDragging(false);
   },[baseView]);
   useEffect(()=>{const c=new AbortController();fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",{signal:c.signal}).then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Topo>}).then(data=>{setShapes(pathsFrom(data));setStatus("ready")}).catch(()=>{if(!c.signal.aborted)setStatus("error")});return()=>c.abort()},[]);
   const zoomBy=useCallback(function zoomBy(factor:number,focusX?:number,focusY?:number) {
@@ -138,7 +140,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
       const y=pointY-((pointY-current.y)/current.height)*height;
       return {x:Math.max(0,Math.min(1000-width,x)),y:Math.max(0,Math.min(500-height,y)),width,height};
     });
-  },[baseView]);
+  },[baseView,setView]);
   function beginPan(event:PointerEvent<SVGSVGElement>) {
     if(event.pointerType==="mouse" && event.button!==0)return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -159,7 +161,6 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     } else {
       dragOrigin.current={pointerX:event.clientX,pointerY:event.clientY,x:view.x,y:view.y,width:view.width,height:view.height};
     }
-    setDragging(true);
   }
   function movePan(event:PointerEvent<SVGSVGElement>) {
     if(!pointers.current.has(event.pointerId))return;
@@ -205,7 +206,6 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
       dragOrigin.current=null;
     }
     tapCountry.current=null;
-    setDragging(pointers.current.size>0);
   }
   const svgRef=useRef<SVGSVGElement>(null);
   useEffect(()=>{
@@ -279,7 +279,7 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     const centerX=anchor?.x??((bounds?.x??0)+(bounds?.width??0)/2);
     const centerY=anchor?.y??((bounds?.y??0)+(bounds?.height??0)/2);
     setView({x:Math.max(0,Math.min(1000-width,centerX-width/2)),y:Math.max(0,Math.min(500-height,centerY-height/2)),width,height});
-  },[focusRequest,status,shapes,smallCountries,baseView]);
+  },[focusRequest,status,shapes,smallCountries,baseView,setView]);
   const reviewCountry=focusRequest?countries.find(country=>country.id===focusRequest.id):null;
   const unit=view.width/mapWidth;
   const markerRadius=4.5*unit;

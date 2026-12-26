@@ -1,0 +1,54 @@
+name: Phase 2 checks
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ESLint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+      - name: TypeScript
+        if: ${{ !cancelled() }}
+        run: npx --no-install next typegen && npx --no-install tsc --noEmit
+      - name: Budget and SEO tests
+        if: ${{ !cancelled() }}
+        run: node --test tests/*.test.mjs
+      - name: Production build
+        id: build
+        if: ${{ !cancelled() }}
+        run: npm run build
+      - name: Verify rendered SEO
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          npm run start -- --port 3100 > /tmp/next-start.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3100/ > /dev/null; then break; fi
+            sleep 2
+          done
+          node scripts/verify-seo.mjs
+
+      - name: Browser regression tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" --no-save --no-package-lock --ignore-scripts playwright@1.55.0
+          npm run start -- --port 3101 > /tmp/next-browser.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:3101/ > /dev/null; then break; fi
+            sleep 2
+          done
+          TEST_ORIGIN="http://localhost:3101" PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" node tests/browser-qa.mjs

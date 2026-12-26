@@ -1,18 +1,16 @@
 import { createHash, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { continents, countries, isInContinent } from "../../lib/countries";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const totals: Record<string, number> = {
-  World: 197,
-  Africa: 54,
-  Asia: 49,
-  Europe: 47,
-  "North America": 23,
-  "South America": 12,
-  Oceania: 14,
-  Map60: 197,
+  World: countries.length,
+  Map60: countries.length,
+  ...Object.fromEntries(continents.slice(1).map(continent => [
+    continent.id, countries.filter(country => isInContinent(country, continent.id)).length,
+  ])),
 };
 function storageMode(mode: string) {
   if (mode === "Map60") return "map-v2:Map60";
