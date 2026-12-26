@@ -11,7 +11,9 @@ for (const path of routes) {
   const html = await response.text();
   const url = production + path;
   const canonical = html.match(/<link[^>]*rel="canonical"[^>]*>/)?.[0];
-  assert.ok(canonical?.includes('href="' + url + '"'), path + " canonical");
+  const href = canonical?.match(/href="([^"]+)"/)?.[1];
+  assert.ok(href, path + " canonical missing");
+  assert.equal(new URL(href).href, new URL(url).href, path + " canonical");
   for (const tag of ["og:title", "og:description", "og:url", "og:image", "og:locale", "twitter:card"]) {
     assert.ok(html.includes(tag), path + " missing " + tag);
   }
