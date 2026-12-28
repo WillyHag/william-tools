@@ -97,6 +97,33 @@ try {
   await page.getByLabel("Kutt i utgifter i prosent").press("ArrowRight");
   await visible(page.getByText("Scenarioanalyse"));
 
+  const collision = {
+    ...budget,
+    expenses: [{ ...budget.expenses[0], id: "goal-1" }, { ...budget.expenses[0], name: "Mat", id: "1" }],
+    savingsGoals: [{ ...budget.savingsGoals[0], id: "1" }],
+  };
+  const storedBudget = async () => JSON.parse(await storage());
+  const selectTab = name => page.getByRole("tab", { name, exact: true }).click();
+  const modal = page.getByRole("dialog");
+  await confirmUpload(JSON.stringify(collision), true);
+  await selectTab("Budsjett");
+  await button("Slett Testleie").click();
+  await visible(modal.getByText(/Testleie/));
+  await modal.getByRole("button", { name: "Avbryt" }).click();
+  assert.deepEqual(await storedBudget(), collision);
+  await button("Slett Testleie").click();
+  await modal.getByRole("button", { name: "Slett" }).click();
+  await page.reload();
+  await selectTab("Mål");
+  const remaining = { ...collision, expenses: collision.expenses.slice(1) };
+  assert.deepEqual(await storedBudget(), remaining);
+  await button("Slett målet Testmål").click();
+  await modal.getByRole("button", { name: "Slett" }).click();
+  await page.reload();
+  await visible(button(/Inntekt/));
+  assert.deepEqual(await storedBudget(), { ...remaining, savingsGoals: [] });
+  console.log("B1: imported goal-1, cross-type id 1, cancel, expense and goal deletion, reload passed");
+
   // Corruption is preserved until the user explicitly replaces it.
   await page.evaluate(() => localStorage.setItem("budget-v2", "{broken"));
   await page.reload();

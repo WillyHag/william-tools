@@ -47,8 +47,14 @@ const DEFAULT_DATA: BudgetData = {
 
 // ─── Utility helpers ──────────────────────────────────────────────────────────
 
-function uid(): string {
-  return Math.random().toString(36).slice(2, 10);
+type Deletion = { kind: "expense" | "goal"; id: string; name: string };
+
+function newId(items: { id: string }[]) {
+  const base = crypto.randomUUID?.() ?? Date.now().toString(36);
+  const ids = new Set(items.map(item => item.id));
+  let id: string = base;
+  for (let i = 1; ids.has(id); i++) id = base + "-" + i;
+  return id;
 }
 
 function formatDate(value: string): string {
@@ -236,7 +242,8 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
       return;
     }
     onSave({
-      id: initial?.id ?? uid(),
+      ...initial,
+      id: initial?.id ?? "",
       name: name.trim(),
       amount: amt,
       category,
@@ -348,7 +355,8 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
       return;
     }
     onSave({
-      id: initial?.id ?? uid(),
+      ...initial,
+      id: initial?.id ?? "",
       name: name.trim(),
       target: t,
       saved: s,
@@ -564,7 +572,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [showAddGoal, setShowAddGoal] = useState(false);
   const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<Deletion | null>(null);
 
   // Scenario sliders
   const [scenarioSalary, setScenarioSalary] = useState(0);
@@ -623,6 +631,17 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     }
   }, []);
 
+  // An editor opened before a restore must never write to a replacement record.
+  function closeEditors() {
+    setEditingIncome(false);
+    setEditingGoal(null);
+    setEditingExpense(null);
+    setShowAddGoal(false);
+    setShowAddExpense(false);
+    setDeleteConfirm(null);
+    setFilterCat("Alle");
+  }
+
   const loadStored = () => {
     const snapshot = readBudget(accessStorage);
     if (snapshot.kind !== "valid") {
@@ -633,6 +652,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
       return;
     }
     if (!window.confirm("Vil du erstatte innholdet i denne fanen med budsjettet som er lagret i nettleseren?")) return;
+    closeEditors();
     snapshotRef.current = snapshot;
     blockedRef.current = false;
     setStorageBlocked(false);
@@ -686,6 +706,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     snapshotRef.current = result.snapshot;
     blockedRef.current = false;
     setStorageBlocked(false);
+    closeEditors();
     dataRef.current = next;
     setData(next);
     setStorageWarning("");
@@ -739,7 +760,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const addExpense = useCallback((e: Expense) => {
-    updateBudget((d) => ({ ...d, expenses: [...d.expenses, e] }));
+    updateBudget((d) => ({ ...d, expenses: [...d.expenses, { ...e, id: newId(d.expenses) }] }));
   }, [updateBudget]);
 
   const updateExpense = useCallback((e: Expense) => {
@@ -752,7 +773,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   }, [updateBudget]);
 
   const addGoal = useCallback((g: SavingsGoal) => {
-    updateBudget((d) => ({ ...d, savingsGoals: [...d.savingsGoals, g] }));
+    updateBudget((d) => ({ ...d, savingsGoals: [...d.savingsGoals, { ...g, id: newId(d.savingsGoals) }] }));
   }, [updateBudget]);
 
   const updateGoal = useCallback((g: SavingsGoal) => {
@@ -1103,7 +1124,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                       ✎
                     </button>
                     <button
-                      onClick={() => setDeleteConfirm(e.id)}
+                      onClick={() => setDeleteConfirm({ kind: "expense", id: e.id, name: e.name })}
                       className="rounded-md p-2 text-muted transition hover:bg-rust/10 hover:text-rust"
                       title="Slett"
                       aria-label={`Slett ${e.name}`}
@@ -1185,7 +1206,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                           ✎
                         </button>
                         <button
-                          onClick={() => setDeleteConfirm(`goal-${g.id}`)}
+                          onClick={() => setDeleteConfirm({ kind: "goal", id: g.id, name: g.name })}
                           aria-label={`Slett målet ${g.name}`}
                           className="rounded-md p-1.5 text-muted transition hover:bg-rust/10 hover:text-rust"
                         >
@@ -1467,7 +1488,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
           onClose={() => setDeleteConfirm(null)}
         >
           <p className="mb-6 text-muted">
-            Er du sikker på at du vil slette dette? Handlingen kan ikke angres.
+            Er du sikker på at du vil slette {deleteConfirm.kind === "goal" ? "sparemålet" : "utgiften"} «{deleteConfirm.name}»? Handlingen kan ikke angres.
           </p>
           <div className="flex gap-3">
             <button
@@ -1478,11 +1499,8 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
             </button>
             <button
               onClick={() => {
-                if (deleteConfirm.startsWith("goal-")) {
-                  deleteGoal(deleteConfirm.replace("goal-", ""));
-                } else {
-                  deleteExpense(deleteConfirm);
-                }
+                if (deleteConfirm.kind === "goal") deleteGoal(deleteConfirm.id);
+                else deleteExpense(deleteConfirm.id);
               }}
               className="flex-1 rounded-md bg-rust py-3 text-sm font-semibold text-paper transition hover:bg-[#702917]"
             >
