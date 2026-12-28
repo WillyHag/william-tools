@@ -12,7 +12,8 @@ const initial: Criterion[] = [
 ];
 function score(rows: Criterion[], side: "a" | "b") {
   const weights = rows.reduce((sum, row) => sum + row.weight, 0);
-  return weights ? rows.reduce((sum, row) => sum + row[side] * row.weight, 0) / weights : 0;
+  const total = rows.reduce((sum, row) => sum + row[side] * row.weight, 0);
+  return weights ? Math.round(total * 100 / weights) / 100 : 0;
 }
 export default function ValgkompassPage() {
   const [nameA, setNameA] = useState("Alternativ A");
@@ -21,7 +22,7 @@ export default function ValgkompassPage() {
   const change = (id: number, key: "name" | "weight" | "a" | "b", value: string | number) =>
     setRows((items) => items.map((row) => row.id === id ? { ...row, [key]: value } : row));
   const aScore = score(rows, "a"), bScore = score(rows, "b");
-const tie = Math.abs(aScore - bScore) < .01;
+  const tie = aScore === bScore;
   const a = nameA.trim() || "Alternativ A", b = nameB.trim() || "Alternativ B";
   const number = (score: number) => score.toLocaleString("nb-NO", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   const alternatives = [

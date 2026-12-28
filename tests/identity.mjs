@@ -207,6 +207,14 @@ async function interactions() {
   assert.match(await result.innerText(), /Legg til/);
   await button(page,/Legg til kriterium/).click();
   assert.match(await result.innerText(), /Det står likt/);
+  while (await page.locator(".criterion").count()) await button(page,/Fjern kriterium/).first().click();
+  for (let i = 0; i < 21; i++) {
+    await button(page,/Legg til kriterium/).click();
+    await page.locator(".criterion").last().locator("select").first().selectOption(i === 20 ? "1" : "5");
+  }
+  await page.locator(".criterion").last().locator("select").nth(1).selectOption("4");
+  assert.match(await result.innerText(), /leder.*0,01/s);
+  console.log("V1: 304/101 vs 303/101 displays a 0.01 lead");
   await page.goto(origin + "/verdensquiz");
   await button(page,/Bytt til mørk/).click();
   await scan(page, "dark-game");
