@@ -82,18 +82,18 @@ function pathsFrom(top:Topo, pacific = false):Shape[] {
 const continentViews: Record<string,{x:number;y:number;width:number;height:number}> = {
   World:{x:0,y:0,width:1000,height:500},
   Africa:{x:330,y:135,width:440,height:220},
-  Asia:{x:300,y:35,width:700,height:350},
-  Europe:{x:360,y:20,width:360,height:180},
+  Asia:{x:565,y:85,width:420,height:210},
+  Europe:{x:420,y:32,width:270,height:135},
   "North America":{x:0,y:10,width:500,height:250},
   "South America":{x:120,y:184,width:460,height:230},
   Oceania:{x:750,y:210,width:400,height:200},
 };
 const portraitViews:typeof continentViews={
-  Europe:{x:403,y:13,width:274,height:190},
+  Europe:{x:425,y:25,width:255,height:155},
   Africa:{x:420,y:128,width:260,height:240},
   "South America":{x:218,y:182,width:230,height:240},
   "North America":{x:30,y:4,width:380,height:286},
-  Asia:{x:515,y:8,width:485,height:355},
+  Asia:{x:570,y:80,width:410,height:245},
   Oceania:{x:775,y:205,width:355,height:215}
 };
 const MIN_MAP_WIDTH=48;
