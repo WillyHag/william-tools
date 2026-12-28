@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { mapPoint } from "./map-pointer.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
@@ -74,19 +75,7 @@ try {
     const target = countries.find(country => country.norwegian === targetName);
     assert.ok(target, targetName);
     // Find a visible point whose actual pointer hit belongs to the country.
-    const point = async (id, exclude = false) => map.evaluate((svg, { id, exclude }) => {
-      const bounds = svg.getBoundingClientRect();
-      const left = Math.max(0, bounds.left), right = Math.min(innerWidth, bounds.right);
-      const top = Math.max(0, bounds.top, document.querySelector(".hud").getBoundingClientRect().bottom);
-      const bottom = Math.min(innerHeight, bounds.bottom);
-      for (let y = top + 2; y < bottom; y += 3) {
-        for (let x = left + 2; x < right; x += 3) {
-          const hit = document.elementFromPoint(x, y)?.closest("[data-country-id]")?.getAttribute("data-country-id");
-          if (hit && (exclude ? hit !== id : hit === id)) return { x, y };
-        }
-      }
-      return null;
-    }, { id, exclude });
+    const point = (id, exclude = false) => mapPoint(map, id, exclude);
     const click = async p => mobile ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y);
     const wrong = await point(target.id, true);
     assert.ok(wrong, "visible wrong country");
