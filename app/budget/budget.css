@@ -10,7 +10,7 @@
 .planner input[type=range] { min-height: 30px; cursor: pointer; }
 .planner input:not([type=range]), .planner select { border-color: var(--muted); font-size: 1rem; max-width: 100%; min-width: 0; }
 .backups { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 0 18px; color: var(--muted); font-size: .8125rem; margin: 12px 0 18px; }
-.backups > div:first-of-type button { padding: 0; border: none; color: var(--rust); text-decoration: underline; text-underline-offset: 4px; }
+.backups > div:not([role]) button { padding: 0; border: none; color: var(--rust); text-decoration: underline; text-underline-offset: 4px; }
 .backups button:hover { color: var(--ink); }
 .backups [role=alert] { width: 100%; }
 .totals { display: grid; grid-template-columns: repeat(4,1fr); background: var(--sage); border-block: 1px solid var(--ink); }
@@ -29,7 +29,7 @@ body:has(.budget-dialog[open]) { overflow: hidden; }
   .budget-bar { flex-direction: column; align-items: start; }
   .budget-bar [role=tablist] { width: 100%; justify-content: space-between; font-size: clamp(13px,3.7vw,16px); gap: 5px; }
   .backups { font-size: .78rem; }
-  .backups > div:first-of-type { gap: 0 12px; }
+  .backups > div:not([role]) { gap: 0 12px; }
   .totals { grid-template-columns: repeat(2,1fr); }
   .totals strong { font-size: clamp(18px,5.35vw,26px); }
   .expense-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; padding-inline: 0; }
@@ -46,7 +46,7 @@ body:has(.budget-dialog[open]) { overflow: hidden; }
   .planner .text-xs { line-height: 1.5; }
 }
 @media(max-width:370px) {
-  .backups > div:first-of-type { font-size: .73rem; }
+  .backups > div:not([role]) { font-size: .73rem; }
   .expense-toolbar select { font-size: .875rem; }
   .expense-summary .text-sm { font-size: .75rem; }
 }

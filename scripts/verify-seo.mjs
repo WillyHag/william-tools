@@ -46,3 +46,14 @@ for (const path of noindex) assert.ok(!sitemap.includes(production + path), path
 const robots = await (await fetch(origin + "/robots.txt")).text();
 assert.ok(robots.includes(production + "/sitemap.xml"));
 console.log("Verified sitemap and robots");
+
+for (const path of ["/ukjent-artikkel-a", "/ukjent/side"]) {
+  const response = await fetch(origin + path, { redirect: "manual" });
+  assert.equal(response.status, 404);
+  const html = (await response.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  assert.match(html, /<h1[^>]*>Siden finnes ikke/);
+  assert.match(html, /href="\/"[^>]*>Til alle verktøy/);
+  assert.match(html, /name="robots" content="noindex/);
+  assert.doesNotMatch(html, /name="robots" content="index|rel="canonical"/);
+  console.log("Verified readable 404", path);
+}

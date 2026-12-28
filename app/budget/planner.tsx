@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import {
-  CATEGORIES, STORAGE_KEY, budgetTotals, exportBudget, formatKr, goalProgress,
-  monthsToGoal, parseBudget, parseKrInput, readBudget, saveBudget, scenarioTotals,
+  CATEGORIES, STORAGE_KEY, addKr, budgetTotals, exportBudget, formatKr, goalProgress,
+  monthsToGoal, parseBudget, editKr, parseEditedKr, readBudget, saveBudget, scenarioTotals,
   type BudgetData, type Category, type Expense, type SavingsGoal, type Snapshot,
 } from "./budget-core";
 
@@ -24,7 +24,11 @@ const CATEGORY_COLORS: Record<Category, string> = {
   Annet: "#505454",
 };
 
+const amountHelp = "Bruk for eksempel 12 345,50 eller 12345.50. Maks to desimaler i nye beløp.";
+
 const GOAL_ICONS = ["🏠", "🚗", "✈️", "💻", "💍", "🎓", "🏦", "⛵"];
+
+const EMPTY: BudgetData = { monthlyIncome: 0, expenses: [], savingsGoals: [] };
 
 const DEFAULT_DATA: BudgetData = {
   monthlyIncome: 52000,
@@ -47,8 +51,14 @@ const DEFAULT_DATA: BudgetData = {
 
 // ─── Utility helpers ──────────────────────────────────────────────────────────
 
-function uid(): string {
-  return Math.random().toString(36).slice(2, 10);
+type Deletion = { kind: "expense" | "goal"; id: string; name: string };
+
+function newId(items: { id: string }[]) {
+  const base = crypto.randomUUID?.() ?? Date.now().toString(36);
+  const ids = new Set(items.map(item => item.id));
+  let id: string = base;
+  for (let i = 1; ids.has(id); i++) id = base + "-" + i;
+  return id;
 }
 
 function formatDate(value: string): string {
@@ -223,25 +233,26 @@ interface ExpenseFormProps {
 
 function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
-  const [amount, setAmount] = useState(initial?.amount.toString() ?? "");
+  const [amount, setAmount] = useState(initial ? editKr(initial.amount) : "");
   const [category, setCategory] = useState<Category>(initial?.category ?? "Annet");
   const [date, setDate] = useState(initial?.date ?? new Date().toISOString().slice(0, 10));
   const [recurring, setRecurring] = useState(initial?.recurring ?? false);
   const [error, setError] = useState("");
 
   const handleSubmit = () => {
-    const amt = parseKrInput(amount);
-    if (!name.trim() || amt === null || amt <= 0) {
-      setError("Fyll inn et navn og et beløp større enn 0.");
+    const amt = parseEditedKr(amount, initial?.amount);
+    if (!name.trim() || amt === null || (amt === 0 && initial?.amount !== 0)) {
+      setError("Fyll inn et navn og et beløp større enn 0. " + amountHelp);
       return;
     }
     onSave({
-      id: initial?.id ?? uid(),
-      name: name.trim(),
+      ...initial,
+      id: initial?.id ?? "",
+      name: name === initial?.name ? name : name.trim(),
       amount: amt,
       category,
       date,
-      recurring,
+      ...(initial && initial.recurring === undefined && !recurring ? {} : { recurring }),
     });
     onClose();
   };
@@ -334,22 +345,23 @@ interface GoalFormProps {
 
 function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
-  const [target, setTarget] = useState(initial?.target.toString() ?? "");
-  const [saved, setSaved] = useState(initial?.saved.toString() ?? "0");
+  const [target, setTarget] = useState(initial ? editKr(initial.target) : "");
+  const [saved, setSaved] = useState(initial ? editKr(initial.saved) : "0");
   const [deadline, setDeadline] = useState(initial?.deadline ?? "");
   const [icon, setIcon] = useState(initial?.icon ?? "🏦");
   const [error, setError] = useState("");
 
   const handleSubmit = () => {
-    const t = parseKrInput(target);
-    const s = parseKrInput(saved);
+    const t = parseEditedKr(target, initial?.target);
+    const s = parseEditedKr(saved, initial?.saved);
     if (!name.trim() || t === null || t <= 0 || s === null) {
-      setError("Fyll inn et navn, et mål over 0 og et gyldig beløp spart.");
+      setError("Fyll inn et navn, et mål over 0 og et gyldig beløp spart. " + amountHelp);
       return;
     }
     onSave({
-      id: initial?.id ?? uid(),
-      name: name.trim(),
+      ...initial,
+      id: initial?.id ?? "",
+      name: name === initial?.name ? name : name.trim(),
       target: t,
       saved: s,
       deadline,
@@ -446,8 +458,7 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
 // ─── Insights ─────────────────────────────────────────────────────────────────
 
 function generateInsights(data: BudgetData, today: string | null): { icon: string; text: string; type: "good" | "warn" | "info" }[] {
-  const totalExp = data.expenses.reduce((s, e) => s + e.amount, 0);
-  const savings = data.monthlyIncome - totalExp;
+  const { expenses: totalExp, balance: savings } = budgetTotals(data);
   const savingsRate = data.monthlyIncome > 0 ? (savings / data.monthlyIncome) * 100 : 0;
   const insights: { icon: string; text: string; type: "good" | "warn" | "info" }[] = [];
 
@@ -464,7 +475,7 @@ function generateInsights(data: BudgetData, today: string | null): { icon: strin
 
   // Biggest category
   const byCat: Partial<Record<Category, number>> = {};
-  data.expenses.forEach((e) => { byCat[e.category] = (byCat[e.category] ?? 0) + e.amount; });
+  data.expenses.forEach((e) => { byCat[e.category] = addKr(byCat[e.category] ?? 0, e.amount); });
   const sortedCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   if (sortedCats.length > 0) {
     const [topCat, topAmt] = sortedCats[0];
@@ -472,7 +483,7 @@ function generateInsights(data: BudgetData, today: string | null): { icon: strin
     insights.push({ icon: "📊", text: `${topCat} er din største utgiftspost (${pct}% av totalen, ${formatKr(topAmt)}/mnd).`, type: "info" });
   }
 
-  const recurringTotal = data.expenses.filter((expense) => expense.recurring).reduce((sum, expense) => sum + expense.amount, 0);
+  const recurringTotal = data.expenses.filter((expense) => expense.recurring).reduce((sum, expense) => addKr(sum, expense.amount), 0);
   if (recurringTotal > 0) {
     const recurringShare = totalExp > 0 ? Math.round((recurringTotal / totalExp) * 100) : 0;
     insights.push({ icon: "↻", text: `Faste poster er ${formatKr(recurringTotal)} per måned (${recurringShare}% av registrerte utgifter).`, type: "info" });
@@ -555,7 +566,9 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   const [initialSnapshot] = useState<Snapshot>(() => hydrated
     ? readBudget(() => window.localStorage) : { kind: "unavailable" });
   const [tab, setTab] = useState<Tab>("dashboard");
-  const [data, setData] = useState<BudgetData>(() => initialSnapshot.kind === "valid" ? initialSnapshot.data : DEFAULT_DATA);
+  const [data, setData] = useState<BudgetData>(() => initialSnapshot.kind === "valid" ? initialSnapshot.data : EMPTY);
+  const [firstVisit, setFirstVisit] = useState(initialSnapshot.kind === "empty");
+  const [example, setExample] = useState(false);
   const loaded = hydrated;
   const currentTime = useSyncExternalStore(subscribeDay, clientDay, serverDay);
 
@@ -564,7 +577,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [showAddGoal, setShowAddGoal] = useState(false);
   const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<Deletion | null>(null);
 
   // Scenario sliders
   const [scenarioSalary, setScenarioSalary] = useState(0);
@@ -606,6 +619,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   }, []);
 
   const updateBudget = useCallback((update: (previous: BudgetData) => BudgetData) => {
+    setFirstVisit(false);
     const next = update(dataRef.current);
     dataRef.current = next;
     setData(next);
@@ -623,6 +637,19 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     }
   }, []);
 
+  // An editor opened before a restore must never write to a replacement record.
+  function closeEditors() {
+    setFirstVisit(false);
+    setExample(false);
+    setEditingIncome(false);
+    setEditingGoal(null);
+    setEditingExpense(null);
+    setShowAddGoal(false);
+    setShowAddExpense(false);
+    setDeleteConfirm(null);
+    setFilterCat("Alle");
+  }
+
   const loadStored = () => {
     const snapshot = readBudget(accessStorage);
     if (snapshot.kind !== "valid") {
@@ -633,6 +660,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
       return;
     }
     if (!window.confirm("Vil du erstatte innholdet i denne fanen med budsjettet som er lagret i nettleseren?")) return;
+    closeEditors();
     snapshotRef.current = snapshot;
     blockedRef.current = false;
     setStorageBlocked(false);
@@ -640,6 +668,18 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     setData(snapshot.data);
     setStorageWarning("");
   };
+
+  function startBudget(withExample: boolean) {
+    if (snapshotRef.current.kind !== "empty" || blockedRef.current) return;
+    closeEditors();
+    if (withExample) {
+      setExample(true);
+      dataRef.current = DEFAULT_DATA;
+      setData(DEFAULT_DATA);
+    } else {
+      updateBudget(() => EMPTY);
+    }
+  }
 
   const retrySave = () => {
     const current = readBudget(accessStorage);
@@ -653,6 +693,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     const result = saveBudget(accessStorage, current, dataRef.current);
     if (result.kind === "saved") {
       snapshotRef.current = result.snapshot;
+      setFirstVisit(false);
       blockedRef.current = false;
       setStorageBlocked(false);
       setStorageWarning("");
@@ -677,7 +718,9 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
       setStorageWarning("Kan ikke erstatte lagret budsjett mens nettleserlagringen er utilgjengelig.");
       return;
     }
-    if (!window.confirm(confirmation)) return;
+    const previous = snapshotRef.current;
+    const changed = previous.kind === "unavailable" || current.raw !== previous.raw;
+    if (!window.confirm((changed ? "Lagringen er endret siden du åpnet siden. " : "") + confirmation)) return;
     const result = saveBudget(accessStorage, current, next, true);
     if (result.kind !== "saved") {
       setStorageWarning("Kunne ikke erstatte budsjettet. Eksisterende data er bevart. Prøv igjen eller eksporter en sikkerhetskopi.");
@@ -686,6 +729,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     snapshotRef.current = result.snapshot;
     blockedRef.current = false;
     setStorageBlocked(false);
+    closeEditors();
     dataRef.current = next;
     setData(next);
     setStorageWarning("");
@@ -697,7 +741,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     try {
       const next = parseBudget(await file.text());
       if (!next) {
-        setStorageWarning("Filen har ugyldig JSON eller en ugyldig budsjettstruktur. Ingen data ble erstattet.");
+        setStorageWarning("Filen har ugyldig JSON, gjentatte nøkler, tall med presisjonstap eller ugyldig budsjettstruktur. Ingen data ble erstattet.");
         return;
       }
       replaceBudget(next, "Vil du erstatte både budsjettet i denne fanen og eventuelle lagrede data med den importerte sikkerhetskopien?");
@@ -710,7 +754,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   const { expenses: totalExpenses, balance: savings, savingsRate } = budgetTotals(data);
 
   const byCat: Partial<Record<Category, number>> = {};
-  data.expenses.forEach((e) => { byCat[e.category] = (byCat[e.category] ?? 0) + e.amount; });
+  data.expenses.forEach((e) => { byCat[e.category] = addKr(byCat[e.category] ?? 0, e.amount); });
   const donutSlices: DonutSlice[] = Object.entries(byCat).map(([cat, val]) => ({
     label: cat,
     value: val,
@@ -739,7 +783,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const addExpense = useCallback((e: Expense) => {
-    updateBudget((d) => ({ ...d, expenses: [...d.expenses, e] }));
+    updateBudget((d) => ({ ...d, expenses: [...d.expenses, { ...e, id: newId(d.expenses) }] }));
   }, [updateBudget]);
 
   const updateExpense = useCallback((e: Expense) => {
@@ -752,7 +796,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   }, [updateBudget]);
 
   const addGoal = useCallback((g: SavingsGoal) => {
-    updateBudget((d) => ({ ...d, savingsGoals: [...d.savingsGoals, g] }));
+    updateBudget((d) => ({ ...d, savingsGoals: [...d.savingsGoals, { ...g, id: newId(d.savingsGoals) }] }));
   }, [updateBudget]);
 
   const updateGoal = useCallback((g: SavingsGoal) => {
@@ -765,7 +809,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   }, [updateBudget]);
 
   const saveIncome = () => {
-    const v = parseKrInput(incomeInput);
+    const v = parseEditedKr(incomeInput, data.monthlyIncome);
     if (v === null) { setIncomeError(true); return; }
     updateBudget((d) => ({ ...d, monthlyIncome: v }));
     setEditingIncome(false);
@@ -808,11 +852,11 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                 />
                 <button onClick={saveIncome} className="rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-paper hover:bg-rust">OK</button>
                 <button onClick={() => setEditingIncome(false)} className="text-sm underline">Avbryt</button>
-                {incomeError && <p className="w-full text-sm text-rust" role="alert">Skriv et gyldig beløp i kroner, minst 0.</p>}
+                {incomeError && <p className="w-full text-sm text-rust" role="alert">Skriv et gyldig beløp i kroner, minst 0. {amountHelp}</p>}
               </div>
             ) : (
               <button
-                onClick={() => { setIncomeError(false); setIncomeInput(data.monthlyIncome.toString()); setEditingIncome(true); }}
+                onClick={() => { setIncomeError(false); setIncomeInput(editKr(data.monthlyIncome)); setEditingIncome(true); }}
                 className="group flex items-center gap-2 rounded-md border border-rule bg-panel px-4 py-2 transition hover:border-ink/40"
               >
                 <span className="text-xs text-muted">Inntekt</span>
@@ -849,7 +893,12 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
       <div role="tabpanel" id="budget-panel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
         <aside className="backups" aria-label="Om tallene og lagringen">
-          <p>Eksempeltall ved første besøk. Endringer lagres i denne nettleseren.</p>
+          <p>{example ? "Eksempelbudsjett. Endringer i eksemplet lagres i nettleseren." : "Budsjettet lagres bare i denne nettleseren."}</p>
+          {firstVisit && !storageBlocked && <div className="flex flex-wrap gap-x-4">
+            <button onClick={() => startBudget(false)}>Start tomt</button>
+            <button onClick={() => startBudget(true)}>Prøv eksempel</button>
+          </div>}
+          {example && !storageBlocked && <button className="underline" onClick={() => replaceBudget(EMPTY, "Vil du fjerne eksemplet og eventuelle egne endringer og starte med et tomt budsjett?")}>Start tomt</button>}
           <div className="flex flex-wrap gap-x-4">
             <button onClick={() => downloadJson(exportBudget(dataRef.current), "budsjett.json")} className="rounded-md border border-ink/40 px-3 py-2 font-medium text-[#344432]">Eksporter budsjett (JSON)</button>
             <button onClick={() => importRef.current?.click()} className="rounded-md border border-ink/40 px-3 py-2 font-medium text-[#344432]">Importer sikkerhetskopi</button>
@@ -884,7 +933,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                       }
                     }} className="rounded-md border border-current px-3 py-1.5">Eksporter lagrede rådata</button>
                     <button onClick={() => replaceBudget(
-                      { monthlyIncome: 0, expenses: [], savingsGoals: [] },
+                      EMPTY,
                       "Vil du erstatte både budsjettet i denne fanen og alle lagrede data med et tomt budsjett? Dette kan ikke angres."
                     )} className="rounded-md border border-current px-3 py-1.5">Start med tomt budsjett</button>
                   </>
@@ -1047,7 +1096,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
               {[
                 { label: "Totalt", value: formatKr(totalExpenses), color: "text-ink" },
                 { label: "Viser", value: `${visibleExpenses.length} poster`, color: "text-muted" },
-                { label: "Synlig sum", value: formatKr(visibleExpenses.reduce((s, e) => s + e.amount, 0)), color: "text-ink" },
+                { label: "Synlig sum", value: formatKr(visibleExpenses.reduce((s, e) => addKr(s, e.amount), 0)), color: "text-ink" },
               ].map((x) => (
                 <div key={x.label} className="rounded-md border border-rule bg-panel px-4 py-3 text-center">
                   <div className="text-xs text-muted">{x.label}</div>
@@ -1103,7 +1152,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                       ✎
                     </button>
                     <button
-                      onClick={() => setDeleteConfirm(e.id)}
+                      onClick={() => setDeleteConfirm({ kind: "expense", id: e.id, name: e.name })}
                       className="rounded-md p-2 text-muted transition hover:bg-rust/10 hover:text-rust"
                       title="Slett"
                       aria-label={`Slett ${e.name}`}
@@ -1126,7 +1175,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                 <h2 className="subhead">Sparemål</h2>
                 <p className="mt-0.5 text-sm text-muted">
                   {data.savingsGoals.length} aktive mål · Totalt spart{" "}
-                  {formatKr(data.savingsGoals.reduce((s, g) => s + g.saved, 0))}
+                  {formatKr(data.savingsGoals.reduce((s, g) => addKr(s, g.saved), 0))}
                 </p>
               </div>
               <button
@@ -1185,7 +1234,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                           ✎
                         </button>
                         <button
-                          onClick={() => setDeleteConfirm(`goal-${g.id}`)}
+                          onClick={() => setDeleteConfirm({ kind: "goal", id: g.id, name: g.name })}
                           aria-label={`Slett målet ${g.name}`}
                           className="rounded-md p-1.5 text-muted transition hover:bg-rust/10 hover:text-rust"
                         >
@@ -1398,7 +1447,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                     </h4>
                     <p className="mb-3 text-xs leading-5 text-muted">Omtrentlig tid per mål, uten å fordele sparingen mellom flere mål.</p>
                     {data.savingsGoals.slice(0, 3).map((g) => {
-                      const remaining = Math.max(g.target - g.saved, 0);
+                      const remaining = Math.max(addKr(g.target, -g.saved), 0);
                       const currentMonths = monthsToGoal(g, savings);
                       const scenMonths = monthsToGoal(g, scenSavings);
                       const diff = currentMonths !== null && scenMonths !== null ? currentMonths - scenMonths : null;
@@ -1467,7 +1516,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
           onClose={() => setDeleteConfirm(null)}
         >
           <p className="mb-6 text-muted">
-            Er du sikker på at du vil slette dette? Handlingen kan ikke angres.
+            Er du sikker på at du vil slette {deleteConfirm.kind === "goal" ? "sparemålet" : "utgiften"} «{deleteConfirm.name}»? Handlingen kan ikke angres.
           </p>
           <div className="flex gap-3">
             <button
@@ -1478,11 +1527,8 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
             </button>
             <button
               onClick={() => {
-                if (deleteConfirm.startsWith("goal-")) {
-                  deleteGoal(deleteConfirm.replace("goal-", ""));
-                } else {
-                  deleteExpense(deleteConfirm);
-                }
+                if (deleteConfirm.kind === "goal") deleteGoal(deleteConfirm.id);
+                else deleteExpense(deleteConfirm.id);
               }}
               className="flex-1 rounded-md bg-rust py-3 text-sm font-semibold text-paper transition hover:bg-[#702917]"
             >

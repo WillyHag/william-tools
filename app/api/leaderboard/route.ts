@@ -27,8 +27,10 @@ const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_A
 
 async function command(parts: string[]) {
   if (!redisUrl || !redisToken) throw new Error("Topplisten er ikke koblet til Upstash ennå.");
-  const response = await fetch(redisUrl.replace(/\/+$/, "") + "/" + parts.map(encodeURIComponent).join("/"), {
-    headers: { Authorization: "Bearer " + redisToken },
+  const response = await fetch(redisUrl.replace(/\/+$/, ""), {
+    method: "POST",
+    body: JSON.stringify(parts),
+    headers: { Authorization: "Bearer " + redisToken, "Content-Type": "application/json" },
     cache: "no-store",
   });
   if (!response.ok) throw new Error("Lagringstjenesten svarte ikke.");
@@ -37,10 +39,15 @@ async function command(parts: string[]) {
   return data.result;
 }
 
-function errorResponse(error: unknown) {
-  const message = error instanceof Error ? error.message : "Topplisten er midlertidig utilgjengelig.";
-  const status = message.includes("ikke koblet") ? 503 : 502;
-  return NextResponse.json({ error: message }, { status });
+function errorResponse() {
+  return NextResponse.json({ error: "Topplisten er midlertidig utilgjengelig." },
+    { status: redisUrl && redisToken ? 502 : 503 });
+}
+
+async function allowScore(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const clientKey = createHash("sha256").update(ip).digest("hex").slice(0, 24);
+  return await command(["set", "william:world-quiz:rate:" + clientKey, "1", "ex", "15", "nx"]) === "OK";
 }
 
 type Entry = { found: number; seconds: number; createdAt: string };
@@ -71,14 +78,15 @@ export async function GET(request: NextRequest) {
   if (expectedTotal(mode) === null) return NextResponse.json({ error: "Ukjent quizmodus." }, { status: 400 });
   try {
     return NextResponse.json({ entries: await readLeaders(mode) });
-  } catch (error) {
-    return errorResponse(error);
+  } catch {
+    return errorResponse();
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as { action?: unknown; attemptToken?: unknown; name?: unknown; mode?: unknown; found?: unknown; total?: unknown; seconds?: unknown };
+    const body = await request.json().catch(() => null) as { action?: unknown; attemptToken?: unknown; name?: unknown; mode?: unknown; found?: unknown; total?: unknown; seconds?: unknown };
+    if (!body || typeof body !== "object") return NextResponse.json({error:"Ugyldig forespørsel."}, {status:400});
     const mode = typeof body.mode === "string" ? body.mode : "";
     const today="Daily-"+new Date().toISOString().slice(0,10);
     const cookie=request.cookies.get("quiz-browser")?.value;
@@ -91,6 +99,10 @@ export async function POST(request: NextRequest) {
       const response=NextResponse.json({eligible,attemptToken:eligible?token:null});
       response.cookies.set("quiz-browser",id,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",maxAge:31536000,path:"/"});
       return response;
+    }
+    // Score submissions have no action. Reject unsupported actions before any write.
+    if (body.action !== undefined) {
+      return NextResponse.json({ error: "Ukjent handling." }, { status: 400 });
     }
     const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
     const found = Number(body.found);
@@ -108,10 +120,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Resultatet ser ugyldig ut." }, { status: 400 });
     }
 
-    const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-    const clientKey = createHash("sha256").update(forwardedFor).digest("hex").slice(0, 24);
-    const allowed = await command(["set", "william:world-quiz:rate:" + clientKey, "1", "ex", "15", "nx"]);
-    if (allowed !== "OK") return NextResponse.json({ error: "Vent litt før du sender et nytt resultat." }, { status: 429 });
+    if (mode.startsWith("Daily-") && mode !== today) {
+      return NextResponse.json({ error: "Døgnet er over. Resultatet gjelder bare lokalt." }, {status:403});
+    }
+    if (!await allowScore(request)) return NextResponse.json({ error: "Vent litt før du sender et nytt resultat." }, { status: 429 });
 
     const percent = Math.round((found / total) * 100);
     const entry = { name, mode, found, total, percent, seconds, createdAt: new Date().toISOString() };
@@ -129,7 +141,7 @@ export async function POST(request: NextRequest) {
       await command(["zadd", "william:world-quiz:" + storageMode(mode), String(rankScore), JSON.stringify(entry)]);
     }
     return NextResponse.json({ entries: await readLeaders(mode) });
-  } catch (error) {
-    return errorResponse(error);
+  } catch {
+    return errorResponse();
   }
 }

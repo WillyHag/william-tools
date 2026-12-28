@@ -73,6 +73,7 @@ async function views(width, height) {
   await page.goto(origin);
   await capture(page, 0);
   await page.goto(origin + "/budget");
+  await button(page, "Prøv eksempel").click();
   await tab(page, "Oversikt").waitFor();
   await capture(page, 1);
   await tab(page, "Budsjett").click();
@@ -206,6 +207,14 @@ async function interactions() {
   assert.match(await result.innerText(), /Legg til/);
   await button(page,/Legg til kriterium/).click();
   assert.match(await result.innerText(), /Det står likt/);
+  while (await page.locator(".criterion").count()) await button(page,/Fjern kriterium/).first().click();
+  for (let i = 0; i < 21; i++) {
+    await button(page,/Legg til kriterium/).click();
+    await page.locator(".criterion").last().locator("select").first().selectOption(i === 20 ? "1" : "5");
+  }
+  await page.locator(".criterion").last().locator("select").nth(1).selectOption("4");
+  assert.match(await result.innerText(), /leder.*0,01/s);
+  console.log("V1: 304/101 vs 303/101 displays a 0.01 lead");
   await page.goto(origin + "/verdensquiz");
   await button(page,/Bytt til mørk/).click();
   await scan(page, "dark-game");
@@ -259,6 +268,7 @@ async function interactions() {
   await button(page, /Én runde til/).click();
   await page.getByText(/Første forsøk/).waitFor();
   await page.getByRole("searchbox").fill(country);
+  if (await page.getByRole("searchbox").inputValue()) await page.getByRole("searchbox").press("Enter");
   await page.locator(".hud strong").first().filter({hasText:/^1$/}).waitFor();
   await button(page, "Avslutt runden").click();
   await page.locator(".challenge").filter({hasText:"1 dag på rad"}).waitFor();

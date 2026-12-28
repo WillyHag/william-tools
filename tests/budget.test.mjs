@@ -129,3 +129,49 @@ test("completed, expired, same-day and unfunded goals", () => {
   assert.equal(monthsToGoal(goal, -100), null);
   assert.equal(monthsToGoal(goal, 3000), 4);
 });
+
+test("B2: reject ambiguous grouping, unsupported precision and lossy conversions", () => {
+  for (const text of ["12,345", "12.345", "1.000", "1,000", "0.001", "1,9999", "1,234.56",
+    "1 2", "1\t000", "1.23,55", "kr 1", "1,2,3", "-1", "1e6", "99999999999999.99", "", "."]) {
+    assert.equal(parseKrInput(text), null, text);
+  }
+  for (const [text, value] of [["0",0], ["0.00",0], ["02.01",2.01], ["12 345,50",12345.5],
+    ["12\u202f345.5",12345.5], ["1.234.567,89",1234567.89], ["0,29",.29]]) {
+    assert.equal(parseKrInput(text), value);
+  }
+});
+
+test("B2: unchanged legacy precision survives repeated edits, storage and exports", () => {
+  const { editKr, parseEditedKr } = compiled.exports;
+  for (const value of [0, .01, 12.345, 12345, 1e-9, 1234.567891, Number.MAX_SAFE_INTEGER]) {
+    const store = storage();
+    let data = { ...budget, monthlyIncome: value };
+    for (let i = 0; i < 4; i++) {
+      data.monthlyIncome = parseEditedKr(editKr(data.monthlyIncome), data.monthlyIncome);
+      assert.equal(saveBudget(store.access, readBudget(store.access), data).kind, "saved");
+      data = parseBudget(exportBudget(readBudget(store.access).data));
+      assert.equal(data.monthlyIncome, value);
+    }
+  }
+  assert.equal(parseEditedKr("12.345", 12.34), null);
+  assert.equal(parseEditedKr("12,34", 12.345), 12.34);
+});
+
+test("reject incomplete or duplicate records and JSON amounts that would lose digits", () => {
+  const raw = JSON.stringify(budget);
+  for (const bad of [raw.replace("30000","9007199254740991.1"),raw.replace("30000","1e-500"),
+    raw.replace("30000",'1,"monthlyIncome":2'), JSON.stringify({...budget, savingsGoals:[goal,goal]}),
+    JSON.stringify({...budget, expenses:[{id:"1"}]})]) {
+    assert.equal(parseBudget(bad), null);
+  }
+  assert.deepEqual(parseBudget(raw.replace("30000","3.0000e4")), budget);
+});
+
+test("whole øre do not create fictitious deficits or add a month to a goal", () => {
+  const data = { ...budget, monthlyIncome: 0.3, expenses: [0.1, 0.2].map(amount => ({amount})) };
+  assert.deepEqual(budgetTotals(data), {expenses:0.3, balance:0, savingsRate:0});
+  assert.equal(scenarioTotals(data, 0, 0, 0).balance, 0);
+  assert.equal(monthsToGoal({...goal,target:0.07,saved:0},0.01),7);
+  assert.equal(goalProgress({...goal,target:0.3,saved:0.1},"2026-12-28").remaining,0.2);
+  assert.equal(budgetTotals({...budget, monthlyIncome:0.001, expenses:[]}).balance,0.001);
+});

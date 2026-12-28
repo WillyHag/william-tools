@@ -74,10 +74,40 @@ export function isBudgetData(value: unknown): value is BudgetData {
     Array.isArray(value.savingsGoals) && value.savingsGoals.every(goal) && uniqueIds(value.savingsGoals);
 }
 
+// Compare decimal values without first converting the input to a JS number.
+// JSON.parse has already checked syntax, but loses duplicate keys and can round.
+function decimalKey(text: string) {
+  const [base, exponent = "0"] = text.split(/e/i);
+  const [whole, fraction = ""] = base.replace(/^-/, "").split(".");
+  const digits = (whole + fraction).replace(/^0+/, "");
+  if (!digits) return "0";
+  const significant = digits.replace(/0+$/, "");
+  return significant + "e" + (Number(exponent) - fraction.length + digits.length - significant.length);
+}
+
+function losslessJson(raw: string) {
+  const objects: Set<string>[] = [];
+  const tokens = /"(?:[^"\\]|\\.)*"\s*:?|[{}]|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  for (const [token] of raw.matchAll(tokens)) {
+    if (token === "{") objects.push(new Set());
+    else if (token === "}") objects.pop();
+    else if (token.endsWith(":")) {
+      const key = JSON.parse(token.slice(0, -1));
+      const keys = objects[objects.length - 1];
+      if (keys.has(key)) return false;
+      keys.add(key);
+    } else if (!token.startsWith('"')) {
+      const number = Number(token);
+      if (!Number.isFinite(number) || decimalKey(token) !== decimalKey(String(number))) return false;
+    }
+  }
+  return true;
+}
+
 export function parseBudget(raw: string): BudgetData | null {
   try {
     const value: unknown = JSON.parse(raw);
-    return isBudgetData(value) ? value : null;
+    return isBudgetData(value) && losslessJson(raw) ? value : null;
   } catch {
     return null;
   }
@@ -87,17 +117,41 @@ export function formatKr(amount: number): string {
   return amount.toLocaleString("nb-NO", { maximumFractionDigits: 0 }) + " kr";
 }
 
+// The display rounds to whole kroner. Never use it as the editor's source.
+export function editKr(value: number): string {
+  return String(value).replace(".", ",");
+}
+
+export function parseEditedKr(text: string, original?: number): number | null {
+  if (original !== undefined && text === editKr(original)) return original;
+  return parseKrInput(text);
+}
+
 export function parseKrInput(value: string): number | null {
-  const normalized = value.trim().replace(/[\s\u00a0]/g, "")
-    .replace(/\.(?=\d{3}(?:\D|$))/g, "").replace(",", ".");
-  if (!/^\d+(?:\.\d+)?$/.test(normalized)) return null;
+  const text = value.trim().replace(/[\u00a0\u202f]/g, " ");
+  // A dot is unambiguously a group separator only with a decimal comma.
+  const grouped = /^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(text);
+  if (!grouped && !/^(?:\d+|\d{1,3}(?: \d{3})+)(?:[.,]\d{1,2})?$/.test(text)) return null;
+  const normalized = text.replace(grouped ? /\./g : / /g, "").replace(",", ".");
   const amount = Number(normalized);
-  return money(amount) ? amount : null;
+  return money(amount) && decimalKey(normalized) === decimalKey(String(amount)) ? amount : null;
+}
+
+// Compute in whole øre only when this is reversible. A legacy amount may
+// have more precision, or exceed the safe range for integer cents.
+function ore(value: number) {
+  const scaled = Math.round(value * 100);
+  return Number.isSafeInteger(scaled) && scaled / 100 === value ? scaled : null;
+}
+
+export function addKr(left: number, right: number) {
+  const a = ore(left), b = ore(right);
+  return a !== null && b !== null && Number.isSafeInteger(a + b) ? (a + b) / 100 : left + right;
 }
 
 export function budgetTotals(data: BudgetData) {
-  const expenses = data.expenses.reduce((sum, item) => sum + item.amount, 0);
-  const balance = data.monthlyIncome - expenses;
+  const expenses = data.expenses.reduce((sum, item) => addKr(sum, item.amount), 0);
+  const balance = addKr(data.monthlyIncome, -expenses);
   return { expenses, balance, savingsRate: data.monthlyIncome > 0 ? balance / data.monthlyIncome * 100 : null };
 }
 
@@ -107,7 +161,7 @@ export function scenarioTotals(data: BudgetData, salaryPercent: number, extraInc
   const base = budgetTotals(data);
   const income = data.monthlyIncome * (1 + salaryPercent / 100) + extraIncome;
   const expenses = base.expenses * (1 - cutPercent / 100);
-  const balance = income - expenses;
+  const balance = addKr(income, -expenses);
   return {
     income, expenses, balance,
     annualBalance: balance * 12,
@@ -117,7 +171,7 @@ export function scenarioTotals(data: BudgetData, salaryPercent: number, extraInc
 }
 
 export function goalProgress(goal: SavingsGoal, today: string) {
-  const remaining = Math.max(goal.target - goal.saved, 0);
+  const remaining = Math.max(addKr(goal.target, -goal.saved), 0);
   const daysLeft = goal.deadline
     ? Math.round((Date.parse(goal.deadline + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000)
     : null;
@@ -132,8 +186,11 @@ export function goalProgress(goal: SavingsGoal, today: string) {
 }
 
 export function monthsToGoal(goal: SavingsGoal, monthlyBalance: number): number | null {
-  const remaining = Math.max(goal.target - goal.saved, 0);
-  return remaining === 0 ? 0 : monthlyBalance > 0 ? Math.ceil(remaining / monthlyBalance) : null;
+  const remaining = Math.max(addKr(goal.target, -goal.saved), 0);
+  if (remaining === 0) return 0;
+  if (monthlyBalance <= 0) return null;
+  const cents = ore(remaining), perMonth = ore(monthlyBalance);
+  return Math.ceil(cents !== null && perMonth !== null ? cents / perMonth : remaining / monthlyBalance);
 }
 
 export interface BudgetStorage {

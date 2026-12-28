@@ -1,4 +1,4 @@
-import { pageMetadata, seo } from "./lib/seo";
+import { seo } from "./lib/seo";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
@@ -22,7 +22,6 @@ const sans = localFont({
 });
 
 export const metadata: Metadata = {
-  ...pageMetadata(seo.defaultTitle, seo.defaultDescription, "/"),
   metadataBase: new URL(seo.base),
 };
 

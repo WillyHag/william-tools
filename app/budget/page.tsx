@@ -18,6 +18,6 @@ export default function Page() {
       <header className="tool-heading"><Ledger /><h1>Budsjett<em>planlegger</em></h1></header>
       <Planner />
     </div>
-    <ToolIntro title="Slik fungerer Budsjettplanlegger">Legg inn nettoinntekt og månedlige utgifter. Differansen viser overskudd eller underskudd. Du kan opprette sparemål og sammenligne scenarioer. Budsjettet lagres i nettleseren, og du kan eksportere en sikkerhetskopi. <a className="underline" href="https://www.williamhagen.no/personlig-okonomi-mister-kontroll">Les om personlig økonomi og budsjettkontroll</a></ToolIntro>
+    <ToolIntro title="Slik fungerer Budsjettplanlegger">Legg inn nettoinntekt og månedlige utgifter. Differansen viser overskudd eller underskudd. Du kan opprette sparemål og sammenligne scenarioer. Andre med tilgang til samme nettleserprofil kan lese tallene. Tømmer du nettstedsdata, kan budsjettet gå tapt. Eksporter en sikkerhetskopi og oppbevar den privat. <a className="underline" href="https://www.williamhagen.no/personlig-okonomi-mister-kontroll">Les om personlig økonomi og budsjettkontroll</a></ToolIntro>
   </>;
 }
