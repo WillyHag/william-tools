@@ -6,7 +6,7 @@ import "./atlas.css";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { continents, countries, isInContinent } from "../lib/countries";
-import WorldMap from "./world-map";
+import WorldMap, { type MapStatus } from "./world-map";
 import { parseStored, readStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
 
 import { normalizeAnswer as normalize, findAnswer, elapsedSeconds, ambiguousAnswers } from "./quiz-core";
@@ -35,6 +35,7 @@ export default function WorldQuiz() {
   useEffect(()=>()=>{if(wrongTimer.current!==null) window.clearTimeout(wrongTimer.current);},[]);
   const [selection, setSelection] = useState<string>("World");
   const theme = useStoredValue("william-world-quiz-theme") === "dark" ? "dark" : "light";
+  const [mapStatus, setMapStatus] = useState<MapStatus>("loading");
   const [gameMode, setGameMode] = useState<"type" | "map">("type");
   const [mapTargetIds, setMapTargetIds] = useState<string[]>([]);
   const [wrongCountryId, setWrongCountryId] = useState<string | null>(null);
@@ -260,7 +261,7 @@ export default function WorldQuiz() {
   }
 
   function start() {
-    if(dailyPending)return;
+    if(dailyPending || (isMapMode && mapStatus !== "ready"))return;
     if(phase==="running"||phase==="paused")saveRoundLearning(answers);
     completed.current=false;
     offered.current.clear();
@@ -575,12 +576,15 @@ export default function WorldQuiz() {
                   {activeCountries.map(country => <li key={country.id} className="rounded border border-rule bg-panel px-3 py-2 text-sm">{countryName(country)}</li>)}
                 </ul>
               </section>}
-              <button type="button" disabled={!activeCountries.length} onClick={phase === "paused" ? resume : start} className="w-full rounded-lg bg-ink px-5 py-4 text-base font-semibold text-paper transition hover:bg-rust">{phase === "ready" ? "Start quizzen" : phase === "paused" ? "Fortsett runden" : "Én runde til"} ↗</button>
+              {isMapMode && mapStatus !== "ready" && <p role="status" className="text-sm">
+                {mapStatus === "loading" ? "Laster kartet. Klokken venter." : "Kartet er utilgjengelig. Prøv igjen under kartet eller velg «Skriv land»."}
+              </p>}
+              <button type="button" disabled={!activeCountries.length || (isMapMode && mapStatus !== "ready") || dailyPending} onClick={phase === "paused" ? resume : start} className="w-full rounded-lg bg-ink px-5 py-4 text-base font-semibold text-paper transition hover:bg-rust">{phase === "ready" ? "Start quizzen" : phase === "paused" ? "Fortsett runden" : "Én runde til"} ↗</button>
               {phase === "paused" && <button onClick={finishRound} className="py-2 text-sm underline">Avslutt runden</button>}
               {phase === "finished" && !isPractice && !isMapMode && percent < 100 && <button onClick={practiceMissing} className="rounded-lg border border-rule py-3 text-sm">Øv på de {activeCountries.length-answers.length} du manglet ↗</button>}
             </div>
           )}
-            <div id="quiz-review-map" className="scroll-mt-3"><WorldMap focusRequest={phase === "finished" ? mapReview : null} reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/></div>
+            <div id="quiz-review-map" className="scroll-mt-3"><WorldMap status={mapStatus} onStatus={setMapStatus} focusRequest={phase === "finished" ? mapReview : null} reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/></div>
             {phase === "finished" && <p className="mx-3 mt-3 text-sm text-muted">Trykk på et landnavn nedenfor for å se hvor det ligger på kartet.</p>}
             <h2 className="sr-only">Land etter verdensdel</h2>
             <div className="mx-3 sm:mx-0 mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

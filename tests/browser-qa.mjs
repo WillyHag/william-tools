@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -38,9 +39,7 @@ try {
   });
   await context.route("**/countries-50m.json", route => route.fulfill({
     headers: { "access-control-allow-origin": "*" },
-    json: { transform: { scale: [1,1], translate: [0,0] },
-      arcs: [[[0,0],[10,0],[0,10],[-10,0],[0,-10]]],
-      objects: { countries: { geometries: [{ type: "Polygon", properties: { name: "Norway" }, arcs: [[0]] }] } } },
+    path: fileURLToPath(new URL("../public/atlas/countries-50m.json", import.meta.url)), contentType: "application/json",
   }));
 
   for (const width of [375, 430, 768, 1440]) {
@@ -266,6 +265,35 @@ try {
   await visible(page.getByText(/Ingen resultater på denne lista/));
   await button("Verden").click();
   await visible(page.getByRole("heading", { name: "Hele verden" }));
+  const outage = await context.newPage();
+  let respond;
+  let attempts = 0;
+  await outage.route("**/countries-50m.json", async route => {
+    attempts++;
+    if (attempts === 1) await new Promise(resolve => { respond = resolve; });
+    if (attempts === 1) return route.abort();
+    if (attempts === 2) return route.fulfill({ json: { objects: {}, arcs: [] } });
+    if (attempts === 3) return route.fulfill({ status: 503 });
+    return route.fulfill({path: fileURLToPath(new URL("../public/atlas/countries-50m.json", import.meta.url)), contentType: "application/json"});
+  });
+  await outage.goto(origin + "/verdensquiz");
+  const control = name => outage.getByRole("button", { name });
+  await control(/Finn landet på kartet/).click();
+  await visible(outage.getByText(/Klokken venter/));
+  assert.ok(await control(/Start quizzen/).isDisabled());
+  assert.equal(await outage.getByRole("timer").count(), 0);
+  respond();
+  for (let i = 0; i < 3; i++) {
+    await visible(control("Prøv igjen"));
+    assert.ok(await control(/Start quizzen/).isDisabled());
+    assert.equal(await outage.getByRole("timer").count(), 0);
+    await control("Prøv igjen").click();
+  }
+  await control(/Start quizzen/).click();
+  await visible(outage.getByRole("timer"));
+  assert.equal(attempts, 4);
+  await outage.close();
+  console.log("Q2: delayed, failed, invalid, HTTP 503 and retry passed");
   const timed = await context.newPage();
   await timed.clock.install();
   await timed.goto(origin + "/verdensquiz");

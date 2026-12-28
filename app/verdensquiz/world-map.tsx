@@ -105,8 +105,10 @@ function subscribePortrait(callback: () => void) {
 const portraitSnapshot = () => window.matchMedia(portraitQuery).matches;
 const serverPortrait = () => false;
 const scopeNames:Record<string,{no:string;en:string}>={World:{no:"Verden",en:"World"},Africa:{no:"Afrika",en:"Africa"},Asia:{no:"Asia",en:"Asia"},Europe:{no:"Europa",en:"Europe"},"North America":{no:"Nord-Amerika",en:"North America"},"South America":{no:"Sør-Amerika",en:"South America"},Oceania:{no:"Oseania",en:"Oceania"}};
-export default function WorldMap({activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId}:{activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
-  const [shapes,setShapes]=useState<Shape[]>([]),[status,setStatus]=useState("loading");
+export type MapStatus = "loading" | "ready" | "error";
+export default function WorldMap({status, onStatus, activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId}:{status:MapStatus;onStatus:(status:MapStatus)=>void;activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
+  const [shapes,setShapes]=useState<Shape[]>([]);
+  const [attempt, setAttempt] = useState(0);
   const portrait = useSyncExternalStore(subscribePortrait, portraitSnapshot, serverPortrait);
   const baseView=(portrait && portraitViews[scope]) || continentViews[scope] || continentViews.World;
   const [viewState,setViewState]=useState(()=>({baseView,view:baseView}));
@@ -129,7 +131,42 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     dragOrigin.current=null;
     pinchOrigin.current=null;
   },[baseView]);
-  useEffect(()=>{const c=new AbortController();fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json",{signal:c.signal}).then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Topo>}).then(data=>{setShapes(pathsFrom(data));setStatus("ready")}).catch(()=>{if(!c.signal.aborted)setStatus("error")});return()=>c.abort()},[]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      onStatus("error");
+    }, 15000);
+    async function load() {
+      try {
+        // Pin the reviewed projection input. A partial or substituted file
+        // must not create a round with missing or malformed targets.
+        const response = await fetch("/atlas/countries-50m.json", {
+          signal: controller.signal,
+          integrity: "sha384-Aw4s9pX1PTPntIYkZ/qV9IYiF5Gv8eTl6Dd/TT56zfO1Wwd+owFwYUuuXNUMrWkc",
+          cache: attempt ? "reload" : "default",
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        const paths = pathsFrom(data);
+        const mapped = new Set(paths.map(path => path.id));
+        if (countries.some(country => !mapped.has(country.id))) throw new Error();
+        setShapes(paths);
+        onStatus("ready");
+      } catch {
+        if (!controller.signal.aborted) onStatus("error");
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [attempt, onStatus]);
+
   const zoomBy=useCallback(function zoomBy(factor:number,focusX?:number,focusY?:number) {
     setView(current=>{
       const width=Math.max(MIN_MAP_WIDTH,Math.min(baseView.width,current.width*factor));
@@ -297,8 +334,6 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
     markers.push({id:anchor.id,x:anchor.x,y:anchor.y,mx,my});
   }
   const active=new Set(activeCountries.map(c=>c.id));
-  const mappedIds=new Set(shapes.flatMap((shape)=>shape.id?[shape.id]:[]));
-  const countriesWithoutShape=status==="ready"&&onCountrySelect?activeCountries.filter((country)=>!mappedIds.has(country.id)):[];
   return <div className="mt-2 overflow-hidden border border-rule bg-panel sm:mt-5">
     <div className="flex items-center justify-between gap-2 flex-wrap border-b border-rule px-2 py-2 text-xs tracking-wide text-muted sm:flex-wrap sm:gap-2 sm:px-3 sm:tracking-[.18em]">
       <span className="hidden sm:inline">{language==="no"?"Verdenskart · "+scopeLabel+" · Ctrl+scroll eller dobbeltklikk for å zoome":"World map · "+scopeLabel+" · Ctrl+scroll or double-click to zoom"}</span>
@@ -334,7 +369,12 @@ export default function WorldMap({activeCountries,found,language,scope,theme="da
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2" style={{borderColor:theme==="light"?"#a1491a":"#ffc17a"}}/>{language==="no"?"Ring = lite land eller øy du mangler":"Ring = small country or island to find"}</span>
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:theme==="light"?"#28754b":"#b2d48e"}}/>{language==="no"?"Fylt = funnet":"Filled = found"}</span>
     </div>
-    {countriesWithoutShape.length>0&&<div role="group" aria-label={language==="no"?"Land uten kartkontur":"Countries without map outlines"} className="border-t border-rule px-3 py-2"><p className="mb-2 text-xs tracking-wide text-muted">{language==="no"?"Land uten kartkontur":"Countries without map outlines"}</p><div className="flex flex-wrap gap-1.5">{countriesWithoutShape.map((country)=><button key={country.id} type="button" onClick={()=>onCountrySelect?.(country.id)} className="border border-rule px-2 py-1 text-xs text-muted hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b2d48e]">{language==="no"?country.norwegian:country.english}</button>)}</div></div>}
-    {status==="error"&&<p className="border-t border-rule px-3 py-2 text-xs text-rust">{language==="no"?"Kartdata kunne ikke lastes. Prøv å oppdatere siden.":"Map data could not be loaded. Try refreshing the page."}</p>}
+    {status === "error" && <div role="alert" className="border-t border-rule px-3 py-2 text-sm text-rust">
+      Kartdata kunne ikke lastes. Prøv igjen eller velg «Skriv land».
+      <button className="ml-2 min-h-10 underline" onClick={() => {
+        onStatus("loading");
+        setAttempt(previous => previous + 1);
+      }}>Prøv igjen</button>
+    </div>}
   </div>;
 }

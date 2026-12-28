@@ -29,7 +29,7 @@ The project uses Next.js App Router, React, and Tailwind CSS. Production deploym
 
 ## Map data
 
-Country outlines use the [World Atlas country dataset](https://github.com/topojson/world-atlas), derived from Natural Earth. The quiz fetches map outlines from jsDelivr.
+Country outlines use the [World Atlas country dataset](https://github.com/topojson/world-atlas), derived from Natural Earth. The quiz serves world-atlas 2.0.2 locally from public/atlas with its ISC notice. When updating the file, review coverage of all targets, refresh the SHA-384 integrity value in world-map.tsx and update the browser fixture in CI.
 
 
 ## Global quiz leaderboard
