@@ -90,23 +90,28 @@ export function editEntryAt(e: Entry, month: string, name: string, amount: numbe
   if (e.frequency === "once") {
     return { ...e, name, amount, changes: {}, overrides: {}, nameChanges: {}, nameOverrides: {}, omitted: [] };
   }
+  const nameChanged = name !== nameAt(e, month);
+  const amountChanged = amount !== amountAt(e, month);
   if (scope === "all") {
-    return { ...e, name, amount, changes: {}, nameChanges: {},
+    return { ...e,
+      ...(nameChanged ? { name, nameChanges: {} } : {}),
+      ...(amountChanged ? { amount, changes: {} } : {}),
       overrides: replaceOverrides ? {} : { ...e.overrides },
       nameOverrides: replaceOverrides ? {} : { ...e.nameOverrides },
       omitted: replaceOverrides ? [] : [...(e.omitted ?? [])] };
   }
   if (scope === "forward" && e.frequency === "monthly") {
-    const next = updateAmount(e, month, amount, "forward");
+    const next = amountChanged ? updateAmount(e, month, amount, "forward") : { ...e };
     const nameChanges = Object.fromEntries(Object.entries(e.nameChanges ?? {}).filter(([key]) => key < month));
     const nameOverrides = { ...e.nameOverrides };
     delete nameOverrides[month];
-    return { ...next, nameChanges: { ...nameChanges, [month]: name }, nameOverrides,
-      omitted: e.omitted?.filter(m => m !== month) };
+    return { ...next,
+      ...(nameChanged ? { nameChanges: { ...nameChanges, [month]: name }, nameOverrides } : {}),
+      omitted: amountChanged ? e.omitted?.filter(m => m !== month) : e.omitted };
   }
-  return { ...e, omitted: e.omitted?.filter(m => m !== month),
-    overrides: amount === amountAt(e, month) ? { ...e.overrides } : { ...e.overrides, [month]: amount },
-    nameOverrides: name === nameAt(e, month) ? { ...e.nameOverrides } : { ...e.nameOverrides, [month]: name },
+  return { ...e, omitted: amountChanged ? e.omitted?.filter(m => m !== month) : e.omitted,
+    overrides: amountChanged ? { ...e.overrides, [month]: amount } : { ...e.overrides },
+    nameOverrides: nameChanged ? { ...e.nameOverrides, [month]: name } : { ...e.nameOverrides },
   };
 }
 export function restoreEntryMonth(e: Entry, month: string): Entry {

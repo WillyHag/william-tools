@@ -158,3 +158,14 @@ test("legacy plans and new name overrides reload and move safely", () => {
   assert.deepEqual(moved.entries[0].omitted, ["2027-05"]);
   assert.match(a.exportCsv(p), /Bonus/);
 });
+test("editing only one field never propagates another field's month override", () => {
+  let e = a.entry("Lønn", "income", 3000000, start);
+  e = a.editEntryAt(e, "2027-03", "Midlertidig navn", 3000000, "month");
+  e = a.editEntryAt(e, "2027-03", "Midlertidig navn", 4000000, "forward");
+  assert.equal(a.nameAt(e, "2027-04"), "Lønn");
+  assert.equal(a.nameAt(e, "2027-03"), "Midlertidig navn");
+  e = a.editEntryAt(e, "2027-03", "Midlertidig navn", 4500000, "all");
+  assert.equal(a.nameAt(e, "2027-04"), "Lønn");
+  assert.equal(a.nameAt(e, "2027-03"), "Midlertidig navn");
+  assert.equal(a.amountAt(e, "2027-04"), 4500000);
+});
