@@ -15,6 +15,14 @@ function loadTypeScript(path) {
   return compiled.exports;
 }
 const { countries } = loadTypeScript("../app/lib/countries.ts");
+const views = {
+  desktop: { Africa: [330,135,440,220], Asia: [300,35,700,350], Europe: [360,20,360,180],
+    "North America": [0,10,500,250], "South America": [120,184,460,230], Oceania: [540,160,460,230] },
+  mobile: { Africa: [420,128,260,240], Asia: [515,8,485,355], Europe: [403,13,274,190],
+    "North America": [30,4,380,286], "South America": [218,182,230,240], Oceania: [733,174,267,236] },
+};
+const continentLabels = { Africa: "AFRIKA", Asia: "ASIA", Europe: "EUROPA",
+  "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", Oceania: "OSEANIA" };
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/opt/google/chrome/google-chrome",
   headless: true, args: ["--no-sandbox"],
@@ -40,6 +48,20 @@ try {
     const map = page.locator("#quiz-review-map svg").first();
     await map.scrollIntoViewIfNeeded();
     const initial = await map.getAttribute("viewBox");
+    const currentTarget = async () => {
+      const name = await page.locator(".hud [aria-live=polite] strong").innerText();
+      const country = countries.find(item => item.norwegian === name);
+      assert.ok(country, name);
+      return country;
+    };
+    const checkContinent = async country => {
+      const label = await page.locator(".hud [aria-live=polite] span").innerText();
+      assert.equal(label.toUpperCase(), continentLabels[country.continent]);
+      const expected = views[mobile ? "mobile" : "desktop"][country.continent];
+      assert.deepEqual((await map.getAttribute("viewBox")).split(" ").map(Number), expected);
+    };
+    const firstTarget = await currentTarget();
+    await checkContinent(firstTarget);
     assert.equal(await map.locator("[tabindex], [role=button], [data-focus-ring], path title").count(), 0);
     assert.equal(await map.locator("circle[data-country-id]").count() > 0, true);
     for (const key of ["Home", "End", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
@@ -71,9 +93,7 @@ try {
     await page.getByRole("button", { name: /Nullstill til/ }).click();
     assert.equal(await map.getAttribute("viewBox"), initial);
     await map.scrollIntoViewIfNeeded();
-    const targetName = await page.locator(".hud [aria-live=polite] strong").innerText();
-    const target = countries.find(country => country.norwegian === targetName);
-    assert.ok(target, targetName);
+    const target = firstTarget;
     // Find a visible point whose actual pointer hit belongs to the country.
     const point = (id, exclude = false) => mapPoint(map, id, exclude);
     const click = async p => mobile ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y);
@@ -84,10 +104,17 @@ try {
     assert.equal(await page.locator(".hud strong").first().innerText(), "0");
     await map.scrollIntoViewIfNeeded();
     const correct = await point(target.id);
-    assert.ok(correct, "visible target " + targetName);
+    assert.ok(correct, "visible target " + target.norwegian);
     await click(correct);
     assert.equal(await page.locator(".hud strong").first().innerText(), "1");
-    assert.equal(await map.getAttribute("viewBox"), initial);
+    let next = await currentTarget();
+    await checkContinent(next);
+    for (let i = 0; i < 20 && next.continent === firstTarget.continent; i++) {
+      await page.getByRole("button", { name: "Hopp over" }).click();
+      next = await currentTarget();
+      await checkContinent(next);
+    }
+    assert.notEqual(next.continent, firstTarget.continent, "automatic continent transition");
     await page.getByRole("button", { name: "Pause" }).click();
     await page.getByRole("button", { name: "Fortsett runden" }).click();
     assert.equal(await map.locator("[tabindex], [data-focus-ring]").count(), 0);
