@@ -124,6 +124,44 @@ try {
   assert.deepEqual(await storedBudget(), { ...remaining, savingsGoals: [] });
   console.log("B1: imported goal-1, cross-type id 1, cancel, expense and goal deletion, reload passed");
 
+  const precise = {
+    monthlyIncome: 12.345,
+    expenses: [{ ...budget.expenses[0], amount: 12.345, note: "legacy" }],
+    savingsGoals: [{ ...budget.savingsGoals[0], target: 98.765, saved: 12.345, note: "legacy" }],
+  };
+  await confirmUpload(JSON.stringify(precise), true);
+  await button(/Inntekt/).click();
+  await page.getByPlaceholder("Månedsinntekt").fill("12.345");
+  await button("OK").click();
+  await visible(page.getByRole("alert").filter({ hasText: "Maks to desimaler" }));
+  await button("Avbryt").click();
+  for (let cycle = 0; cycle < 2; cycle++) {
+    await button(/Inntekt/).click();
+    await page.getByPlaceholder("Månedsinntekt").press("Enter");
+    await selectTab("Budsjett");
+    await button("Rediger Testleie").click();
+    await modal.getByRole("button", { name: "Lagre endringer" }).click();
+    await selectTab("Mål");
+    await button("Rediger målet Testmål").click();
+    await modal.getByRole("button", { name: "Lagre endringer" }).click();
+    await page.reload();
+    await visible(button(/Inntekt/));
+    assert.deepEqual(await storedBudget(), precise);
+    const exported = page.waitForEvent("download");
+    await button("Eksporter budsjett (JSON)").click();
+    assert.deepEqual(JSON.parse(await readFile(await (await exported).path(), "utf8")), precise);
+  }
+  await button(/Inntekt/).click();
+  await page.getByPlaceholder("Månedsinntekt").fill("12 345,50");
+  await button("OK").click();
+  assert.equal((await storedBudget()).monthlyIncome, 12345.5);
+  await button(/Inntekt/).click();
+  await page.getByPlaceholder("Månedsinntekt").fill("12,345");
+  await button("OK").click();
+  await visible(page.getByRole("alert").filter({ hasText: "Maks to desimaler" }));
+  assert.equal((await storedBudget()).monthlyIncome, 12345.5);
+  console.log("B2: income, expense, goal, saved, two reloads and exports retained precision");
+
   // Corruption is preserved until the user explicitly replaces it.
   await page.evaluate(() => localStorage.setItem("budget-v2", "{broken"));
   await page.reload();

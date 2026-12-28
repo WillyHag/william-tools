@@ -3,7 +3,7 @@
 import { useLayoutEffect, useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import {
   CATEGORIES, STORAGE_KEY, budgetTotals, exportBudget, formatKr, goalProgress,
-  monthsToGoal, parseBudget, parseKrInput, readBudget, saveBudget, scenarioTotals,
+  monthsToGoal, parseBudget, editKr, parseEditedKr, readBudget, saveBudget, scenarioTotals,
   type BudgetData, type Category, type Expense, type SavingsGoal, type Snapshot,
 } from "./budget-core";
 
@@ -23,6 +23,8 @@ const CATEGORY_COLORS: Record<Category, string> = {
   Abonnementer: "#68562b",
   Annet: "#505454",
 };
+
+const amountHelp = "Bruk for eksempel 12 345,50 eller 12345.50. Maks to desimaler i nye beløp.";
 
 const GOAL_ICONS = ["🏠", "🚗", "✈️", "💻", "💍", "🎓", "🏦", "⛵"];
 
@@ -229,16 +231,16 @@ interface ExpenseFormProps {
 
 function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
-  const [amount, setAmount] = useState(initial?.amount.toString() ?? "");
+  const [amount, setAmount] = useState(initial ? editKr(initial.amount) : "");
   const [category, setCategory] = useState<Category>(initial?.category ?? "Annet");
   const [date, setDate] = useState(initial?.date ?? new Date().toISOString().slice(0, 10));
   const [recurring, setRecurring] = useState(initial?.recurring ?? false);
   const [error, setError] = useState("");
 
   const handleSubmit = () => {
-    const amt = parseKrInput(amount);
-    if (!name.trim() || amt === null || amt <= 0) {
-      setError("Fyll inn et navn og et beløp større enn 0.");
+    const amt = parseEditedKr(amount, initial?.amount);
+    if (!name.trim() || amt === null || (amt === 0 && initial?.amount !== 0)) {
+      setError("Fyll inn et navn og et beløp større enn 0. " + amountHelp);
       return;
     }
     onSave({
@@ -341,17 +343,17 @@ interface GoalFormProps {
 
 function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
-  const [target, setTarget] = useState(initial?.target.toString() ?? "");
-  const [saved, setSaved] = useState(initial?.saved.toString() ?? "0");
+  const [target, setTarget] = useState(initial ? editKr(initial.target) : "");
+  const [saved, setSaved] = useState(initial ? editKr(initial.saved) : "0");
   const [deadline, setDeadline] = useState(initial?.deadline ?? "");
   const [icon, setIcon] = useState(initial?.icon ?? "🏦");
   const [error, setError] = useState("");
 
   const handleSubmit = () => {
-    const t = parseKrInput(target);
-    const s = parseKrInput(saved);
+    const t = parseEditedKr(target, initial?.target);
+    const s = parseEditedKr(saved, initial?.saved);
     if (!name.trim() || t === null || t <= 0 || s === null) {
-      setError("Fyll inn et navn, et mål over 0 og et gyldig beløp spart.");
+      setError("Fyll inn et navn, et mål over 0 og et gyldig beløp spart. " + amountHelp);
       return;
     }
     onSave({
@@ -718,7 +720,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     try {
       const next = parseBudget(await file.text());
       if (!next) {
-        setStorageWarning("Filen har ugyldig JSON eller en ugyldig budsjettstruktur. Ingen data ble erstattet.");
+        setStorageWarning("Filen har ugyldig JSON, gjentatte nøkler, tall med presisjonstap eller ugyldig budsjettstruktur. Ingen data ble erstattet.");
         return;
       }
       replaceBudget(next, "Vil du erstatte både budsjettet i denne fanen og eventuelle lagrede data med den importerte sikkerhetskopien?");
@@ -786,7 +788,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   }, [updateBudget]);
 
   const saveIncome = () => {
-    const v = parseKrInput(incomeInput);
+    const v = parseEditedKr(incomeInput, data.monthlyIncome);
     if (v === null) { setIncomeError(true); return; }
     updateBudget((d) => ({ ...d, monthlyIncome: v }));
     setEditingIncome(false);
@@ -829,11 +831,11 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                 />
                 <button onClick={saveIncome} className="rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-paper hover:bg-rust">OK</button>
                 <button onClick={() => setEditingIncome(false)} className="text-sm underline">Avbryt</button>
-                {incomeError && <p className="w-full text-sm text-rust" role="alert">Skriv et gyldig beløp i kroner, minst 0.</p>}
+                {incomeError && <p className="w-full text-sm text-rust" role="alert">Skriv et gyldig beløp i kroner, minst 0. {amountHelp}</p>}
               </div>
             ) : (
               <button
-                onClick={() => { setIncomeError(false); setIncomeInput(data.monthlyIncome.toString()); setEditingIncome(true); }}
+                onClick={() => { setIncomeError(false); setIncomeInput(editKr(data.monthlyIncome)); setEditingIncome(true); }}
                 className="group flex items-center gap-2 rounded-md border border-rule bg-panel px-4 py-2 transition hover:border-ink/40"
               >
                 <span className="text-xs text-muted">Inntekt</span>

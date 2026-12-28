@@ -74,10 +74,40 @@ export function isBudgetData(value: unknown): value is BudgetData {
     Array.isArray(value.savingsGoals) && value.savingsGoals.every(goal) && uniqueIds(value.savingsGoals);
 }
 
+// Compare decimal values without first converting the input to a JS number.
+// JSON.parse has already checked syntax, but loses duplicate keys and can round.
+function decimalKey(text: string) {
+  const [base, exponent = "0"] = text.split(/e/i);
+  const [whole, fraction = ""] = base.replace(/^-/, "").split(".");
+  const digits = (whole + fraction).replace(/^0+/, "");
+  if (!digits) return "0";
+  const significant = digits.replace(/0+$/, "");
+  return significant + "e" + (Number(exponent) - fraction.length + digits.length - significant.length);
+}
+
+function losslessJson(raw: string) {
+  const objects: Set<string>[] = [];
+  const tokens = /"(?:[^"\\]|\\.)*"\s*:?|[{}]|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  for (const [token] of raw.matchAll(tokens)) {
+    if (token === "{") objects.push(new Set());
+    else if (token === "}") objects.pop();
+    else if (token.endsWith(":")) {
+      const key = JSON.parse(token.slice(0, -1));
+      const keys = objects[objects.length - 1];
+      if (keys.has(key)) return false;
+      keys.add(key);
+    } else if (!token.startsWith('"')) {
+      const number = Number(token);
+      if (!Number.isFinite(number) || decimalKey(token) !== decimalKey(String(number))) return false;
+    }
+  }
+  return true;
+}
+
 export function parseBudget(raw: string): BudgetData | null {
   try {
     const value: unknown = JSON.parse(raw);
-    return isBudgetData(value) ? value : null;
+    return isBudgetData(value) && losslessJson(raw) ? value : null;
   } catch {
     return null;
   }
@@ -87,12 +117,24 @@ export function formatKr(amount: number): string {
   return amount.toLocaleString("nb-NO", { maximumFractionDigits: 0 }) + " kr";
 }
 
+// The display rounds to whole kroner. Never use it as the editor's source.
+export function editKr(value: number): string {
+  return String(value).replace(".", ",");
+}
+
+export function parseEditedKr(text: string, original?: number): number | null {
+  if (original !== undefined && text === editKr(original)) return original;
+  return parseKrInput(text);
+}
+
 export function parseKrInput(value: string): number | null {
-  const normalized = value.trim().replace(/[\s\u00a0]/g, "")
-    .replace(/\.(?=\d{3}(?:\D|$))/g, "").replace(",", ".");
-  if (!/^\d+(?:\.\d+)?$/.test(normalized)) return null;
+  const text = value.trim().replace(/[\u00a0\u202f]/g, " ");
+  // A dot is unambiguously a group separator only with a decimal comma.
+  const grouped = /^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(text);
+  if (!grouped && !/^(?:\d+|\d{1,3}(?: \d{3})+)(?:[.,]\d{1,2})?$/.test(text)) return null;
+  const normalized = text.replace(grouped ? /\./g : / /g, "").replace(",", ".");
   const amount = Number(normalized);
-  return money(amount) ? amount : null;
+  return money(amount) && decimalKey(normalized) === decimalKey(String(amount)) ? amount : null;
 }
 
 export function budgetTotals(data: BudgetData) {
