@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { STORAGE_KEY } from "../budget/budget-core";
+import { useStoredValue } from "../lib/browser-store";
 import {
   ANNUAL_KEY, type Plan, type Entry, type Kind, type Frequency, type ImportMode, amountAt, editMoney, emptyPlan,
   entry, examplePlan, exportCsv, importBudget, kindNames, money, monthName, movePlan,
-  parseMoney, parsePlan, project, shiftMonth, summarize, updateAmount, validMonth,
+  parseMoney, parsePlan, project, shiftMonth, summarize, validMonth, type EditScope,
+  editEntryAt, hasMonthOverride, nameAt, omitEntryMonth, restoreEntryMonth,
 } from "./annual-core";
 
 const subscribe = () => () => {};
@@ -27,13 +29,13 @@ function Arrow({ direction = "right" }: { direction?: "left" | "right" }) {
 
 export default function AnnualPlanner() {
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
-  return ready ? <Planner /> : <div className="annual-shell wrap"><h1>Årsplan</h1><p>Laster årsplanen …</p></div>;
+  return ready ? <Planner /> : <div id="annual-initial-theme" className="annual-shell wrap" suppressHydrationWarning><h1>Årsplan</h1><p>Laster årsplanen …</p></div>;
 }
 
 type DialogState =
   | { type: "settings" }
   | { type: "import" }
-  | { type: "entry"; id?: string }
+  | { type: "entry"; id?: string; kind?: Kind }
   | { type: "edit"; id: string }
   | { type: "delete"; id: string }
   | { type: "replace"; mode: "empty" | "example" | "budget" };
@@ -70,7 +72,7 @@ function Planner() {
     initial.invalid ? "En lagret årsplan kunne ikke leses. Den er bevart. Velg en ny plan for å erstatte den." : "");
   const [selected, setSelected] = useState(0);
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [dark, setDark] = useState(false);
+  const dark = useStoredValue("william-world-quiz-theme") === "dark";
   const months = useMemo(() => project(plan), [plan]);
   const total = useMemo(() => summarize(months), [months]);
   const month = months[selected];
@@ -134,7 +136,6 @@ function Planner() {
   return <div className="annual-shell" data-theme={dark ? "dark" : "light"}>
     <div className="wrap annual-wrap">
       <div className="annual-crumb"><Link href="/budget">Budsjett</Link><span aria-hidden="true">/</span><span>Årsplan</span>
-        <button className="text-action theme-action" onClick={() => setDark(!dark)}>{dark ? "Lys visning" : "Mørk visning"}</button>
       </div>
       <header className="annual-heading">
         <div><p className="annual-kicker">Personlig økonomi</p><h1>Årsplan<span>.</span></h1></div>
@@ -183,14 +184,20 @@ function Planner() {
         <div className="detail-grid">
           <div className="entry-list">
             {kinds.map(kind => <div className="entry-group" key={kind}>
-              <div className="group-head"><h3>{kindNames[kind]}</h3><strong>{money(month[kind])}</strong></div>
-              {active.filter(e => e.kind === kind).map(e => <div className="entry-row" key={e.id}>
-                <span>{e.name}<small>{frequencies[e.frequency]}</small></span>
-                <button className="text-action" onClick={() => setDialog({ type: "edit", id: e.id })} aria-label={`Rediger ${e.name}`}>{money(amountAt(e, month.month))} <span aria-hidden="true">↗</span></button>
-              </div>)}
+              <div className="group-head"><h3>{kindNames[kind]}</h3>
+                <div className="group-tools"><strong>{money(month[kind])}</strong>
+                  <button className="text-action add-kind" aria-label={`Legg til ${kindNames[kind].toLowerCase()}`} onClick={() => setDialog({ type: "entry", kind })}>＋ Legg til</button>
+                </div>
+              </div>
+              {active.filter(e => e.kind === kind).map(e => <button className="entry-row month-entry" key={e.id}
+                onClick={() => setDialog({ type: "edit", id: e.id })} aria-label={`Rediger ${nameAt(e, month.month)}`}>
+                <span>{nameAt(e, month.month)}<small>{frequencies[e.frequency]}{e.omitted?.includes(month.month) ? " · Utelatt denne måneden" : hasMonthOverride(e, month.month) ? " · Egen månedsverdi" : ""}</small></span>
+                <span className="month-entry-end">{e.omitted?.includes(month.month) ? "Utelatt" : money(amountAt(e, month.month))}
+                  <span className="edit-indicator"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m4 16 12-12 4 4L8 20H4zM13 7l4 4"/></svg><span>Rediger</span></span>
+                </span>
+              </button>)}
               {!active.some(e => e.kind === kind) && <p className="annual-help">Ingen poster denne måneden.</p>}
             </div>)}
-            <button className="primary-action" onClick={() => setDialog({ type: "entry" })}>Legg til post <span aria-hidden="true">＋</span></button>
           </div>
           <aside className="month-summary">
             <h3>Denne måneden</h3>
@@ -263,13 +270,15 @@ function Editor({ state, plan, month, close, save, replace }: {
 }) {
   const original = (state.type === "entry" || state.type === "edit" || state.type === "delete") ?
     plan.entries.find(e => e.id === state.id) : undefined;
-  const [name, setName] = useState(original?.name ?? "");
-  const [kind, setKind] = useState<Kind>(original?.kind ?? "expense");
+  const [name, setName] = useState(state.type === "edit" && original ? nameAt(original, month) : original?.name ?? "");
+  const [kind, setKind] = useState<Kind>(original?.kind ?? (state.type === "entry" ? state.kind : undefined) ?? "expense");
   const [frequency, setFrequency] = useState<Frequency>(original?.frequency ?? "once");
   const [start, setStart] = useState(state.type === "settings" ? plan.start : original?.start ?? month);
   const [value, setValue] = useState(editMoney(state.type === "settings" ? plan.balance :
     state.type === "edit" && original ? amountAt(original, month) : original?.amount ?? 0));
-  const [scope, setScope] = useState<"month" | "forward">("month");
+  const [scope, setScope] = useState<EditScope>("month");
+  const [replaceOverrides, setReplaceOverrides] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [importMode, setImportMode] = useState<ImportMode>("first");
   const [error, setError] = useState("");
   const available = Array.from({ length: 12 }, (_, i) => shiftMonth(plan.start, i));
@@ -287,14 +296,16 @@ function Editor({ state, plan, month, close, save, replace }: {
     const n = parseMoney(value);
     if (n === null) { setError("Oppgi et entydig, positivt beløp eller null, for eksempel 1 250,50."); return; }
     if (state.type === "edit" && original) {
-      save({ ...plan, entries: plan.entries.map(item => item.id === original.id ? updateAmount(item, month, n, scope) : item) }); return;
+      if (!name.trim() || name.trim().length > 100) { setError("Oppgi en beskrivelse på inntil 100 tegn."); return; }
+      const edited = editEntryAt(original, month, name.trim(), n, scope, replaceOverrides);
+      save({ ...plan, entries: plan.entries.map(item => item.id === original.id ? edited : item) }); return;
     }
     if (state.type === "entry") {
       if (!name.trim() || name.trim().length > 100 || !available.includes(start)) { setError("Oppgi navn og en måned i planen."); return; }
       if (original) {
         const scheduleChanged = start !== original.start || frequency !== original.frequency;
         const edited: Entry = { ...original, name: name.trim(), kind, frequency, start, amount: n,
-          ...(scheduleChanged ? { changes: {}, overrides: {} } : {}) };
+          ...(scheduleChanged ? { changes: {}, overrides: {}, nameChanges: {}, nameOverrides: {}, omitted: [] } : {}) };
         save({ ...plan, entries: plan.entries.map(item => item.id === original.id ? edited : item) });
       } else {
         if (plan.entries.length >= 200) { setError("Planen kan ha inntil 200 poster."); return; }
@@ -302,6 +313,15 @@ function Editor({ state, plan, month, close, save, replace }: {
       }
     }
   }
+  if (state.type === "edit" && original && deleting) return <Modal title="Fjerne posten?" close={close}>
+    <p>«{nameAt(original, month)}» i {monthName(month, true)}.</p>
+    <p className="annual-help">{original.frequency === "once" ? "Engangsposten fjernes fra planen." : "Velg om posten skal fjernes bare denne måneden eller fra hele planen."}</p>
+    <div className="dialog-actions">
+      <button className="secondary-action" onClick={() => setDeleting(false)}>Tilbake</button>
+      {original.frequency !== "once" && <button className="secondary-action" onClick={() => save({ ...plan, entries: plan.entries.map(e => e.id === original.id ? omitEntryMonth(e, month) : e) })}>Fjern denne måneden</button>}
+      <button className="primary-action" onClick={() => save({ ...plan, entries: plan.entries.filter(e => e.id !== original.id) })}>Slett {original.frequency === "once" ? "post" : "hele posten"}</button>
+    </div>
+  </Modal>;
   if (state.type === "import") return <Modal title="Hent fra budsjettplanleggeren" close={close}>
     <div className="annual-form">
       <p>Inntekt og utgifter kopieres til årsplanen. Faste utgifter gjentas hver måned. Datoer i budsjettet er merknader og brukes ikke som betalingsdatoer.</p>
@@ -333,13 +353,20 @@ function Editor({ state, plan, month, close, save, replace }: {
         <label>Startsaldo (kr)<input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} required /></label>
         <p className="annual-help">Når startmåneden endres, flyttes alle poster og månedlige endringer like mange måneder.</p>
       </> : state.type === "edit" ? <>
-        <p>{cap(monthName(month, true))}</p>
+        <p className="dialog-month">{cap(monthName(month, true))} · {original ? kindNames[original.kind] : ""}</p>
+        <label>Beskrivelse<input value={name} maxLength={100} onChange={e => setName(e.target.value)} required /></label>
         <label>Beløp (kr)<input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} required /></label>
-        {original?.frequency === "monthly" && <fieldset><legend>Endringen gjelder</legend>
-          <label className="radio-label"><input type="radio" name="scope" checked={scope === "month"} onChange={() => setScope("month")}/> Bare denne måneden</label>
-          <label className="radio-label"><input type="radio" name="scope" checked={scope === "forward"} onChange={() => setScope("forward")}/> Fra denne måneden og videre</label>
-          {scope === "forward" && <p className="annual-help">Senere endringer i grunnbeløpet erstattes. Egne månedsbeløp beholdes.</p>}
+        {original && original.frequency !== "once" && <fieldset className="entry-scope"><legend>Endringen gjelder</legend>
+          <label className="radio-label"><input type="radio" name="scope" checked={scope === "month"} onChange={() => setScope("month")}/>
+            <span>Kun denne måneden<small>Andre måneder beholdes.</small></span></label>
+          {original.frequency === "monthly" && <label className="radio-label"><input type="radio" name="scope" checked={scope === "forward"} onChange={() => setScope("forward")}/>
+            <span>Denne og fremtidige måneder<small>Senere serieendringer erstattes. Egne månedsverdier beholdes.</small></span></label>}
+          <label className="radio-label"><input type="radio" name="scope" checked={scope === "all"} onChange={() => setScope("all")}/>
+            <span>Hele perioden<small>Grunnbeløp og beskrivelse endres for hele serien. Tidligere serieendringer erstattes.</small></span></label>
+          {scope === "all" && <label className="check-label"><input type="checkbox" checked={replaceOverrides} onChange={e => setReplaceOverrides(e.target.checked)}/> Erstatt også egne månedsverdier</label>}
         </fieldset>}
+        {original && hasMonthOverride(original, month) && <button type="button" className="text-action" onClick={() =>
+          save({ ...plan, entries: plan.entries.map(e => e.id === original.id ? restoreEntryMonth(e, month) : e) })}>Gjenopprett månedens grunnverdi</button>}
       </> : <>
         <label>Navn<input value={name} maxLength={100} onChange={e => setName(e.target.value)} placeholder="For eksempel bilreparasjon" required /></label>
         <label>Type<select value={kind} onChange={e => setKind(e.target.value as Kind)}>
@@ -354,6 +381,7 @@ function Editor({ state, plan, month, close, save, replace }: {
       <p className="annual-help">Bruk for eksempel 12 345,50 eller 12345.50.</p>
       {error && <p role="alert" className="form-error">{error}</p>}
       <div className="dialog-actions">
+        {state.type === "edit" && original && <button type="button" className="text-action delete-action" onClick={() => setDeleting(true)}>Slett</button>}
         {state.type === "entry" && original && <button type="button" className="text-action" onClick={() => {
           if (window.confirm(`Slette «${original.name}» fra hele planen?`)) save({ ...plan, entries: plan.entries.filter(e => e.id !== original.id) });
         }}>Slett post</button>}

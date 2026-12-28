@@ -14,6 +14,9 @@ export interface Entry {
   amount: number;
   changes: Record<string, number>;
   overrides: Record<string, number>;
+  nameChanges?: Record<string, string>;
+  nameOverrides?: Record<string, string>;
+  omitted?: string[];
 }
 export interface Plan {
   version: 1;
@@ -75,12 +78,54 @@ export function updateAmount(e: Entry, month: string, amount: number, scope: "mo
   delete overrides[month];
   return { ...e, changes: { ...changes, [month]: amount }, overrides };
 }
+export type EditScope = "month" | "forward" | "all";
+export function nameAt(e: Entry, month: string) {
+  if (e.nameOverrides && Object.hasOwn(e.nameOverrides, month)) return e.nameOverrides[month];
+  let name = e.name;
+  for (const key of Object.keys(e.nameChanges ?? {}).sort()) if (key <= month) name = e.nameChanges![key];
+  return name;
+}
+// The series and its independent month exceptions are stored separately.
+export function editEntryAt(e: Entry, month: string, name: string, amount: number, scope: EditScope, replaceOverrides = false): Entry {
+  if (e.frequency === "once") {
+    return { ...e, name, amount, changes: {}, overrides: {}, nameChanges: {}, nameOverrides: {}, omitted: [] };
+  }
+  if (scope === "all") {
+    return { ...e, name, amount, changes: {}, nameChanges: {},
+      overrides: replaceOverrides ? {} : { ...e.overrides },
+      nameOverrides: replaceOverrides ? {} : { ...e.nameOverrides },
+      omitted: replaceOverrides ? [] : [...(e.omitted ?? [])] };
+  }
+  if (scope === "forward" && e.frequency === "monthly") {
+    const next = updateAmount(e, month, amount, "forward");
+    const nameChanges = Object.fromEntries(Object.entries(e.nameChanges ?? {}).filter(([key]) => key < month));
+    const nameOverrides = { ...e.nameOverrides };
+    delete nameOverrides[month];
+    return { ...next, nameChanges: { ...nameChanges, [month]: name }, nameOverrides,
+      omitted: e.omitted?.filter(m => m !== month) };
+  }
+  return { ...e, omitted: e.omitted?.filter(m => m !== month),
+    overrides: amount === amountAt(e, month) ? { ...e.overrides } : { ...e.overrides, [month]: amount },
+    nameOverrides: name === nameAt(e, month) ? { ...e.nameOverrides } : { ...e.nameOverrides, [month]: name },
+  };
+}
+export function restoreEntryMonth(e: Entry, month: string): Entry {
+  const overrides = { ...e.overrides }, nameOverrides = { ...e.nameOverrides };
+  delete overrides[month]; delete nameOverrides[month];
+  return { ...e, overrides, nameOverrides, omitted: e.omitted?.filter(m => m !== month) };
+}
+export function hasMonthOverride(e: Entry, month: string) {
+  return Object.hasOwn(e.overrides, month) || Object.hasOwn(e.nameOverrides ?? {}, month);
+}
+export function omitEntryMonth(e: Entry, month: string): Entry {
+  return { ...e, overrides: { ...e.overrides, [month]: 0 }, omitted: [...new Set([...(e.omitted ?? []), month])] };
+}
 export function project(plan: Plan) {
   let balance = plan.balance;
   return Array.from({ length: 12 }, (_, i) => {
     const month = shiftMonth(plan.start, i);
     let income = 0, expense = 0, saving = 0;
-    const items = plan.entries.map(e => ({ ...e, value: amountAt(e, month) })).filter(e => e.value !== 0);
+    const items = plan.entries.map(e => ({ ...e, name: nameAt(e, month), value: amountAt(e, month) })).filter(e => e.value !== 0);
     for (const e of items) {
       if (e.kind === "income") income += e.value;
       else if (e.kind === "expense") expense += e.value;
@@ -97,6 +142,10 @@ export function summarize(months: ReturnType<typeof project>) {
 }
 function obj(v: unknown): v is Record<string, unknown> { return typeof v === "object" && v !== null && !Array.isArray(v); }
 function amount(v: unknown): v is number { return typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= MAX_ORE; }
+function names(v: unknown): v is Record<string, string> {
+  return obj(v) && Object.keys(v).length <= 1200 && Object.entries(v).every(([k, n]) =>
+    validMonth(k) && typeof n === "string" && !!n.trim() && n.length <= 100);
+}
 function amounts(v: unknown): v is Record<string, number> {
   return obj(v) && Object.keys(v).length <= 1200 && Object.entries(v).every(([k, n]) => validMonth(k) && amount(n));
 }
@@ -110,7 +159,9 @@ export function parsePlan(raw: string): Plan | null {
     for (const e of p.entries) {
       if (!obj(e) || typeof e.id !== "string" || !e.id || ids.has(e.id) || typeof e.name !== "string" || !e.name.trim() || e.name.length > 100 ||
         !["income", "expense", "saving"].includes(String(e.kind)) || !["monthly", "once", "annual"].includes(String(e.frequency)) ||
-        !validMonth(e.start) || !amount(e.amount) || !amounts(e.changes) || !amounts(e.overrides)) return null;
+        !validMonth(e.start) || !amount(e.amount) || !amounts(e.changes) || !amounts(e.overrides) ||
+        (e.nameChanges !== undefined && !names(e.nameChanges)) || (e.nameOverrides !== undefined && !names(e.nameOverrides)) ||
+        (e.omitted !== undefined && (!Array.isArray(e.omitted) || e.omitted.length > 1200 || !e.omitted.every(validMonth)))) return null;
       ids.add(e.id);
     }
     return p as unknown as Plan;
@@ -158,7 +209,12 @@ export function movePlan(plan: Plan, start: string): Plan {
   const delta = monthNumber(start) - monthNumber(plan.start);
   const move = (s: string) => shiftMonth(s, delta);
   const moveMap = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [move(k), v]));
-  return { ...plan, start, entries: plan.entries.map(e => ({ ...e, start: move(e.start), changes: moveMap(e.changes), overrides: moveMap(e.overrides) })) };
+  const moveNames = (m: Record<string, string>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [move(k), v]));
+  return { ...plan, start, entries: plan.entries.map(e => ({ ...e, start: move(e.start), changes: moveMap(e.changes), overrides: moveMap(e.overrides),
+    ...(e.nameChanges ? { nameChanges: moveNames(e.nameChanges) } : {}),
+    ...(e.nameOverrides ? { nameOverrides: moveNames(e.nameOverrides) } : {}),
+    ...(e.omitted ? { omitted: e.omitted.map(move) } : {}),
+  })) };
 }
 function csvText(s: string) {
   const safe = /^[\s]*[=+@\-\t\r]/.test(s) ? "'" + s : s;

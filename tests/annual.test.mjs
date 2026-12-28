@@ -114,3 +114,47 @@ test("Norwegian decimal input, ambiguity, repeated edits and CSV", () => {
   assert.match(csv, /125,50/);
   assert.match(csv, /'=1\+1/);
 });
+
+test("monthly description and amount overrides restore without changing other months", () => {
+  const e = a.entry("Lønn", "income", 3000000, start);
+  const march = a.editEntryAt(e, "2027-03", "Ekstrajobb", 3200000, "month");
+  const may = a.editEntryAt(march, "2027-05", "Mai-lønn", 3300000, "month");
+  assert.equal(a.nameAt(may, "2027-03"), "Ekstrajobb");
+  assert.equal(a.amountAt(may, "2027-04"), 3000000);
+  const restored = a.restoreEntryMonth(may, "2027-03");
+  assert.equal(a.nameAt(restored, "2027-03"), "Lønn");
+  assert.equal(a.amountAt(restored, "2027-03"), 3000000);
+  assert.equal(a.nameAt(restored, "2027-05"), "Mai-lønn");
+  assert.equal(a.amountAt(restored, "2027-05"), 3300000);
+});
+test("forward and whole series retain independent overrides unless explicitly replaced", () => {
+  let e = a.entry("Lønn", "income", 3000000, start);
+  e = a.editEntryAt(e, "2027-03", "Mars", 3100000, "month");
+  e = a.editEntryAt(e, "2027-09", "September", 3500000, "month");
+  e = a.editEntryAt(e, "2027-06", "Ny lønn", 4000000, "forward");
+  assert.equal(a.amountAt(e, "2027-05"), 3000000);
+  assert.equal(a.amountAt(e, "2027-07"), 4000000);
+  assert.equal(a.amountAt(e, "2027-09"), 3500000);
+  e = a.editEntryAt(e, "2027-07", "Grunnlønn", 4200000, "all");
+  assert.equal(a.amountAt(e, "2027-02"), 4200000);
+  assert.equal(a.amountAt(e, "2027-03"), 3100000);
+  assert.equal(a.nameAt(e, "2027-09"), "September");
+  const replaced = a.editEntryAt(e, "2027-07", "Alle", 4400000, "all", true);
+  assert.equal(a.amountAt(replaced, "2027-03"), 4400000);
+  assert.equal(a.nameAt(replaced, "2027-09"), "Alle");
+  const skipped = a.omitEntryMonth(replaced, "2027-04");
+  assert.equal(a.amountAt(skipped, "2027-04"), 0);
+  assert.equal(a.amountAt(skipped, "2027-05"), 4400000);
+  assert.equal(a.amountAt(a.restoreEntryMonth(skipped, "2027-04"), "2027-04"), 4400000);
+});
+test("legacy plans and new name overrides reload and move safely", () => {
+  const p = sample();
+  assert.deepEqual(a.parsePlan(JSON.stringify(p)), p);
+  p.entries[0] = a.editEntryAt(p.entries[0], "2027-03", "Bonus", 12345, "month");
+  p.entries[0] = a.omitEntryMonth(p.entries[0], "2027-04");
+  const moved = a.movePlan(p, "2027-02");
+  assert.ok(a.parsePlan(JSON.stringify(moved)));
+  assert.equal(a.nameAt(moved.entries[0], "2027-04"), "Bonus");
+  assert.deepEqual(moved.entries[0].omitted, ["2027-05"]);
+  assert.match(a.exportCsv(p), /Bonus/);
+});

@@ -28,15 +28,15 @@ export default function PlatformNav() {
         <Link className="shortcut" href={path === "/verdensquiz" ? "/verdensquiz/toppliste" : "/verdensquiz"}>
           {path === "/verdensquiz" ? "Toppliste" : "Spill quizzen"}
         </Link>
-        <button className="theme-switch" type="button" aria-label={dark ? "Bytt til lys modus" : "Bytt til mørk modus"}
+      </>}
+      {(game || path === "/aarsplan") && <button className="theme-switch" type="button" aria-label={dark ? "Bytt til lys modus" : "Bytt til mørk modus"}
           onClick={() => writeStored("william-world-quiz-theme", dark ? "light" : "dark")}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6">
             {dark ? <><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></> :
               <path d="M21 14A9.4 9.4 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/>}
           </svg>
           {dark ? "Lys" : "Mørk"}
-        </button>
-      </>}
+        </button>}
       <MobileMenu>{items}</MobileMenu>
     </header>
   );

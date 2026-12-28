@@ -9,5 +9,8 @@ export const metadata: Metadata = {
 };
 
 export default function AnnualPage() {
-  return <AnnualPlanner />;
+  return <>
+    <AnnualPlanner />
+    <script dangerouslySetInnerHTML={{ __html: `try{var p=document.getElementById("annual-initial-theme");if(p&&localStorage.getItem("william-world-quiz-theme")==="dark")p.setAttribute("data-theme","dark")}catch(e){}` }} />
+  </>;
 }
