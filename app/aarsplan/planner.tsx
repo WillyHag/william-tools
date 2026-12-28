@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { STORAGE_KEY } from "../budget/budget-core";
 import {
-  ANNUAL_KEY, type Plan, type Entry, type Kind, type Frequency, amountAt, editMoney, emptyPlan,
+  ANNUAL_KEY, type Plan, type Entry, type Kind, type Frequency, type ImportMode, amountAt, editMoney, emptyPlan,
   entry, examplePlan, exportCsv, importBudget, kindNames, money, monthName, movePlan,
   parseMoney, parsePlan, project, shiftMonth, summarize, updateAmount, validMonth,
 } from "./annual-core";
@@ -32,6 +32,7 @@ export default function AnnualPlanner() {
 
 type DialogState =
   | { type: "settings" }
+  | { type: "import" }
   | { type: "entry"; id?: string }
   | { type: "edit"; id: string }
   | { type: "delete"; id: string }
@@ -98,19 +99,20 @@ function Planner() {
     setNotice("");
     return true;
   }
-  function replace(mode: "empty" | "example" | "budget") {
+  function replace(mode: "empty" | "example" | "budget", importMode: ImportMode = "first") {
     let next: Plan;
     let message = mode === "empty" ? "Tom årsplan opprettet." : "Eksempelplan åpnet.";
     if (mode === "budget") {
       let raw: string | null;
       try { raw = localStorage.getItem(STORAGE_KEY); } catch { setNotice("Kunne ikke lese budsjettet fra nettleseren."); close(); return; }
-      const imported = importBudget(raw, plan.start);
+      const imported = importBudget(raw, plan.start, importMode);
       if (!imported) { setNotice("Fant ingen gyldige budsjettdata som kan kopieres. Åpne budsjettplanleggeren og lagre et budsjett først."); close(); return; }
       next = imported.plan; message = imported.note;
     } else next = mode === "empty" ? emptyPlan(plan.start) : examplePlan(plan.start);
     if (commit(next, true)) { setSelected(0); setNotice(message); close(); }
   }
   function requestReplace(mode: "empty" | "example" | "budget") {
+    if (mode === "budget") { setDialog({ type: "import" }); return; }
     if (saved || invalid) setDialog({ type: "replace", mode });
     else replace(mode);
   }
@@ -257,7 +259,7 @@ function BalanceChart({ months, selected, select, start }: {
 
 function Editor({ state, plan, month, close, save, replace }: {
   state: DialogState; plan: Plan; month: string; close: () => void; save: (p: Plan) => void;
-  replace: (m: "empty" | "example" | "budget") => void;
+  replace: (m: "empty" | "example" | "budget", mode?: ImportMode) => void;
 }) {
   const original = (state.type === "entry" || state.type === "edit" || state.type === "delete") ?
     plan.entries.find(e => e.id === state.id) : undefined;
@@ -268,6 +270,7 @@ function Editor({ state, plan, month, close, save, replace }: {
   const [value, setValue] = useState(editMoney(state.type === "settings" ? plan.balance :
     state.type === "edit" && original ? amountAt(original, month) : original?.amount ?? 0));
   const [scope, setScope] = useState<"month" | "forward">("month");
+  const [importMode, setImportMode] = useState<ImportMode>("first");
   const [error, setError] = useState("");
   const available = Array.from({ length: 12 }, (_, i) => shiftMonth(plan.start, i));
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -299,6 +302,18 @@ function Editor({ state, plan, month, close, save, replace }: {
       }
     }
   }
+  if (state.type === "import") return <Modal title="Hent fra budsjettplanleggeren" close={close}>
+    <div className="annual-form">
+      <p>Inntekt og utgifter kopieres til årsplanen. Faste utgifter gjentas hver måned. Datoer i budsjettet er merknader og brukes ikke som betalingsdatoer.</p>
+      <fieldset><legend>Poster uten fast merking</legend>
+        <label className="radio-label"><input type="radio" name="import-mode" checked={importMode === "first"} onChange={() => setImportMode("first")}/> Legg i startmåneden</label>
+        <label className="radio-label"><input type="radio" name="import-mode" checked={importMode === "monthly"} onChange={() => setImportMode("monthly")}/> Gjenta hver måned</label>
+      </fieldset>
+      <p className="annual-help">Du kan flytte enkeltposter etterpå. Sparemål kopieres ikke som månedlig sparing. En eventuell lagret årsplan erstattes. Månedsbudsjettet beholdes uendret.</p>
+      <div className="dialog-actions"><button className="secondary-action" onClick={close}>Avbryt</button>
+        <button className="primary-action" onClick={() => replace("budget", importMode)}>Kopier budsjett</button></div>
+    </div>
+  </Modal>;
   if (state.type === "replace") return <Modal title="Erstatte årsplanen?" close={close}>
     <p>Den gjeldende årsplanen erstattes med {state.mode === "empty" ? "en tom plan" : state.mode === "example" ? "et eksempel" : "en kopi av budsjettet"}. Det eksisterende månedsbudsjettet endres ikke.</p>
     <div className="dialog-actions"><button className="secondary-action" onClick={close}>Avbryt</button>

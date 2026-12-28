@@ -4,6 +4,7 @@ export const ANNUAL_KEY = "william-annual-plan-v1";
 export const MAX_ORE = 100_000_000_000;
 export type Kind = "income" | "expense" | "saving";
 export type Frequency = "monthly" | "once" | "annual";
+export type ImportMode = "first" | "monthly";
 export interface Entry {
   id: string;
   name: string;
@@ -133,7 +134,7 @@ export function examplePlan(start: string): Plan {
     entry("Julegaver", "expense", 350000, calendar(12), "once"),
   ] };
 }
-export function importBudget(raw: string | null, start: string): { plan: Plan; note: string } | null {
+export function importBudget(raw: string | null, start: string, mode: ImportMode): { plan: Plan; note: string } | null {
   if (!raw) return null;
   const b: BudgetData | null = parseBudget(raw);
   if (!b) return null;
@@ -144,20 +145,14 @@ export function importBudget(raw: string | null, start: string): { plan: Plan; n
   const income = convert(b.monthlyIncome);
   if (income === null) return null;
   const entries = [entry("Månedsinntekt", "income", income, start)];
-  let skipped = 0;
   for (const e of b.expenses) {
     const cents = convert(e.amount);
     if (cents === null || e.name.length > 100) return null;
-    if (e.recurring) entries.push(entry(e.name, "expense", cents, start));
-    else {
-      const month = e.date.slice(0, 7);
-      if (!validMonth(month) || month < start || month > shiftMonth(start, 11)) { skipped++; continue; }
-      entries.push(entry(e.name, "expense", cents, month, "once"));
-    }
+    entries.push(entry(e.name, "expense", cents, start, e.recurring || mode === "monthly" ? "monthly" : "once"));
   }
   if (entries.length > 200) return null;
   return { plan: { ...emptyPlan(start), origin: "budget", entries },
-    note: `Månedsinntekt og ${entries.length - 1} utgiftsposter kopiert. Faste utgifter gjentas hver måned. ${skipped} daterte poster utenfor perioden eller uten dato ble utelatt. Sparemål og startsaldo må legges inn separat.` };
+    note: `Månedsinntekt og ${entries.length - 1} utgiftsposter kopiert. Poster uten fast merking ${mode === "monthly" ? "gjentas hver måned" : "ligger i startmåneden"}. Sparemål og startsaldo må legges inn separat.` };
 }
 export function movePlan(plan: Plan, start: string): Plan {
   const delta = monthNumber(start) - monthNumber(plan.start);

@@ -80,20 +80,23 @@ test("empty plan, annual occurrence, moving period and reload", () => {
   assert.equal(a.parsePlan("{broken"), null);
   assert.equal(a.parsePlan(JSON.stringify({ ...p, entries: [p.entries[0], p.entries[0]] })), null);
 });
-test("read-only import respects recurring and dated expenses, skips goals", () => {
+test("read-only import respects explicit recurrence choice and skips goals", () => {
   const raw = JSON.stringify({ monthlyIncome: 30000.25, expenses: [
     { id: "1", name: "Leie", amount: 12000, category: "Bolig", date: "2026-12-01", recurring: true },
     { id: "2", name: "Gave", amount: 500.5, category: "Annet", date: "2027-05-01" },
     { id: "3", name: "Udatert", amount: 100, category: "Annet", date: "" },
   ], savingsGoals: [{ id: "g", name: "Mål", target: 10000, saved: 10, deadline: "", icon: "" }] });
-  const before = raw, result = a.importBudget(raw, start);
+  const before = raw, result = a.importBudget(raw, start, "first");
   assert.ok(result);
   assert.equal(raw, before);
-  assert.equal(result.plan.entries.length, 3);
-  assert.equal(a.project(result.plan)[4].expense, 1250050);
+  assert.equal(result.plan.entries.length, 4);
+  assert.equal(a.project(result.plan)[0].expense, 1260050);
+  assert.equal(a.project(result.plan)[4].expense, 1200000);
   assert.equal(a.project(result.plan)[0].saving, 0);
-  assert.match(result.note, /1 daterte poster/);
-  assert.equal(a.importBudget("{bad", start), null);
+  assert.match(result.note, /startmåneden/);
+  const monthly = a.importBudget(raw, start, "monthly");
+  assert.equal(a.project(monthly.plan)[4].expense, 1260050);
+  assert.equal(a.importBudget("{bad", start, "first"), null);
 });
 test("Norwegian decimal input, ambiguity, repeated edits and CSV", () => {
   for (const [input, value] of [["12 345,50",1234550],["1.234,50",123450],["0",0],["0,29",29]])
