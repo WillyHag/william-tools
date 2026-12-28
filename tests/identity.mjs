@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { mapPoint } from "./map-pointer.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -249,8 +250,17 @@ async function interactions() {
   await button(page, /Finn landet på kartet/).click();
   await button(page, /Start quizzen/).click();
   const target = await page.locator(".hud [aria-live] strong").innerText();
-  const wrong = target === "Brasil" ? "Japan" : "Brasil";
-  await map.getByRole("button", { name: wrong, exact: true }).first().press("Enter");
+  const continent = (await page.locator(".hud [aria-live] span").innerText()).toUpperCase();
+  const candidates = {
+    AFRIKA: ["Egypt", "egypt", "south-africa"], ASIA: ["Japan", "japan", "china"],
+    EUROPA: ["Frankrike", "france", "germany"], "NORD-AMERIKA": ["Canada", "canada", "united-states"],
+    "SØR-AMERIKA": ["Brasil", "brazil", "argentina"], OSEANIA: ["Australia", "australia", "new-zealand"],
+  }[continent];
+  const wrong = target === candidates[0] ? candidates[2] : candidates[1];
+  await map.scrollIntoViewIfNeeded();
+  const position = await mapPoint(map, wrong);
+  assert.ok(position, "wrong country is visible");
+  await page.mouse.click(position.x, position.y);
   await page.getByText(/−2 sek · du valgte/).waitFor();
   await button(page, "Hopp over").click();
   await button(page, "Avslutt runden").click();

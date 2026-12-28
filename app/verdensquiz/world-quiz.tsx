@@ -9,8 +9,7 @@ import { continents, countries, isInContinent } from "../lib/countries";
 import WorldMap, { type MapStatus } from "./world-map";
 import { parseStored, readStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
 
-import { normalizeAnswer as normalize, findAnswer, elapsedSeconds, ambiguousAnswers } from "./quiz-core";
-const ambiguous = ambiguousAnswers(countries);
+import { findAnswer, elapsedSeconds } from "./quiz-core";
 const labels: Record<string, string> = { "Africa": "AFRIKA", "Asia": "ASIA", "Europe": "EUROPA", "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", "Oceania": "OSEANIA" };
 type Split = { id: string; at: number };
 type PaceRound = { splits: Split[]; seconds: number };
@@ -50,6 +49,7 @@ export default function WorldQuiz() {
   const canSubmit = selection !== "Daily" || (dailyEligible && !expired);
   const displayLanguage = useStoredValue("william-world-quiz-language") === "en" ? "en" : "no";
   const [answers, setAnswers] = useState<string[]>([]);
+  const registered = useRef(new Set<string>());
   const [mapReview,setMapReview]=useState<{id:string;sequence:number}|null>(null);
   const [guess, setGuess] = useState("");
   const [message, setMessage] = useState("");
@@ -198,8 +198,7 @@ export default function WorldQuiz() {
 
   function enterRound() {
     flushSync(() => setPhase("running"));
-    if (isMapMode) boardRef.current?.querySelector<SVGPathElement>('path[tabindex="0"]')?.focus({preventScroll:true});
-    else inputRef.current?.focus({preventScroll:true});
+    if (!isMapMode) inputRef.current?.focus({preventScroll:true});
     boardRef.current?.scrollIntoView({behavior:"instant",block:"start"});
   }
   function practiceMissing() {
@@ -274,6 +273,7 @@ export default function WorldQuiz() {
     if(dailyPending || (isMapMode && mapStatus !== "ready"))return;
     if(phase==="running"||phase==="paused")saveRoundLearning(answers);
     completed.current=false;
+    registered.current.clear();
     offered.current.clear();
     missedTargets.current.clear();
     splits.current=[];
@@ -395,8 +395,9 @@ export default function WorldQuiz() {
 
   function acceptAnswer(country: (typeof countries)[number]) {
     const now = Date.now();
-    if (startedAt === null) return;
+    if (startedAt === null || registered.current.has(country.id)) return;
     if (now - startedAt + penalties.current*1000 >= limit * 1000) { completeRound(answers,limit); return; }
+    registered.current.add(country.id);
     const nextCombo = lastAnswerAt.current !== null && now - lastAnswerAt.current <= 8000 ? combo + 1 : 1;
     lastAnswerAt.current = now;
     setCombo(nextCombo);
@@ -412,16 +413,14 @@ export default function WorldQuiz() {
   }
 
   const composing = useRef(false);
-  const pending = ambiguous.has(normalize(guess)) && findAnswer(activeCountries, guess);
 
   function checkGuess(value: string, explicit: boolean) {
     if (phase !== "running" || composing.current) return;
-    const normalized = normalize(value);
-    if (!normalized || (!explicit && ambiguous.has(normalized))) return;
-    const match = findAnswer(activeCountries, normalized);
+    const match = findAnswer(activeCountries, value);
     if (!match) {
-      if (explicit) setMessage("Det landet fant jeg ikke. Prøv et annet navn.");
-    } else if (found.has(match.id)) {
+      if (explicit && value.trim()) setMessage("Det landet fant jeg ikke. Prøv et annet navn.");
+    } else if (registered.current.has(match.id)) {
+      if (!explicit) return;
       setMessage(countryName(match) + (displayLanguage === "no" ? " er allerede med!" : " is already in!"));
       setGuess("");
     } else {
@@ -564,7 +563,6 @@ export default function WorldQuiz() {
                     <input ref={inputRef} id="quiz-answer" name="quiz-answer" type="search" inputMode="search" enterKeyHint="done" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={guess} onCompositionStart={()=>{composing.current=true;}}
                       onCompositionEnd={event=>{composing.current=false;checkGuess(event.currentTarget.value,false);}}
                       onChange={event=>{setGuess(event.target.value);checkGuess(event.target.value,false);}} placeholder="Norge / Norway" className="min-w-0 w-full rounded-md border border-rule bg-panel px-3 py-2 text-base focus:border-ink"/>
-                    {pending && <button type="submit" className="px-2 underline" aria-label={"Bekreft " + countryName(pending)}>OK</button>}
                   </form>
                 )}
                 {isMapMode && answers.length + 1 < activeCountries.length && <button type="button" onClick={skipTarget} className="min-h-10 shrink-0 px-1 text-xs underline underline-offset-4">Hopp over</button>}
@@ -572,7 +570,7 @@ export default function WorldQuiz() {
                 <button type="button" onClick={pause} className="min-h-10 shrink-0 rounded-md border border-rule px-2 text-xs sm:px-5">Pause</button>
               </div>
               <div className="flex min-h-8 items-center justify-between gap-2 text-xs">
-                <p role="status" aria-atomic="true" className={wrongCountryId || message.startsWith("Det landet") ? "text-rust" : "text-sea"}>{pending ? "Enter eller OK for " + countryName(pending) + ", eller skriv videre." : message || progressLabel}</p>
+                <p role="status" aria-atomic="true" className={wrongCountryId || message.startsWith("Det landet") ? "text-rust" : "text-sea"}>{message || progressLabel}</p>
                 <button type="button" onClick={finishRound} className="min-h-8 shrink-0 underline underline-offset-4">Avslutt runden</button>
               </div>
               {selection==="Daily" && !isPractice && <p className="py-1 text-xs">{dailyPending?"Registrerer dagens forsøk…":dailyStatus}</p>}
