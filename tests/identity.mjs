@@ -260,6 +260,7 @@ async function interactions() {
   await button(page, /Én runde til/).click();
   await page.getByText(/Første forsøk/).waitFor();
   await page.getByRole("searchbox").fill(country);
+  if (await page.getByRole("searchbox").inputValue()) await page.getByRole("searchbox").press("Enter");
   await page.locator(".hud strong").first().filter({hasText:/^1$/}).waitFor();
   await button(page, "Avslutt runden").click();
   await page.locator(".challenge").filter({hasText:"1 dag på rad"}).waitFor();

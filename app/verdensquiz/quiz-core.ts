@@ -6,10 +6,28 @@ export function normalizeAnswer(value: string) {
     .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 }
 
+function names(country: Country) {
+  return [country.english, country.norwegian, ...(country.aliases ?? [])];
+}
+
+// Include aliases for the same country too: accepting "US" while typing
+// "USA" would otherwise leave the last letter in the next answer.
+export function ambiguousAnswers(countries: Country[]) {
+  const variants = new Set(countries.flatMap(names).map(normalizeAnswer));
+  const prefixes = new Set<string>();
+  for (const name of variants) {
+    for (let i = 1; i < name.length; i++) {
+      const prefix = name.slice(0, i);
+      if (variants.has(prefix)) prefixes.add(prefix);
+    }
+  }
+  return prefixes;
+}
+
 export function findAnswer(countries: Country[], value: string) {
   const normalized = normalizeAnswer(value);
   if (!normalized) return undefined;
-  return countries.find(country => [country.english, country.norwegian, ...(country.aliases ?? [])]
+  return countries.find(country => names(country)
     .some(name => normalizeAnswer(name) === normalized));
 }
 
