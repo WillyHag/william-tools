@@ -166,3 +166,12 @@ test("reject incomplete or duplicate records and JSON amounts that would lose di
   }
   assert.deepEqual(parseBudget(raw.replace("30000","3.0000e4")), budget);
 });
+
+test("whole øre do not create fictitious deficits or add a month to a goal", () => {
+  const data = { ...budget, monthlyIncome: 0.3, expenses: [0.1, 0.2].map(amount => ({amount})) };
+  assert.deepEqual(budgetTotals(data), {expenses:0.3, balance:0, savingsRate:0});
+  assert.equal(scenarioTotals(data, 0, 0, 0).balance, 0);
+  assert.equal(monthsToGoal({...goal,target:0.07,saved:0},0.01),7);
+  assert.equal(goalProgress({...goal,target:0.3,saved:0.1},"2026-12-28").remaining,0.2);
+  assert.equal(budgetTotals({...budget, monthlyIncome:0.001, expenses:[]}).balance,0.001);
+});

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import {
-  CATEGORIES, STORAGE_KEY, budgetTotals, exportBudget, formatKr, goalProgress,
+  CATEGORIES, STORAGE_KEY, addKr, budgetTotals, exportBudget, formatKr, goalProgress,
   monthsToGoal, parseBudget, editKr, parseEditedKr, readBudget, saveBudget, scenarioTotals,
   type BudgetData, type Category, type Expense, type SavingsGoal, type Snapshot,
 } from "./budget-core";
@@ -458,8 +458,7 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
 // ─── Insights ─────────────────────────────────────────────────────────────────
 
 function generateInsights(data: BudgetData, today: string | null): { icon: string; text: string; type: "good" | "warn" | "info" }[] {
-  const totalExp = data.expenses.reduce((s, e) => s + e.amount, 0);
-  const savings = data.monthlyIncome - totalExp;
+  const { expenses: totalExp, balance: savings } = budgetTotals(data);
   const savingsRate = data.monthlyIncome > 0 ? (savings / data.monthlyIncome) * 100 : 0;
   const insights: { icon: string; text: string; type: "good" | "warn" | "info" }[] = [];
 
@@ -476,7 +475,7 @@ function generateInsights(data: BudgetData, today: string | null): { icon: strin
 
   // Biggest category
   const byCat: Partial<Record<Category, number>> = {};
-  data.expenses.forEach((e) => { byCat[e.category] = (byCat[e.category] ?? 0) + e.amount; });
+  data.expenses.forEach((e) => { byCat[e.category] = addKr(byCat[e.category] ?? 0, e.amount); });
   const sortedCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   if (sortedCats.length > 0) {
     const [topCat, topAmt] = sortedCats[0];
@@ -484,7 +483,7 @@ function generateInsights(data: BudgetData, today: string | null): { icon: strin
     insights.push({ icon: "📊", text: `${topCat} er din største utgiftspost (${pct}% av totalen, ${formatKr(topAmt)}/mnd).`, type: "info" });
   }
 
-  const recurringTotal = data.expenses.filter((expense) => expense.recurring).reduce((sum, expense) => sum + expense.amount, 0);
+  const recurringTotal = data.expenses.filter((expense) => expense.recurring).reduce((sum, expense) => addKr(sum, expense.amount), 0);
   if (recurringTotal > 0) {
     const recurringShare = totalExp > 0 ? Math.round((recurringTotal / totalExp) * 100) : 0;
     insights.push({ icon: "↻", text: `Faste poster er ${formatKr(recurringTotal)} per måned (${recurringShare}% av registrerte utgifter).`, type: "info" });
@@ -755,7 +754,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   const { expenses: totalExpenses, balance: savings, savingsRate } = budgetTotals(data);
 
   const byCat: Partial<Record<Category, number>> = {};
-  data.expenses.forEach((e) => { byCat[e.category] = (byCat[e.category] ?? 0) + e.amount; });
+  data.expenses.forEach((e) => { byCat[e.category] = addKr(byCat[e.category] ?? 0, e.amount); });
   const donutSlices: DonutSlice[] = Object.entries(byCat).map(([cat, val]) => ({
     label: cat,
     value: val,
@@ -1097,7 +1096,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
               {[
                 { label: "Totalt", value: formatKr(totalExpenses), color: "text-ink" },
                 { label: "Viser", value: `${visibleExpenses.length} poster`, color: "text-muted" },
-                { label: "Synlig sum", value: formatKr(visibleExpenses.reduce((s, e) => s + e.amount, 0)), color: "text-ink" },
+                { label: "Synlig sum", value: formatKr(visibleExpenses.reduce((s, e) => addKr(s, e.amount), 0)), color: "text-ink" },
               ].map((x) => (
                 <div key={x.label} className="rounded-md border border-rule bg-panel px-4 py-3 text-center">
                   <div className="text-xs text-muted">{x.label}</div>
@@ -1176,7 +1175,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                 <h2 className="subhead">Sparemål</h2>
                 <p className="mt-0.5 text-sm text-muted">
                   {data.savingsGoals.length} aktive mål · Totalt spart{" "}
-                  {formatKr(data.savingsGoals.reduce((s, g) => s + g.saved, 0))}
+                  {formatKr(data.savingsGoals.reduce((s, g) => addKr(s, g.saved), 0))}
                 </p>
               </div>
               <button
@@ -1448,7 +1447,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                     </h4>
                     <p className="mb-3 text-xs leading-5 text-muted">Omtrentlig tid per mål, uten å fordele sparingen mellom flere mål.</p>
                     {data.savingsGoals.slice(0, 3).map((g) => {
-                      const remaining = Math.max(g.target - g.saved, 0);
+                      const remaining = Math.max(addKr(g.target, -g.saved), 0);
                       const currentMonths = monthsToGoal(g, savings);
                       const scenMonths = monthsToGoal(g, scenSavings);
                       const diff = currentMonths !== null && scenMonths !== null ? currentMonths - scenMonths : null;

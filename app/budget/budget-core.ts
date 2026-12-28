@@ -137,9 +137,21 @@ export function parseKrInput(value: string): number | null {
   return money(amount) && decimalKey(normalized) === decimalKey(String(amount)) ? amount : null;
 }
 
+// Compute in whole øre only when this is reversible. A legacy amount may
+// have more precision, or exceed the safe range for integer cents.
+function ore(value: number) {
+  const scaled = Math.round(value * 100);
+  return Number.isSafeInteger(scaled) && scaled / 100 === value ? scaled : null;
+}
+
+export function addKr(left: number, right: number) {
+  const a = ore(left), b = ore(right);
+  return a !== null && b !== null && Number.isSafeInteger(a + b) ? (a + b) / 100 : left + right;
+}
+
 export function budgetTotals(data: BudgetData) {
-  const expenses = data.expenses.reduce((sum, item) => sum + item.amount, 0);
-  const balance = data.monthlyIncome - expenses;
+  const expenses = data.expenses.reduce((sum, item) => addKr(sum, item.amount), 0);
+  const balance = addKr(data.monthlyIncome, -expenses);
   return { expenses, balance, savingsRate: data.monthlyIncome > 0 ? balance / data.monthlyIncome * 100 : null };
 }
 
@@ -149,7 +161,7 @@ export function scenarioTotals(data: BudgetData, salaryPercent: number, extraInc
   const base = budgetTotals(data);
   const income = data.monthlyIncome * (1 + salaryPercent / 100) + extraIncome;
   const expenses = base.expenses * (1 - cutPercent / 100);
-  const balance = income - expenses;
+  const balance = addKr(income, -expenses);
   return {
     income, expenses, balance,
     annualBalance: balance * 12,
@@ -159,7 +171,7 @@ export function scenarioTotals(data: BudgetData, salaryPercent: number, extraInc
 }
 
 export function goalProgress(goal: SavingsGoal, today: string) {
-  const remaining = Math.max(goal.target - goal.saved, 0);
+  const remaining = Math.max(addKr(goal.target, -goal.saved), 0);
   const daysLeft = goal.deadline
     ? Math.round((Date.parse(goal.deadline + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000)
     : null;
@@ -174,8 +186,11 @@ export function goalProgress(goal: SavingsGoal, today: string) {
 }
 
 export function monthsToGoal(goal: SavingsGoal, monthlyBalance: number): number | null {
-  const remaining = Math.max(goal.target - goal.saved, 0);
-  return remaining === 0 ? 0 : monthlyBalance > 0 ? Math.ceil(remaining / monthlyBalance) : null;
+  const remaining = Math.max(addKr(goal.target, -goal.saved), 0);
+  if (remaining === 0) return 0;
+  if (monthlyBalance <= 0) return null;
+  const cents = ore(remaining), perMonth = ore(monthlyBalance);
+  return Math.ceil(cents !== null && perMonth !== null ? cents / perMonth : remaining / monthlyBalance);
 }
 
 export interface BudgetStorage {
