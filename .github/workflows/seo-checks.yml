@@ -57,6 +57,7 @@ jobs:
           export CHROME_PATH="/usr/bin/google-chrome"
           node tests/quiz-browser.mjs
           node tests/quiz-map-browser.mjs
+          node tests/quiz-oceania-browser.mjs
 
       - name: Responsive application states, accessibility and interaction tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

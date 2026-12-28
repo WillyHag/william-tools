@@ -17,9 +17,9 @@ function loadTypeScript(path) {
 const { countries } = loadTypeScript("../app/lib/countries.ts");
 const views = {
   desktop: { Africa: [330,135,440,220], Asia: [300,35,700,350], Europe: [360,20,360,180],
-    "North America": [0,10,500,250], "South America": [120,184,460,230], Oceania: [540,160,460,230] },
+    "North America": [0,10,500,250], "South America": [120,184,460,230], Oceania: [750,210,400,200] },
   mobile: { Africa: [420,128,260,240], Asia: [515,8,485,355], Europe: [403,13,274,190],
-    "North America": [30,4,380,286], "South America": [218,182,230,240], Oceania: [733,174,267,236] },
+    "North America": [30,4,380,286], "South America": [218,182,230,240], Oceania: [775,205,355,215] },
 };
 const continentLabels = { Africa: "AFRIKA", Asia: "ASIA", Europe: "EUROPA",
   "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", Oceania: "OSEANIA" };
