@@ -43,3 +43,13 @@ The world quiz leaderboard uses Upstash Redis. Connect an Upstash Redis database
 JSON-tall med gammel presisjon beholdes ved import og uendret redigering. En endring følger dagens regler. Duplikatnøkler, gjentatte ID-er i samme liste, manglende obligatoriske felt og tall som ville miste sifre ved ny eksport stopper innlesing. Ta vare på rådata ved feil. Ikke slett nettleserdata. Ved lagringsvarsel, eksporter også endringene i fanen før du lukker den. Ved konflikt, sammenlign kopiene separat og velg hvilken som skal importeres. Samtidige skrivinger i to faner er ikke én atomisk transaksjon.
 
 En tidligere feil kan ha gjort 12,345 til 12 345 kr. Ingen kan skille et slikt resultat fra et legitimt beløp bare ved å se på tallet. Sammenlign en kopi med en eldre eksport og egne bilag. Gjenopprett bare bekreftede avvik eller manglende poster. Import erstatter hele budsjettet etter bekreftelse. Eksporter først og kontroller resultatet etter omlasting. Det finnes ingen egen dupliseringskommando.
+
+## Toppliste, kontakt og sletting
+
+Sendte resultater ligger i Upstash uten automatisk utløp. De 20 beste er offentlige. Første dagsstart bruker en HttpOnly-informasjonskapsel i opptil ett år og et forsøk i 48 timer. Bare dagens første forsøk kan deles før UTC-midnatt. Ratebegrensning bruker IP-avledede nøkler i 15 sekunder for resultater og 60 sekunder for sletteforespørsler. Dette beskriver appens egne nøkler, ikke leverandørens logger eller sikkerhetskopier.
+
+Privat skjema på /verdensquiz/toppliste#sletting. Ingen e-post, ingen offentlig leserute og ingen automatisk sletting av poeng. Før åpning må eier avtale hvem som leser innboksen og kontrollere tilgang, behandlingsgrunnlag, lagringstid og leverandørinnstillinger.
+
+1. Eier kontrollerer minst ukentlig nøklene som matcher `william:world-quiz:removal:*` i riktig, tilgangsstyrt database. Forespørslene utløper etter 30 dager. Ingen automatisk varsling. Bruk aldri offentlige saker til personopplysninger.
+2. Sammenlign kallenavn, UTC-dato og modus med hele resultatmedlemmer under `william:world-quiz:` og nøkkelen fra `storageMode` i serverruten. Bekreft identitet og grunnlag før inngrep. Et kallenavn er ikke autentisering. Ved tvil eller flere treff skal ingen poster slettes.
+3. Bare autorisert eier kan fjerne det ene bekreftede medlemmet med ZREM og nøyaktig lagret medlemsverdi. Les listen på nytt, kontroller at resten er uendret og fjern behandlet forespørsel. Ikke tøm hele nøkler med resultater. Øv utelukkende i isolert testmiljø med oppdiktede data.

@@ -1,5 +1,6 @@
 "use client";
 
+import Removal from "./removal";
 import { Globe } from "../../components/illustrations";
 import "../atlas.css";
 import Link from "next/link";
@@ -100,6 +101,7 @@ export default function LeaderboardPage() {
         {mode === "Map60" && <p>Feil land trekker to sekunder fra spilletiden.</p>}
         <p>Tiden vises i minutter og sekunder for spillere som fant alle landene.</p>
       </section>
+      <Removal modes={modes} />
     </div>
   );
 }
