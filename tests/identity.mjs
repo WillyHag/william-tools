@@ -250,7 +250,13 @@ async function interactions() {
   await button(page, /Finn landet på kartet/).click();
   await button(page, /Start quizzen/).click();
   const target = await page.locator(".hud [aria-live] strong").innerText();
-  const wrong = target === "Brasil" ? "japan" : "brazil";
+  const continent = (await page.locator(".hud [aria-live] span").innerText()).toUpperCase();
+  const candidates = {
+    AFRIKA: ["Egypt", "egypt", "south-africa"], ASIA: ["Japan", "japan", "china"],
+    EUROPA: ["Frankrike", "france", "germany"], "NORD-AMERIKA": ["Canada", "canada", "united-states"],
+    "SØR-AMERIKA": ["Brasil", "brazil", "argentina"], OSEANIA: ["Australia", "australia", "new-zealand"],
+  }[continent];
+  const wrong = target === candidates[0] ? candidates[2] : candidates[1];
   await map.scrollIntoViewIfNeeded();
   const position = await mapPoint(map, wrong);
   assert.ok(position, "wrong country is visible");
