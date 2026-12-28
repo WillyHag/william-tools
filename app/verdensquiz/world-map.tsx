@@ -179,6 +179,11 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
     });
   },[baseView,setView]);
   function beginPan(event:PointerEvent<SVGSVGElement>) {
+    // A pointer gesture takes over from keyboard navigation. Do not snap back
+    // to the previously focused country as the player drags the map.
+    if (document.activeElement instanceof SVGElement && event.currentTarget.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
     if(event.pointerType==="mouse" && event.button!==0)return;
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
@@ -298,6 +303,7 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       }
     }
     // Tuvalu is represented with a point in the source adapter.
+    if (!shapes.length) return anchors;
     const tuvalu=countries.find(country=>country.english==="Tuvalu");
     if(tuvalu)anchors.set(tuvalu.id,{id:tuvalu.id,area:0,x:997,y:273.7,largest:0});
     const vatican=countries.find(country=>country.norwegian==="Vatikanstaten");
@@ -436,10 +442,11 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2" style={{borderColor:theme==="light"?"#a1491a":"#ffc17a"}}/>{language==="no"?"Ring = lite land eller øy du mangler":"Ring = small country or island to find"}</span>
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:theme==="light"?"#28754b":"#b2d48e"}}/>{language==="no"?"Fylt = funnet":"Filled = found"}</span>
     </div>
-    {status === "error" && <div role="alert" className="border-t border-rule px-3 py-2 text-sm text-rust">
+    {status === "error" && <div id="map-retry" role="alert" className="border-t border-rule px-3 py-2 text-sm text-rust">
       Kartdata kunne ikke lastes. Prøv igjen eller velg «Skriv land».
-      <button className="ml-2 min-h-10 underline" onClick={() => {
+      <button id="retry-atlas" className="ml-2 min-h-10 underline" onClick={() => {
         onStatus("loading");
+        document.getElementById("map-load-state")?.focus();
         setAttempt(previous => previous + 1);
       }}>Prøv igjen</button>
     </div>}

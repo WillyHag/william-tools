@@ -315,8 +315,8 @@ try {
   await outage.keyboard.press("End");
   await checkRing();
   await outage.setViewportSize({width:390, height:844});
-  await control(/Zoom inn/).click();
-  await control(/Nullstill/).focus();
+  await control(/Zoom in on map/).click();
+  await control(/Reset to/).focus();
   await outage.keyboard.press("Tab");
   await checkRing();
   await outage.keyboard.press("Escape");

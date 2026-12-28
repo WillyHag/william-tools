@@ -595,10 +595,10 @@ export default function WorldQuiz() {
                   {activeCountries.map(country => <li key={country.id} className="rounded border border-rule bg-panel px-3 py-2 text-sm">{countryName(country)}</li>)}
                 </ul>
               </section>}
-              {isMapMode && mapStatus !== "ready" && <p role="status" className="text-sm">
-                {mapStatus === "loading" ? "Laster kartet. Klokken venter." : "Kartet er utilgjengelig. Prøv igjen under kartet eller velg «Skriv land»."}
+              {isMapMode && mapStatus !== "ready" && <p id="map-load-state" tabIndex={-1} role="status" className="text-sm">
+                {mapStatus === "loading" ? "Laster kartet. Klokken venter." : <>Kartet er utilgjengelig. <a className="underline" href="#retry-atlas">Gå til nytt forsøk</a> eller velg «Skriv land».</>}
               </p>}
-              <button type="button" disabled={!activeCountries.length || (isMapMode && mapStatus !== "ready") || dailyPending} onClick={phase === "paused" ? resume : start} className="w-full rounded-lg bg-ink px-5 py-4 text-base font-semibold text-paper transition hover:bg-rust">{phase === "ready" ? "Start quizzen" : phase === "paused" ? "Fortsett runden" : "Én runde til"} ↗</button>
+              <button type="button" disabled={!activeCountries.length || (isMapMode && mapStatus !== "ready") || dailyPending} onClick={phase === "paused" ? resume : start} className="w-full rounded-lg bg-ink px-5 py-4 text-base font-semibold text-paper transition enabled:hover:bg-rust disabled:opacity-60">{phase === "ready" ? "Start quizzen" : phase === "paused" ? "Fortsett runden" : "Én runde til"} ↗</button>
               {phase === "paused" && <button onClick={finishRound} className="py-2 text-sm underline">Avslutt runden</button>}
               {phase === "finished" && !isPractice && !isMapMode && percent < 100 && <button onClick={practiceMissing} className="rounded-lg border border-rule py-3 text-sm">Øv på de {activeCountries.length-answers.length} du manglet ↗</button>}
             </div>
