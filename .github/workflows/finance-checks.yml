@@ -1,0 +1,40 @@
+name: Min økonomi
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:finance
+      - run: npx --no-install next typegen && npx --no-install tsc --noEmit
+      - run: npm run lint
+      - run: npm run build
+      - name: Installer nettleser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/finance-qa" --no-save --no-package-lock --ignore-scripts playwright@1.55.0
+          node "$RUNNER_TEMP/finance-qa/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Test og ta skjermbilder
+        run: |
+          npm run start -- --port 3100 > /tmp/finance-next.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3100/ > /dev/null
+          TEST_ORIGIN=http://localhost:3100 PLAYWRIGHT_PATH="$RUNNER_TEMP/finance-qa/node_modules/playwright" SCREENSHOT_DIR=/tmp/finance-screenshots node tests/finance-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: min-okonomi-skjermbilder
+          path: /tmp/finance-screenshots/
+          if-no-files-found: warn
+          retention-days: 14
