@@ -190,12 +190,16 @@ export default function WorldQuiz() {
     return()=>window.removeEventListener("keydown",listener);
   },[]);
   useEffect(() => {
-    if (phase === "finished" || phase === "paused") boardRef.current?.scrollIntoView({block:"start",behavior:"instant"});
+    if (phase === "finished" || phase === "paused") {
+      boardRef.current?.querySelector<HTMLElement>(phase === "paused" ? "button" : ".round-summary")?.focus({preventScroll:true});
+      boardRef.current?.scrollIntoView({block:"start",behavior:"instant"});
+    }
   }, [phase]);
 
   function enterRound() {
     flushSync(() => setPhase("running"));
-    inputRef.current?.focus({preventScroll:true});
+    if (isMapMode) boardRef.current?.querySelector<SVGPathElement>('path[tabindex="0"]')?.focus({preventScroll:true});
+    else inputRef.current?.focus({preventScroll:true});
     boardRef.current?.scrollIntoView({behavior:"instant",block:"start"});
   }
   function practiceMissing() {
@@ -263,7 +267,7 @@ export default function WorldQuiz() {
 
   function reviewCountry(id:string) {
     setMapReview(previous=>({id,sequence:(previous?.sequence??0)+1}));
-    document.getElementById("quiz-review-map")?.scrollIntoView({block:"start",behavior:"smooth"});
+    document.getElementById("quiz-review-map")?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
   }
 
   function start() {
@@ -535,7 +539,7 @@ export default function WorldQuiz() {
 
         {(phase==="ready"||phase==="finished") && worstCountries.length>0 && <div className="my-4 rounded-lg border border-rule bg-panel p-4">
           <p className="text-sm">Land du ofte mangler · basert på rundene dine på denne enheten</p>
-          <button type="button" onClick={()=>{setGameMode("type");setSelection("World");setPracticeCountries(worstCountries);setAnswers([]);setGuess("");setMessage("");setSeconds(0);setMapReview(null);setPhase("ready");requestAnimationFrame(()=>boardRef.current?.scrollIntoView({behavior:"smooth",block:"start"}));}} className="mt-2 min-h-10 rounded border border-ink px-3 text-sm text-rust">Øv på de {worstCountries.length} vanskeligste ↗</button>
+          <button type="button" onClick={()=>{setGameMode("type");setSelection("World");setPracticeCountries(worstCountries);setAnswers([]);setGuess("");setMessage("");setSeconds(0);setMapReview(null);setPhase("ready");requestAnimationFrame(()=>boardRef.current?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",block:"start"}));}} className="mt-2 min-h-10 rounded border border-ink px-3 text-sm text-rust">Øv på de {worstCountries.length} vanskeligste ↗</button>
         </div>}
         <section ref={boardRef} aria-label="Spillbrett" className="board">
           {phase === "running" ? (
@@ -576,7 +580,7 @@ export default function WorldQuiz() {
             </div>
           ) : (
             <div className="mx-3 grid gap-3 sm:mx-0">
-              {phase === "finished" && <section role="status" className="round-summary">
+              {phase === "finished" && <section role="status" className="round-summary" tabIndex={-1}>
                 <p className="text-xs uppercase tracking-widest text-rust">{newRecord ? "Ny personlig rekord!" : percent === 100 ? "Alle land funnet!" : "Runden er over"}</p>
                 <h2 className="subhead my-2">{answers.length} av {activeCountries.length} land · {percent}%</h2>
                 <p className="text-sm">Tid {formatDuration(seconds)} · Beste serie {peak} · Tidsstraff {penaltySeconds} sek · {activeCountries.length-answers.length} igjen</p>

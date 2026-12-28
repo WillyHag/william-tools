@@ -292,6 +292,40 @@ try {
   await control(/Start quizzen/).click();
   await visible(outage.getByRole("timer"));
   assert.equal(attempts, 4);
+  const map = outage.locator("#quiz-review-map svg").first();
+  const checkRing = async () => {
+    await outage.waitForFunction(() => {
+      const svg = document.querySelector("#quiz-review-map svg");
+      const ring = svg.querySelector("[data-focus-ring]");
+      if (!ring || ring.dataset.focusRing !== document.activeElement.dataset.countryId) return false;
+      const r = ring.getBoundingClientRect(), b = svg.getBoundingClientRect();
+      return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom &&
+        r.top >= document.querySelector(".hud").getBoundingClientRect().bottom && r.bottom <= innerHeight;
+    }, null, {timeout: 3000});
+  };
+  await outage.setViewportSize({width:390, height:844});
+  await checkRing();
+  assert.equal(await map.locator('[tabindex="0"]').count(), 1);
+  assert.equal(await map.getByRole("button").count(), 197);
+  for (const key of ["End","ArrowRight","ArrowDown","ArrowLeft","ArrowUp","Home"]) {
+    await outage.keyboard.press(key);
+    await checkRing();
+  }
+  await outage.setViewportSize({width:844, height:390});
+  await outage.keyboard.press("End");
+  await checkRing();
+  await outage.setViewportSize({width:390, height:844});
+  await control(/Zoom inn/).click();
+  await control(/Nullstill/).focus();
+  await outage.keyboard.press("Tab");
+  await checkRing();
+  await outage.keyboard.press("Escape");
+  await visible(control("Fortsett runden"));
+  await outage.keyboard.press("Escape");
+  await checkRing();
+  await outage.keyboard.press("Shift+Tab");
+  assert.equal(await map.locator(":focus").count(), 0);
+  console.log("A1: single map tab stop, keyboard focus, rotation, zoom and pause passed");
   await outage.close();
   console.log("Q2: delayed, failed, invalid, HTTP 503 and retry passed");
   const daily = await context.newPage();
