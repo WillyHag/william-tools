@@ -29,7 +29,7 @@ try {
       sessionStorage.setItem("qa-seeded", "1");
     }
   }, budget);
-  // All leaderboard traffic is intercepted. No test scores leave the browser.
+  // All in-page leaderboard traffic is intercepted. No test scores leave the browser.
   await context.route("**/api/leaderboard**", async route => {
     const request = route.request();
     const body = request.method() === "POST" ? request.postDataJSON() : null;
@@ -243,6 +243,7 @@ try {
   await button("Fortsett runden").click();
   await button("Avslutt runden").click();
   await visible(button(/du manglet/));
+  assert.equal(await page.locator('a[href*="#sletting"]').count(), 0);
   await button(/du manglet/).click();
   await visible(page.getByText("Se landene før du starter"));
   await button(/Start quizzen/).click();
@@ -263,6 +264,13 @@ try {
   await button("Avslutt runden").click();
   await page.goto(origin + "/verdensquiz/toppliste");
   await visible(page.getByText(/Ingen resultater på denne lista/));
+  assert.equal(await page.locator('#sletting, form, a[href*="#sletting"]').count(), 0);
+  await visible(page.getByText(/Bare eieren av nettstedet kan fjerne resultater/));
+  // This method check bypasses the page mock and must stay on the isolated build.
+  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname));
+  const unsupported = await page.request.delete(origin + "/api/leaderboard", { maxRedirects: 0 });
+  assert.equal(unsupported.status(), 405);
+  console.log("D1: no removal form or link on leaderboard, DELETE not supported");
   await button("Verden").click();
   await visible(page.getByRole("heading", { name: "Hele verden" }));
   const outage = await context.newPage();

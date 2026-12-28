@@ -44,10 +44,10 @@ function errorResponse() {
     { status: redisUrl && redisToken ? 502 : 503 });
 }
 
-async function allowRequest(request: NextRequest, purpose: string, seconds: number) {
+async function allowScore(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const clientKey = createHash("sha256").update(ip).digest("hex").slice(0, 24);
-  return await command(["set", "william:world-quiz:" + purpose + ":" + clientKey, "1", "ex", String(seconds), "nx"]) === "OK";
+  return await command(["set", "william:world-quiz:rate:" + clientKey, "1", "ex", "15", "nx"]) === "OK";
 }
 
 type Entry = { found: number; seconds: number; createdAt: string };
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json().catch(() => null) as { date?: unknown; action?: unknown; attemptToken?: unknown; name?: unknown; mode?: unknown; found?: unknown; total?: unknown; seconds?: unknown };
+    const body = await request.json().catch(() => null) as { action?: unknown; attemptToken?: unknown; name?: unknown; mode?: unknown; found?: unknown; total?: unknown; seconds?: unknown };
     if (!body || typeof body !== "object") return NextResponse.json({error:"Ugyldig forespørsel."}, {status:400});
     const mode = typeof body.mode === "string" ? body.mode : "";
     const today="Daily-"+new Date().toISOString().slice(0,10);
@@ -100,33 +100,20 @@ export async function POST(request: NextRequest) {
       response.cookies.set("quiz-browser",id,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",maxAge:31536000,path:"/"});
       return response;
     }
+    // Score submissions have no action. Reject unsupported actions before any write.
+    if (body.action !== undefined) {
+      return NextResponse.json({ error: "Ukjent handling." }, { status: 400 });
+    }
     const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
     const found = Number(body.found);
     const total = Number(body.total);
     const seconds = Number(body.seconds);
     const expected = expectedTotal(mode);
-    if (expected === null || (body.action !== "deletion-request" && total !== expected)) {
+    if (expected === null || total !== expected) {
       return NextResponse.json({ error: "Quizmodusen stemmer ikke." }, { status: 400 });
     }
     if (!name || name.length > 24 || /[^\p{L}\p{N} ._'’\-]/u.test(name)) {
       return NextResponse.json({ error: "Bruk et navn på 1–24 bokstaver eller tegn." }, { status: 400 });
-    }
-    if (body.action === "deletion-request") {
-      const date = typeof body.date === "string" ? body.date : "";
-      const day = new Date(date);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(day.getTime()) ||
-          day.toISOString().slice(0, 10) !== date || date > today.slice(6) ||
-          (mode.startsWith("Daily-") && mode !== "Daily-" + date)) {
-        return NextResponse.json({ error: "Kontroller dato og spillmodus." }, {status:400});
-      }
-      if (!await allowRequest(request, "removal-rate", 60)) {
-        return NextResponse.json({ error: "Vent ett minutt før du sender en ny forespørsel." }, {status:429});
-      }
-      // Separate private inbox. Never let a public request remove a score.
-      const message = JSON.stringify({ name, mode, date, receivedAt: new Date().toISOString() });
-      const saved = await command(["set", "william:world-quiz:removal:" + randomUUID(), message, "ex", "2592000", "nx"]);
-      if (saved !== "OK") return errorResponse();
-      return NextResponse.json({ received: true }, {status:202});
     }
     const limit = mode === "World" ? 900 : mode === "Map60" ? 60 : mode.startsWith("Daily-") ? 90 : 360;
     if (!Number.isInteger(found) || found < 0 || found > total || !Number.isInteger(seconds) || seconds < 0 || seconds > limit) {
@@ -136,7 +123,7 @@ export async function POST(request: NextRequest) {
     if (mode.startsWith("Daily-") && mode !== today) {
       return NextResponse.json({ error: "Døgnet er over. Resultatet gjelder bare lokalt." }, {status:403});
     }
-    if (!await allowRequest(request, "rate", 15)) return NextResponse.json({ error: "Vent litt før du sender et nytt resultat." }, { status: 429 });
+    if (!await allowScore(request)) return NextResponse.json({ error: "Vent litt før du sender et nytt resultat." }, { status: 429 });
 
     const percent = Math.round((found / total) * 100);
     const entry = { name, mode, found, total, percent, seconds, createdAt: new Date().toISOString() };

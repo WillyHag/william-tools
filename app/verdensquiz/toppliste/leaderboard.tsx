@@ -1,6 +1,5 @@
 "use client";
 
-import Removal from "./removal";
 import { Globe } from "../../components/illustrations";
 import "../atlas.css";
 import Link from "next/link";
@@ -100,8 +99,8 @@ export default function LeaderboardPage() {
         {mode === "Daily" && <p>Det første forsøket per nettleser hvert UTC-døgn teller. Senere runder er øving.</p>}
         {mode === "Map60" && <p>Feil land trekker to sekunder fra spilletiden.</p>}
         <p>Tiden vises i minutter og sekunder for spillere som fant alle landene.</p>
+        <p>Kallenavn, spillmodus, resultat og tidspunkt lagres hos Upstash uten automatisk utløp. Bare eieren av nettstedet kan fjerne resultater.</p>
       </section>
-      <Removal modes={modes} />
     </div>
   );
 }
