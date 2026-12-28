@@ -52,6 +52,11 @@ jobs:
             sleep 2
           done
           TEST_ORIGIN="http://localhost:3101" PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" node tests/browser-qa.mjs
+          export TEST_ORIGIN="http://localhost:3101"
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright"
+          export CHROME_PATH="/usr/bin/google-chrome"
+          node tests/quiz-browser.mjs
+          node tests/quiz-map-browser.mjs
 
       - name: Responsive application states, accessibility and interaction tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

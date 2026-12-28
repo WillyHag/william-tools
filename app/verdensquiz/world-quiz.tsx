@@ -198,8 +198,7 @@ export default function WorldQuiz() {
 
   function enterRound() {
     flushSync(() => setPhase("running"));
-    if (isMapMode) boardRef.current?.querySelector<SVGPathElement>('path[tabindex="0"]')?.focus({preventScroll:true});
-    else inputRef.current?.focus({preventScroll:true});
+    if (!isMapMode) inputRef.current?.focus({preventScroll:true});
     boardRef.current?.scrollIntoView({behavior:"instant",block:"start"});
   }
   function practiceMissing() {
@@ -555,8 +554,7 @@ export default function WorldQuiz() {
               <div className="my-1.5 flex items-center gap-2 sm:gap-4">
                 {isMapMode ? (
                   <div className="min-w-0 flex-1" aria-live="polite">
-                    {currentMapTarget && <><span className="block text-xs uppercase tracking-widest text-muted">{regionName(currentMapTarget.continent)}</span>
-                      <strong key={currentMapTarget.id} className="block text-base leading-tight motion-safe:animate-[target-arrive_.2s_ease-out] sm:text-2xl">{countryName(currentMapTarget)}</strong></>}
+                    {currentMapTarget && <strong key={currentMapTarget.id} className="block text-base leading-tight motion-safe:animate-[target-arrive_.2s_ease-out] sm:text-2xl">{countryName(currentMapTarget)}</strong>}
                   </div>
                 ) : (
                   <form onSubmit={submit} autoComplete="off" className="flex min-w-0 flex-1 gap-1" role="search" aria-label="Svar i Verdensquiz">
@@ -602,7 +600,7 @@ export default function WorldQuiz() {
               {phase === "finished" && !isPractice && !isMapMode && percent < 100 && <button onClick={practiceMissing} className="rounded-lg border border-rule py-3 text-sm">Øv på de {activeCountries.length-answers.length} du manglet ↗</button>}
             </div>
           )}
-            <div id="quiz-review-map" className="scroll-mt-3"><WorldMap status={mapStatus} onStatus={setMapStatus} focusRequest={phase === "finished" ? mapReview : null} reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/></div>
+            <div id="quiz-review-map" className="scroll-mt-3"><WorldMap status={mapStatus} onStatus={setMapStatus} focusRequest={phase === "finished" ? mapReview : null} reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode || selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/></div>
             {phase === "finished" && <p className="mx-3 mt-3 text-sm text-muted">Trykk på et landnavn nedenfor for å se hvor det ligger på kartet.</p>}
             <h2 className="sr-only">Land etter verdensdel</h2>
             <div className="mx-3 sm:mx-0 mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

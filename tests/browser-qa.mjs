@@ -315,49 +315,25 @@ try {
   await visible(outage.getByRole("timer"));
   assert.equal(attempts, 4);
   const map = outage.locator("#quiz-review-map svg").first();
-  const checkRing = async () => {
-    await outage.waitForFunction(() => {
-      const svg = document.querySelector("#quiz-review-map svg");
-      const ring = svg.querySelector("[data-focus-ring]");
-      if (!ring || ring.dataset.focusRing !== document.activeElement.dataset.countryId) return false;
-      const r = ring.getBoundingClientRect(), b = svg.getBoundingClientRect();
-      return r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom &&
-        r.top >= document.querySelector(".hud").getBoundingClientRect().bottom && r.bottom <= innerHeight;
-    }, null, {timeout: 3000});
-  };
   await outage.setViewportSize({width:390, height:844});
-  await checkRing();
-  assert.equal(await map.locator('[tabindex="0"]').count(), 1);
-  assert.equal(await map.getByRole("button").count(), 197);
+  assert.equal(await map.locator("[data-focus-ring], [tabindex], [role=button]").count(), 0);
+  assert.equal(await map.locator("path title").count(), 0);
+  const viewBox = await map.getAttribute("viewBox");
   for (const key of ["End","ArrowRight","ArrowDown","ArrowLeft","ArrowUp","Home"]) {
     await outage.keyboard.press(key);
-    await checkRing();
+    assert.equal(await map.getAttribute("viewBox"), viewBox);
   }
-  // Include displaced island markers near the viewport edge. The order
-  // varies with the first target, so traverse the complete keyboard cycle.
-  const reached = new Set();
-  for (let i = 0; i < 197; i++) {
-    await outage.keyboard.press(i === 0 ? "Home" : "ArrowRight");
-    await checkRing();
-    reached.add(await map.locator(":focus").getAttribute("data-country-id"));
-  }
-  assert.equal(reached.size, 197);
-  console.log("A1: 197 distinct keyboard targets with visible focus rings");
-  await outage.setViewportSize({width:844, height:390});
-  await outage.keyboard.press("End");
-  await checkRing();
-  await outage.setViewportSize({width:390, height:844});
-  await control(/Zoom in on map/).click();
-  await control(/Reset to/).focus();
-  await outage.keyboard.press("Tab");
-  await checkRing();
+  await control(/Zoom in on map/).focus();
+  await outage.keyboard.press("Enter");
+  assert.notEqual(await map.getAttribute("viewBox"), viewBox);
+  await control(/Reset to/).click();
+  assert.equal(await map.getAttribute("viewBox"), viewBox);
   await outage.keyboard.press("Escape");
   await visible(control("Fortsett runden"));
   await outage.keyboard.press("Escape");
-  await checkRing();
-  await outage.keyboard.press("Shift+Tab");
-  assert.equal(await map.locator(":focus").count(), 0);
-  console.log("A1: single map tab stop, keyboard focus, rotation, zoom and pause passed");
+  await visible(outage.getByRole("timer"));
+  assert.equal(await map.locator("[data-focus-ring], [tabindex], [role=button]").count(), 0);
+  console.log("A1: no country keyboard navigation, standard zoom controls and pause passed");
   await outage.close();
   console.log("Q2: delayed, failed, invalid, HTTP 503 and retry passed");
   const daily = await context.newPage();
