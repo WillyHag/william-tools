@@ -238,13 +238,18 @@ body:has(.annual-dialog[open]) { overflow: hidden; }
 }
 
 .group-tools, .month-entry-end { display: flex; align-items: center; gap: 10px; }
-.annual-shell .add-kind { text-decoration: none; min-height: 44px; white-space: nowrap; }
+.annual-shell .add-kind, .annual-shell .entry-icon {
+  display: inline-grid; place-items: center; width: 44px; min-height: 44px;
+  text-decoration: none; border-radius: 50%;
+}
+.add-kind svg, .entry-icon svg { width: 20px; height: 20px; }
+.annual-shell .add-kind:hover, .annual-shell .entry-icon:hover { background: var(--sage); }
 .month-entry { width: 100%; text-align: left; min-height: 52px; padding: 7px 6px; border-radius: 3px; }
 .month-entry:hover, .month-entry:focus-visible { background: var(--sage); }
 .month-entry .month-entry-end { margin-left: auto; flex-shrink: 0; color: var(--rust); font-weight: 700; font-size: .875rem; }
 .month-entry-end svg { width: 16px; height: 16px; }
 .month-entry small { display: block; color: var(--muted); font-size: .75rem; }
-.month-entry .edit-indicator { display: inline-flex; align-items: center; gap: 4px; }
+.month-entry .edit-indicator { display: inline-flex; align-items: center; justify-content: center; width: 24px; }
 .entry-scope { display: grid; gap: 5px; }
 .entry-scope .radio-label { align-items: start; min-height: 42px; padding: 4px 0; }
 .entry-scope .radio-label input { flex: 0 0 17px; margin-top: 3px; }
@@ -257,5 +262,4 @@ body:has(.annual-dialog[open]) { overflow: hidden; }
   .annual-dialog { width: 100%; max-width: none; max-height: 92dvh; margin: auto 0 0; border-radius: 12px 12px 0 0; }
   .dialog-inner { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .month-entry { flex-wrap: nowrap; }
-  .month-entry .edit-indicator span { display: none; }
 }

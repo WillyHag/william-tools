@@ -27,6 +27,17 @@ function Arrow({ direction = "right" }: { direction?: "left" | "right" }) {
   </svg>;
 }
 
+function Pencil() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m4 16 12-12 4 4L8 20H4zM13 7l4 4"/>
+  </svg>;
+}
+function Plus() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+    <path d="M12 5v14M5 12h14"/>
+  </svg>;
+}
+
 export default function AnnualPlanner() {
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
   return ready ? <Planner /> : <div id="annual-initial-theme" className="annual-shell wrap" suppressHydrationWarning><h1>Årsplan</h1><p>Laster årsplanen …</p></div>;
@@ -186,14 +197,14 @@ function Planner() {
             {kinds.map(kind => <div className="entry-group" key={kind}>
               <div className="group-head"><h3>{kindNames[kind]}</h3>
                 <div className="group-tools"><strong>{money(month[kind])}</strong>
-                  <button className="text-action add-kind" aria-label={`Legg til ${kindNames[kind].toLowerCase()}`} onClick={() => setDialog({ type: "entry", kind })}>＋ Legg til</button>
+                  <button className="text-action add-kind" aria-label={`Legg til ${kindNames[kind].toLowerCase()}`} onClick={() => setDialog({ type: "entry", kind })}><Plus/></button>
                 </div>
               </div>
               {active.filter(e => e.kind === kind).map(e => <button className="entry-row month-entry" key={e.id}
                 onClick={() => setDialog({ type: "edit", id: e.id })} aria-label={`Rediger ${nameAt(e, month.month)}`}>
                 <span>{nameAt(e, month.month)}<small>{frequencies[e.frequency]}{e.omitted?.includes(month.month) ? " · Utelatt denne måneden" : hasMonthOverride(e, month.month) ? " · Egen månedsverdi" : ""}</small></span>
                 <span className="month-entry-end">{e.omitted?.includes(month.month) ? "Utelatt" : money(amountAt(e, month.month))}
-                  <span className="edit-indicator"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m4 16 12-12 4 4L8 20H4zM13 7l4 4"/></svg><span>Rediger</span></span>
+                  <span className="edit-indicator" aria-hidden="true"><Pencil/></span>
                 </span>
               </button>)}
               {!active.some(e => e.kind === kind) && <p className="annual-help">Ingen poster denne måneden.</p>}
@@ -210,9 +221,9 @@ function Planner() {
       <section className="observations"><h2>Dette viser planen</h2><ul>{insights.map(s => <li key={s}>{s}</li>)}</ul></section>
       <details className="all-entries"><summary>Alle poster i planen ({plan.entries.length})</summary>
         {plan.entries.map(e => <div className="entry-row" key={e.id}><span>{e.name}<small>{kindNames[e.kind]} · {frequencies[e.frequency]} · fra {monthName(e.start, true)}</small></span>
-          <div className="row-actions"><button className="text-action" onClick={() => setDialog({ type: "entry", id: e.id })}>Rediger post</button>
+          <div className="row-actions"><button className="text-action entry-icon" aria-label={`Rediger ${e.name}`} onClick={() => setDialog({ type: "entry", id: e.id })}><Pencil/></button>
             <button className="text-action" onClick={() => setDialog({ type: "delete", id: e.id })}>Slett</button></div></div>)}
-        <button className="text-action" onClick={() => setDialog({ type: "entry" })}>Legg til post</button>
+        <button className="text-action entry-icon" aria-label="Legg til post" onClick={() => setDialog({ type: "entry" })}><Plus/></button>
       </details>
       <p className="privacy-note">Planen lagres lokalt i denne nettleseren. Ingen tall sendes til en server. Eksporter en kopi hvis du vil beholde den.</p>
     </div>
