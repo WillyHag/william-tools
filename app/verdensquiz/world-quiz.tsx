@@ -39,9 +39,15 @@ export default function WorldQuiz() {
   const [gameMode, setGameMode] = useState<"type" | "map">("type");
   const [mapTargetIds, setMapTargetIds] = useState<string[]>([]);
   const [wrongCountryId, setWrongCountryId] = useState<string | null>(null);
-  const dailyDate = useUtcDay();
+  const today = useUtcDay();
+  const [roundDate, setRoundDate] = useState("");
   const [practiceCountries, setPracticeCountries] = useState<typeof countries | null>(null);
   const [phase, setPhase] = useState<"ready" | "running" | "paused" | "finished">("ready");
+  // Keep results, practice and the personal best attached to the original
+  // UTC challenge. A new start always takes a fresh day, even after pause.
+  const dailyDate = phase === "ready" ? today : roundDate;
+  const expired = selection === "Daily" && phase !== "ready" && dailyDate !== today;
+  const canSubmit = selection !== "Daily" || (dailyEligible && !expired);
   const displayLanguage = useStoredValue("william-world-quiz-language") === "en" ? "en" : "no";
   const [answers, setAnswers] = useState<string[]>([]);
   const [mapReview,setMapReview]=useState<{id:string;sequence:number}|null>(null);
@@ -163,7 +169,7 @@ export default function WorldQuiz() {
       (round.splits.length===paceRound.splits.length && round.seconds<paceRound.seconds))){
       writeStored(bestKey+"-pace",JSON.stringify(round));
     }
-    if(selection==="Daily" && !isPractice && finalAnswers.length && dailyDate && streak.lastDate!==dailyDate){
+    if(selection==="Daily" && !isPractice && finalAnswers.length && dailyDate && (!streak.lastDate || streak.lastDate < dailyDate)){
       const next=dayDifference===86400000 ? (streak.streak??0)+1 : 1;
       writeStored("william-world-quiz-daily-streak-v1",JSON.stringify({lastDate:dailyDate,streak:next}));
     }
@@ -274,9 +280,11 @@ export default function WorldQuiz() {
     setDailyEligible(false);
     setDailyNotice("");
     const request=++dailyRequest.current;
+    const startDate = new Date().toISOString().slice(0, 10);
+    setRoundDate(startDate);
     if(selection==="Daily" && !isPractice){
       setDailyPending(true);
-      fetch("/api/leaderboard",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"daily-start",mode:leaderboardMode})})
+      fetch("/api/leaderboard",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"daily-start",mode:"Daily-"+startDate})})
         .then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error??"Topplisten er utilgjengelig.");return data;})
         .then(data=>{
           if(request!==dailyRequest.current)return;
@@ -288,7 +296,9 @@ export default function WorldQuiz() {
         .finally(()=>{if(request===dailyRequest.current)setDailyPending(false);});
     }
     try{
-      const saved=parseStored<PaceRound|null>(storedPace,null);
+      const pace = selection === "Daily" && !isPractice
+        ? readStored("william-world-quiz-best-v2-Daily-" + startDate + "-pace") : storedPace;
+      const saved=parseStored<PaceRound|null>(pace,null);
       setPaceRound(saved && Array.isArray(saved.splits)?saved:null);
     }catch{setPaceRound(null);}
     setMapReview(null);
@@ -348,7 +358,11 @@ export default function WorldQuiz() {
 
   async function saveScore(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (savingScore || !playerName.trim() || (selection==="Daily" && (!dailyEligible||dailyPending))) return;
+    if (savingScore || !playerName.trim() || !canSubmit || dailyPending) return;
+    if (selection === "Daily" && dailyDate !== new Date().toISOString().slice(0,10)) {
+      setLeaderboardNotice("Døgnet er over. Resultatet gjelder bare lokalt.");
+      return;
+    }
     setSavingScore(true);
     setLeaderboardNotice("");
     try {
@@ -473,6 +487,7 @@ export default function WorldQuiz() {
     setPhase("ready");
   }
 
+  const dailyStatus = expired ? "Døgnet er over. Runden gjelder bare lokalt for " + dailyDate + "." : dailyNotice;
   const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
   const secs = String(remaining % 60).padStart(2, "0");
   const progressLabel = phase === "paused" ? "Pauset — tiden står stille." : phase === "finished" ? (isMapMode ? `Du fant ${answers.length} av ${activeCountries.length} land.` : percent === 100 ? (newRecord ? "Ny rekord! Hele utfordringen er din." : "Hele utfordringen er din.") : `Du manglet ${activeCountries.length - answers.length} land.`) : isMapMode ? "Trykk på mållandet på kartet." : "Skriv navn på norsk eller engelsk.";
@@ -556,7 +571,7 @@ export default function WorldQuiz() {
                 <p role="status" aria-atomic="true" className={wrongCountryId || message.startsWith("Det landet") ? "text-rust" : "text-sea"}>{pending ? "Enter eller OK for " + countryName(pending) + ", eller skriv videre." : message || progressLabel}</p>
                 <button type="button" onClick={finishRound} className="min-h-8 shrink-0 underline underline-offset-4">Avslutt runden</button>
               </div>
-              {selection==="Daily" && !isPractice && <p className="py-1 text-xs">{dailyPending?"Registrerer dagens forsøk…":dailyNotice}</p>}
+              {selection==="Daily" && !isPractice && <p className="py-1 text-xs">{dailyPending?"Registrerer dagens forsøk…":dailyStatus}</p>}
               <div role="progressbar" aria-label="Land funnet" aria-valuenow={percent} className="absolute inset-x-0 bottom-0 h-1 bg-sage"><div className="h-full bg-ink motion-safe:transition-all" style={{width: percent+"%"}}/></div>
             </div>
           ) : (
@@ -565,7 +580,7 @@ export default function WorldQuiz() {
                 <p className="text-xs uppercase tracking-widest text-rust">{newRecord ? "Ny personlig rekord!" : percent === 100 ? "Alle land funnet!" : "Runden er over"}</p>
                 <h2 className="subhead my-2">{answers.length} av {activeCountries.length} land · {percent}%</h2>
                 <p className="text-sm">Tid {formatDuration(seconds)} · Beste serie {peak} · Tidsstraff {penaltySeconds} sek · {activeCountries.length-answers.length} igjen</p>
-                {!isPractice && (selection!=="Daily"||dailyEligible) && <a className="mt-3 inline-block text-sm underline underline-offset-4" href="#resultat">Legg inn resultat på topplisten ↓</a>}
+                {!isPractice && canSubmit && <a className="mt-3 inline-block text-sm underline underline-offset-4" href="#resultat">Legg inn resultat på topplisten ↓</a>}
               </section>}
               {phase==="finished" && <p className="text-xs text-muted">Enter starter en ny runde · Esc pauser eller fortsetter</p>}
               {phase === "paused" && <p>Runden er pauset · {minutes}:{secs} igjen · {answers.length} funnet</p>}
@@ -601,9 +616,9 @@ export default function WorldQuiz() {
               })}
             </div>
         </section>
-        {phase==="finished" && selection==="Daily" && !isPractice && !dailyEligible && <p className="mt-4 rounded-lg border border-rule p-4 text-sm">{dailyPending?"Kontrollerer om forsøket teller…":dailyNotice}</p>}
+        {phase==="finished" && selection==="Daily" && !isPractice && !canSubmit && <p className="mt-4 rounded-lg border border-rule p-4 text-sm">{dailyPending?"Kontrollerer om forsøket teller…":dailyStatus}</p>}
         {phase === "finished" && isPractice && <section className="mt-5 border border-ink bg-panel p-5 sm:p-7"><p className="text-xs tracking-wide text-rust">Øvingsrunde ferdig</p><h2 className="mt-2 text-2xl font-medium">{answers.length === activeCountries.length ? "Nå sitter de!" : `Du lærte ${answers.length} av ${activeCountries.length} land.`}</h2><p className="mt-1 text-sm text-muted">Ta en ny runde når du vil teste hele kartet igjen.</p></section>}
-        {phase === "finished" && !isPractice && (selection!=="Daily"||dailyEligible) && <section id="resultat" className="relative mt-5 overflow-hidden border border-rule bg-panel p-5 sm:p-7">
+        {phase === "finished" && !isPractice && canSubmit && <section id="resultat" className="relative mt-5 overflow-hidden border border-rule bg-panel p-5 sm:p-7">
           {percent === 100 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-44 overflow-hidden motion-reduce:hidden">{Array.from({ length: 28 }, (_, index) => <span key={index} className="motion-safe:animate-[confetti-fall_1.35s_ease-out_forwards] absolute top-0 h-2 w-1.5 rounded-sm opacity-0" style={{ left: `${(index * 37) % 97}%`, animationDelay: `${(index % 7) * 35}ms`, backgroundColor: ["#49735a", "#d7754d", "#e6b664", "#849976"][index % 4] }} />)}</div>}
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-4">
             <div><p className="text-xs tracking-wide text-rust">Global toppliste · {isMapMode ? "Finn landet på kartet · 60 sekunder" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="subhead mt-2">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-muted">{isMapMode ? "Resultatet lagres på topplisten for kartmodusen." : "Navn og resultat vises for alle som spiller."}</p></div>
