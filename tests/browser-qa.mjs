@@ -125,8 +125,8 @@ try {
 
   const precise = {
     monthlyIncome: 12.345,
-    expenses: [{ ...budget.expenses[0], amount: 12.345, note: "legacy" }],
-    savingsGoals: [{ ...budget.savingsGoals[0], target: 98.765, saved: 12.345, note: "legacy" }],
+    expenses: [{ id: "e1", name: " Testleie ", amount: 12.345, category: "Bolig", date: "", note: "legacy" }],
+    savingsGoals: [{ ...budget.savingsGoals[0], name: " Testmål ", target: 98.765, saved: 12.345, note: "legacy" }],
   };
   await confirmUpload(JSON.stringify(precise), true);
   await button(/Inntekt/).click();

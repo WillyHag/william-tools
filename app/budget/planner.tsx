@@ -248,11 +248,11 @@ function ExpenseForm({ initial, onSave, onClose }: ExpenseFormProps) {
     onSave({
       ...initial,
       id: initial?.id ?? "",
-      name: name.trim(),
+      name: name === initial?.name ? name : name.trim(),
       amount: amt,
       category,
       date,
-      recurring,
+      ...(initial && initial.recurring === undefined && !recurring ? {} : { recurring }),
     });
     onClose();
   };
@@ -361,7 +361,7 @@ function GoalForm({ initial, onSave, onClose }: GoalFormProps) {
     onSave({
       ...initial,
       id: initial?.id ?? "",
-      name: name.trim(),
+      name: name === initial?.name ? name : name.trim(),
       target: t,
       saved: s,
       deadline,
