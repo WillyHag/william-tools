@@ -14,7 +14,7 @@ function loadTypeScript(url) {
   return compiled.exports;
 }
 const { countries, continents, isInContinent } = loadTypeScript(new URL("../app/lib/countries.ts", import.meta.url));
-const { findAnswer, normalizeAnswer, elapsedSeconds, ambiguousAnswers } = loadTypeScript(new URL("../app/verdensquiz/quiz-core.ts", import.meta.url));
+const { findAnswer, normalizeAnswer, elapsedSeconds } = loadTypeScript(new URL("../app/verdensquiz/quiz-core.ts", import.meta.url));
 
 test("Norwegian, English, aliases and diacritics resolve to the same country", () => {
   assert.equal(findAnswer(countries, "Norge")?.english, "Norway");
@@ -42,19 +42,42 @@ test("elapsed time includes map penalties and respects a resumed start", () => {
   assert.equal(elapsedSeconds(2000, 5000, 0), 0);
 });
 
-test("Q1: check every Norwegian, English and alias prefix in the full dataset", () => {
-  const prefixes = ambiguousAnswers(countries);
+test("Q1: every Norwegian, English and alias resolves in the full dataset", () => {
   const variants = countries.flatMap(country =>
     [country.norwegian, country.english, ...(country.aliases ?? [])].map(name => [name, country.id]));
   for (const [name, id] of variants) {
     assert.equal(findAnswer(countries, " " + name.toUpperCase() + " ")?.id, id, name);
-    const key = normalizeAnswer(name);
-    assert.equal(prefixes.has(key), variants.some(([other]) =>
-      normalizeAnswer(other).startsWith(key) && normalizeAnswer(other) !== key), name);
-  }
-  for (const name of ["Niger","Guinea","Congo","Dominica","UK","US","Bosnia","Surinam"]) {
-    assert.ok(prefixes.has(normalizeAnswer(name)), name);
   }
   assert.equal(findAnswer(countries, " Côte d'Ivoire ")?.norwegian, "Elfenbenskysten");
   assert.equal(findAnswer(countries, "Guinea – Bissau")?.english, "Guinea-Bissau");
+});
+
+test("Q1: character-by-character recognition registers overlaps immediately and ignores duplicates", () => {
+  const registered = new Set();
+  let input = "";
+  const type = text => {
+    const accepted = [];
+    for (const character of text) {
+      input += character;
+      const match = findAnswer(countries, input);
+      if (match && !registered.has(match.id)) {
+        registered.add(match.id);
+        accepted.push(match.english);
+        input = "";
+      }
+    }
+    return accepted;
+  };
+  assert.deepEqual(type("UK"), ["United Kingdom"]);
+  assert.deepEqual(type("UKRAINE"), ["Ukraine"]);
+  assert.deepEqual(type("NIGER"), ["Niger"]);
+  assert.deepEqual(type("NIGERIA"), ["Nigeria"]);
+  assert.deepEqual(type("NIGER"), []);
+  assert.equal(input, "NIGER");
+  input = "";
+  assert.deepEqual(type("Guinea"), ["Guinea"]);
+  assert.deepEqual(type("Guinea-Bissau"), ["Guinea-Bissau"]);
+  assert.deepEqual(type("Dominica"), ["Dominica"]);
+  assert.deepEqual(type("Dominican Republic"), ["Dominican Republic"]);
+  assert.deepEqual(type("NorgeJapan"), ["Norway", "Japan"]);
 });
