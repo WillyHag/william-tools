@@ -326,17 +326,22 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
   },[focusRequest,status,shapes,smallCountries,baseView,setView]);
   const reviewCountry=focusRequest?countries.find(country=>country.id===focusRequest.id):null;
   const unit=view.width/mapWidth;
+  const [cursor, setCursor] = useState<string | null>(null);
   const markerRadius=4.5*unit;
+  const focusPadding=14*unit;
   const markers: Array<{id:string;x:number;y:number;mx:number;my:number}>=[];
   for(const anchor of smallCountries){
     if(!activeCountries.some(country=>country.id===anchor.id))continue;
     if(anchor.x<view.x||anchor.x>view.x+view.width||anchor.y<view.y||anchor.y>view.y+view.height)continue;
+    // Collision avoidance can move a small island closer to the edge than
+    // its geographic anchor. Keep room for the entire keyboard focus ring.
+    const inset = onCountrySelect && anchor.id === cursor ? focusPadding : markerRadius;
     let mx=anchor.x,my=anchor.y;
     for(let attempt=0;attempt<40;attempt++){
       if(!markers.some(marker=>Math.hypot(marker.mx-mx,marker.my-my)<13*unit))break;
       const angle=attempt*2.39996,distance=(13+attempt*.9)*unit;
-      mx=Math.max(view.x+markerRadius,Math.min(view.x+view.width-markerRadius,anchor.x+Math.cos(angle)*distance));
-      my=Math.max(view.y+markerRadius,Math.min(view.y+view.height-markerRadius,anchor.y+Math.sin(angle)*distance));
+      mx=Math.max(view.x+inset,Math.min(view.x+view.width-inset,anchor.x+Math.cos(angle)*distance));
+      my=Math.max(view.y+inset,Math.min(view.y+view.height-inset,anchor.y+Math.sin(angle)*distance));
     }
     markers.push({id:anchor.id,x:anchor.x,y:anchor.y,mx,my});
   }
@@ -347,7 +352,6 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
     Number(b.continent === scope) - Number(a.continent === scope) ||
     (language === "no" ? a.norwegian.localeCompare(b.norwegian, "nb") : a.english.localeCompare(b.english, "en"))
   ), [activeCountries, language, scope]);
-  const [cursor, setCursor] = useState<string | null>(null);
   const focused = onCountrySelect && cursor ? anchors.get(cursor) : undefined;
   const marker = focused && markers.find(item => item.id === cursor);
   const focusX = marker?.mx ?? focused?.x;
@@ -364,7 +368,7 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
   });
   useLayoutEffect(() => {
     if (!focused || !svgRef.current) return;
-    const padding = 14 * unit;
+    const padding = focusPadding;
     // Pan only when necessary. Leave room for the focus halo even at the date line.
     const x = Math.max(focused.x - view.width + padding, Math.min(view.x, focused.x - padding));
     const y = Math.max(focused.y - view.height + padding, Math.min(view.y, focused.y - padding));
@@ -379,7 +383,7 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
     if (center < upper || center > lower) {
       window.scrollBy({ top: center - (upper + lower) / 2, behavior: "instant" });
     }
-  }, [focused, focusY, view, unit, setView]);
+  }, [focused, focusY, view, focusPadding, setView]);
 
   return <div className="mt-2 overflow-hidden border border-rule bg-panel sm:mt-5">
     <div className="flex items-center justify-between gap-2 flex-wrap border-b border-rule px-2 py-2 text-xs tracking-wide text-muted sm:flex-wrap sm:gap-2 sm:px-3 sm:tracking-[.18em]">

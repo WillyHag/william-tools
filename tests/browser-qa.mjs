@@ -311,6 +311,16 @@ try {
     await outage.keyboard.press(key);
     await checkRing();
   }
+  // Include displaced island markers near the viewport edge. The order
+  // varies with the first target, so traverse the complete keyboard cycle.
+  const reached = new Set();
+  for (let i = 0; i < 197; i++) {
+    await outage.keyboard.press(i === 0 ? "Home" : "ArrowRight");
+    await checkRing();
+    reached.add(await map.locator(":focus").getAttribute("data-country-id"));
+  }
+  assert.equal(reached.size, 197);
+  console.log("A1: 197 distinct keyboard targets with visible focus rings");
   await outage.setViewportSize({width:844, height:390});
   await outage.keyboard.press("End");
   await checkRing();
