@@ -73,6 +73,7 @@ async function views(width, height) {
   await page.goto(origin);
   await capture(page, 0);
   await page.goto(origin + "/budget");
+  await button(page, "Prøv eksempel").click();
   await tab(page, "Oversikt").waitFor();
   await capture(page, 1);
   await tab(page, "Budsjett").click();

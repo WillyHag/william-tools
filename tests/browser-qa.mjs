@@ -167,6 +167,23 @@ try {
   await page.reload();
   await visible(page.getByRole("alert").filter({ hasText: /Det lagrede budsjettet kunne ikke leses/ }));
   assert.equal(await storage(), "{broken");
+  const fresh = await browser.newPage();
+  await fresh.goto(origin + "/budget");
+  await fresh.getByRole("button", { name: "Prøv eksempel" }).click();
+  await visible(fresh.getByText(/Eksempelbudsjett/));
+  const readFresh = () => fresh.evaluate(() => JSON.parse(localStorage.getItem("budget-v2")));
+  assert.equal(await readFresh(), null);
+  await fresh.reload();
+  await fresh.getByRole("button", { name: "Start tomt" }).click();
+  await fresh.getByRole("button", { name: /Inntekt/ }).click();
+  await fresh.getByPlaceholder("Månedsinntekt").fill("40000");
+  await fresh.getByPlaceholder("Månedsinntekt").press("Enter");
+  await fresh.reload();
+  await visible(fresh.getByRole("button", { name: /Inntekt/ }));
+  assert.deepEqual(await readFresh(), { monthlyIncome: 40000, expenses: [], savingsGoals: [] });
+  assert.equal(await fresh.getByText("Prøv eksempel").count(), 0);
+  await fresh.close();
+  console.log("B3: read-only first load, example, blank start and return passed");
   const blocked = await browser.newContext();
   await blocked.addInitScript(value => {
     localStorage.setItem("budget-v2", JSON.stringify(value));
@@ -179,6 +196,13 @@ try {
   await blockedPage.getByRole("button", { name: "OK" }).click();
   await visible(blockedPage.getByRole("alert").filter({ hasText: /Kunne ikke lagre budsjettet/ }));
   assert.equal(await blockedPage.evaluate(() => JSON.parse(localStorage.getItem("budget-v2")).monthlyIncome), 15000);
+  blockedPage.once("dialog", d => d.accept());
+  await blockedPage.locator("input[type=file]").setInputFiles({
+    name: "synthetic.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(precise)),
+  });
+  await visible(blockedPage.getByRole("alert").filter({hasText:"Kunne ikke erstatte"}));
+  assert.deepEqual(await blockedPage.evaluate(() => JSON.parse(localStorage.getItem("budget-v2"))), budget);
+  await visible(blockedPage.getByRole("button", { name: /20.000/ }));
   await blocked.close();
 
   await page.goto(origin + "/verdensquiz");

@@ -28,6 +28,8 @@ const amountHelp = "Bruk for eksempel 12 345,50 eller 12345.50. Maks to desimale
 
 const GOAL_ICONS = ["🏠", "🚗", "✈️", "💻", "💍", "🎓", "🏦", "⛵"];
 
+const EMPTY: BudgetData = { monthlyIncome: 0, expenses: [], savingsGoals: [] };
+
 const DEFAULT_DATA: BudgetData = {
   monthlyIncome: 52000,
   expenses: [
@@ -565,7 +567,9 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   const [initialSnapshot] = useState<Snapshot>(() => hydrated
     ? readBudget(() => window.localStorage) : { kind: "unavailable" });
   const [tab, setTab] = useState<Tab>("dashboard");
-  const [data, setData] = useState<BudgetData>(() => initialSnapshot.kind === "valid" ? initialSnapshot.data : DEFAULT_DATA);
+  const [data, setData] = useState<BudgetData>(() => initialSnapshot.kind === "valid" ? initialSnapshot.data : EMPTY);
+  const [firstVisit, setFirstVisit] = useState(initialSnapshot.kind === "empty");
+  const [example, setExample] = useState(false);
   const loaded = hydrated;
   const currentTime = useSyncExternalStore(subscribeDay, clientDay, serverDay);
 
@@ -616,6 +620,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
   }, []);
 
   const updateBudget = useCallback((update: (previous: BudgetData) => BudgetData) => {
+    setFirstVisit(false);
     const next = update(dataRef.current);
     dataRef.current = next;
     setData(next);
@@ -635,6 +640,8 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
   // An editor opened before a restore must never write to a replacement record.
   function closeEditors() {
+    setFirstVisit(false);
+    setExample(false);
     setEditingIncome(false);
     setEditingGoal(null);
     setEditingExpense(null);
@@ -663,6 +670,18 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     setStorageWarning("");
   };
 
+  function startBudget(withExample: boolean) {
+    if (snapshotRef.current.kind !== "empty" || blockedRef.current) return;
+    closeEditors();
+    if (withExample) {
+      setExample(true);
+      dataRef.current = DEFAULT_DATA;
+      setData(DEFAULT_DATA);
+    } else {
+      updateBudget(() => EMPTY);
+    }
+  }
+
   const retrySave = () => {
     const current = readBudget(accessStorage);
     const previous = snapshotRef.current;
@@ -675,6 +694,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
     const result = saveBudget(accessStorage, current, dataRef.current);
     if (result.kind === "saved") {
       snapshotRef.current = result.snapshot;
+      setFirstVisit(false);
       blockedRef.current = false;
       setStorageBlocked(false);
       setStorageWarning("");
@@ -699,7 +719,9 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
       setStorageWarning("Kan ikke erstatte lagret budsjett mens nettleserlagringen er utilgjengelig.");
       return;
     }
-    if (!window.confirm(confirmation)) return;
+    const previous = snapshotRef.current;
+    const changed = previous.kind === "unavailable" || current.raw !== previous.raw;
+    if (!window.confirm((changed ? "Lagringen er endret siden du åpnet siden. " : "") + confirmation)) return;
     const result = saveBudget(accessStorage, current, next, true);
     if (result.kind !== "saved") {
       setStorageWarning("Kunne ikke erstatte budsjettet. Eksisterende data er bevart. Prøv igjen eller eksporter en sikkerhetskopi.");
@@ -872,7 +894,12 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
 
       <div role="tabpanel" id="budget-panel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
         <aside className="backups" aria-label="Om tallene og lagringen">
-          <p>Eksempeltall ved første besøk. Endringer lagres i denne nettleseren.</p>
+          <p>{example ? "Eksempelbudsjett. Endringer i eksemplet lagres i nettleseren." : "Budsjettet lagres bare i denne nettleseren."}</p>
+          {firstVisit && !storageBlocked && <div className="flex flex-wrap gap-x-4">
+            <button onClick={() => startBudget(false)}>Start tomt</button>
+            <button onClick={() => startBudget(true)}>Prøv eksempel</button>
+          </div>}
+          {example && !storageBlocked && <button className="underline" onClick={() => replaceBudget(EMPTY, "Vil du fjerne eksemplet og eventuelle egne endringer og starte med et tomt budsjett?")}>Start tomt</button>}
           <div className="flex flex-wrap gap-x-4">
             <button onClick={() => downloadJson(exportBudget(dataRef.current), "budsjett.json")} className="rounded-md border border-ink/40 px-3 py-2 font-medium text-[#344432]">Eksporter budsjett (JSON)</button>
             <button onClick={() => importRef.current?.click()} className="rounded-md border border-ink/40 px-3 py-2 font-medium text-[#344432]">Importer sikkerhetskopi</button>
@@ -907,7 +934,7 @@ function BudgetPlanner({ hydrated }: { hydrated: boolean }) {
                       }
                     }} className="rounded-md border border-current px-3 py-1.5">Eksporter lagrede rådata</button>
                     <button onClick={() => replaceBudget(
-                      { monthlyIncome: 0, expenses: [], savingsGoals: [] },
+                      EMPTY,
                       "Vil du erstatte både budsjettet i denne fanen og alle lagrede data med et tomt budsjett? Dette kan ikke angres."
                     )} className="rounded-md border border-current px-3 py-1.5">Start med tomt budsjett</button>
                   </>
