@@ -3,7 +3,7 @@ import { parseBudget, parseKrInput, type BudgetData } from "../budget/budget-cor
 export const ANNUAL_KEY = "william-annual-plan-v1";
 export const MAX_ORE = 100_000_000_000;
 export type Kind = "income" | "expense" | "saving";
-export type Frequency = "monthly" | "once" | "annual";
+export type Frequency = "monthly" | "quarterly" | "semiannual" | "annual" | "once";
 export type ImportMode = "first" | "monthly";
 export interface Entry {
   id: string;
@@ -17,6 +17,9 @@ export interface Entry {
   nameChanges?: Record<string, string>;
   nameOverrides?: Record<string, string>;
   omitted?: string[];
+  category?: string;
+  variable?: boolean;
+  principal?: number;
 }
 export interface Plan {
   version: 1;
@@ -61,18 +64,23 @@ export function uid() {
 export function entry(name: string, kind: Kind, amount: number, start: string, frequency: Frequency = "monthly"): Entry {
   return { id: uid(), name, kind, amount, start, frequency, changes: {}, overrides: {} };
 }
-export function amountAt(e: Entry, month: string) {
+export function interval(frequency: Frequency): number {
+  return { monthly: 1, quarterly: 3, semiannual: 6, annual: 12, once: 0 }[frequency];
+}
+export function scheduled(e: Entry, month: string) {
   const delta = monthNumber(month) - monthNumber(e.start);
-  if (delta < 0) return 0;
-  if (e.frequency === "once" && delta !== 0) return 0;
-  if (e.frequency === "annual" && delta % 12 !== 0) return 0;
+  const step = interval(e.frequency);
+  return delta >= 0 && (step === 0 ? delta === 0 : delta % step === 0);
+}
+export function amountAt(e: Entry, month: string) {
+  if (!scheduled(e, month) || e.omitted?.includes(month)) return 0;
   if (Object.hasOwn(e.overrides, month)) return e.overrides[month];
   let amount = e.amount;
   for (const key of Object.keys(e.changes).sort()) if (key <= month) amount = e.changes[key];
   return amount;
 }
 export function updateAmount(e: Entry, month: string, amount: number, scope: "month" | "forward"): Entry {
-  if (scope === "month" || e.frequency !== "monthly") return { ...e, overrides: { ...e.overrides, [month]: amount } };
+  if (scope === "month" || e.frequency === "once") return { ...e, overrides: { ...e.overrides, [month]: amount } };
   const changes = Object.fromEntries(Object.entries(e.changes).filter(([key]) => key < month));
   const overrides = { ...e.overrides };
   delete overrides[month];
@@ -100,7 +108,7 @@ export function editEntryAt(e: Entry, month: string, name: string, amount: numbe
       nameOverrides: replaceOverrides ? {} : { ...e.nameOverrides },
       omitted: replaceOverrides ? [] : [...(e.omitted ?? [])] };
   }
-  if (scope === "forward" && e.frequency === "monthly") {
+  if (scope === "forward") {
     const next = amountChanged ? updateAmount(e, month, amount, "forward") : { ...e };
     const nameChanges = Object.fromEntries(Object.entries(e.nameChanges ?? {}).filter(([key]) => key < month));
     const nameOverrides = { ...e.nameOverrides };
@@ -163,7 +171,7 @@ export function parsePlan(raw: string): Plan | null {
     const ids = new Set<string>();
     for (const e of p.entries) {
       if (!obj(e) || typeof e.id !== "string" || !e.id || ids.has(e.id) || typeof e.name !== "string" || !e.name.trim() || e.name.length > 100 ||
-        !["income", "expense", "saving"].includes(String(e.kind)) || !["monthly", "once", "annual"].includes(String(e.frequency)) ||
+        !["income", "expense", "saving"].includes(String(e.kind)) || !["monthly", "quarterly", "semiannual", "once", "annual"].includes(String(e.frequency)) ||
         !validMonth(e.start) || !amount(e.amount) || !amounts(e.changes) || !amounts(e.overrides) ||
         (e.nameChanges !== undefined && !names(e.nameChanges)) || (e.nameOverrides !== undefined && !names(e.nameOverrides)) ||
         (e.omitted !== undefined && (!Array.isArray(e.omitted) || e.omitted.length > 1200 || !e.omitted.every(validMonth)))) return null;
@@ -239,3 +247,4 @@ export function exportCsv(plan: Plan) {
   // Numeric cells remain numeric, including negative balances.
   return "\uFEFF" + rows.map(row => row.map(s => /^-?\d+(?:,\d+)?$/.test(s) ? s : csvText(s)).join(";")).join("\r\n");
 }
+

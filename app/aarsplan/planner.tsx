@@ -2,24 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { STORAGE_KEY } from "../budget/budget-core";
+import { useFinance } from "../finance/finance-store";
 import { useStoredValue } from "../lib/browser-store";
 import {
-  ANNUAL_KEY, type Plan, type Entry, type Kind, type Frequency, type ImportMode, amountAt, editMoney, emptyPlan,
-  entry, examplePlan, exportCsv, importBudget, kindNames, money, monthName, movePlan,
-  parseMoney, parsePlan, project, shiftMonth, summarize, validMonth, type EditScope,
-  editEntryAt, hasMonthOverride, nameAt, omitEntryMonth, restoreEntryMonth,
+  type Plan, type Entry, type Kind, type Frequency, amountAt, editMoney,
+  entry, exportCsv, kindNames, money, monthName, movePlan,
+  parseMoney, parsePlan, project, shiftMonth, summarize, validMonth, scheduled, type EditScope,
+  editEntryAt, hasMonthOverride, nameAt, omitEntryMonth, restoreEntryMonth, monthNumber,
 } from "./annual-core";
 
 const subscribe = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
 const kinds: Kind[] = ["income", "expense", "saving"];
-const frequencies: Record<Frequency, string> = { monthly: "Hver måned", once: "Én gang", annual: "Årlig" };
-function currentMonth() {
-  const d = new Date();
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
-}
+const frequencies: Record<Frequency, string> = { monthly: "Hver måned", quarterly: "Kvartalsvis", semiannual: "Halvårlig", annual: "Årlig", once: "Én gang" };
 function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
 function Arrow({ direction = "right" }: { direction?: "left" | "right" }) {
   return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -45,11 +41,9 @@ export default function AnnualPlanner() {
 
 type DialogState =
   | { type: "settings" }
-  | { type: "import" }
   | { type: "entry"; id?: string; kind?: Kind }
   | { type: "edit"; id: string }
-  | { type: "delete"; id: string }
-  | { type: "replace"; mode: "empty" | "example" | "budget" };
+  | { type: "delete"; id: string };
 
 function Modal({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -68,19 +62,9 @@ function Modal({ title, children, close }: { title: string; children: ReactNode;
 }
 
 function Planner() {
-  const initial = useMemo(() => {
-    let raw: string | null = null;
-    let unavailable = false;
-    try { raw = localStorage.getItem(ANNUAL_KEY); } catch { unavailable = true; }
-    const parsed = raw ? parsePlan(raw) : null;
-    return { raw, plan: parsed ?? examplePlan(currentMonth()), invalid: raw !== null && !parsed, unavailable };
-  }, []);
-  const [plan, setPlan] = useState<Plan>(initial.plan);
-  const expected = useRef(initial.raw);
-  const [invalid, setInvalid] = useState(initial.invalid);
-  const [saved, setSaved] = useState(!!initial.raw && !initial.invalid);
-  const [notice, setNotice] = useState(initial.unavailable ? "Nettleserlagring er utilgjengelig. Endringer kan ikke lagres." :
-    initial.invalid ? "En lagret årsplan kunne ikke leses. Den er bevart. Velg en ny plan for å erstatte den." : "");
+  const finance = useFinance();
+  const plan = finance.data!.plan;
+  const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState(0);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const dark = useStoredValue("william-world-quiz-theme") === "dark";
@@ -89,45 +73,16 @@ function Planner() {
   const month = months[selected];
   const close = () => setDialog(null);
 
-  function commit(next: Plan, replaceInvalid = false) {
-    if (!parsePlan(JSON.stringify(next))) { setNotice("Planen inneholder ugyldige verdier og ble ikke lagret."); return false; }
-    try {
-      if (localStorage.getItem(ANNUAL_KEY) !== expected.current) {
-        setNotice("Årsplanen er endret i en annen fane. Last siden på nytt før du fortsetter.");
-        return false;
-      }
-      if (invalid && !replaceInvalid) {
-        setNotice("Velg en ny plan for å erstatte den uleselige lagringen.");
-        return false;
-      }
-      const raw = JSON.stringify(next);
-      localStorage.setItem(ANNUAL_KEY, raw);
-      expected.current = raw;
-      setSaved(true); setInvalid(false);
-    } catch {
-      setNotice("Kunne ikke lagre i nettleseren. Endringen ble ikke gjort. Kontroller lagringstilgangen.");
-      return false;
-    }
-    setPlan(next);
-    setNotice("");
-    return true;
-  }
-  function replace(mode: "empty" | "example" | "budget", importMode: ImportMode = "first") {
-    let next: Plan;
-    let message = mode === "empty" ? "Tom årsplan opprettet." : "Eksempelplan åpnet.";
-    if (mode === "budget") {
-      let raw: string | null;
-      try { raw = localStorage.getItem(STORAGE_KEY); } catch { setNotice("Kunne ikke lese budsjettet fra nettleseren."); close(); return; }
-      const imported = importBudget(raw, plan.start, importMode);
-      if (!imported) { setNotice("Fant ingen gyldige budsjettdata som kan kopieres. Åpne budsjettplanleggeren og lagre et budsjett først."); close(); return; }
-      next = imported.plan; message = imported.note;
-    } else next = mode === "empty" ? emptyPlan(plan.start) : examplePlan(plan.start);
-    if (commit(next, true)) { setSelected(0); setNotice(message); close(); }
-  }
-  function requestReplace(mode: "empty" | "example" | "budget") {
-    if (mode === "budget") { setDialog({ type: "import" }); return; }
-    if (saved || invalid) setDialog({ type: "replace", mode });
-    else replace(mode);
+  function commit(next: Plan) {
+    if (!parsePlan(JSON.stringify(next))) { setNotice("Planen inneholder ugyldige verdier."); return false; }
+    const delta=monthNumber(next.start)-monthNumber(plan.start);
+    const scenarios=delta ? finance.data!.scenarios.map(s=>({...s,start:shiftMonth(s.start,delta),
+      adjustments:s.adjustments.map(a=>({...a,...(a.end?{end:shiftMonth(a.end,delta)}:{})}))})) : finance.data!.scenarios;
+    const goals=finance.data!.goals.map(g=>g.entryId && !next.entries.some(e=>e.id===g.entryId&&e.kind==="saving") ?
+      {...g,entryId:undefined,monthly:0} : g);
+    const error = finance.save({ ...finance.data!, plan: next, scenarios, goals });
+    if (error) { setNotice(error); return false; }
+    setNotice(""); return true;
   }
   function exportPlan() {
     const blob = new Blob([exportCsv(plan)], { type: "text/csv;charset=utf-8" });
@@ -135,10 +90,7 @@ function Planner() {
     const a = document.createElement("a"); a.href = url; a.download = "aarsplan-" + plan.start + ".csv"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  const active = plan.entries.filter(e => {
-    const d = (Number(month.month.slice(0, 4)) - Number(e.start.slice(0, 4))) * 12 + Number(month.month.slice(5)) - Number(e.start.slice(5));
-    return d >= 0 && (e.frequency === "monthly" || (e.frequency === "once" ? d === 0 : d % 12 === 0));
-  });
+  const active = plan.entries.filter(e => scheduled(e, month.month));
   const insights = [
     total.firstOverdraft ? `Saldoen går under null i ${monthName(total.firstOverdraft.month)}.` :
       `Laveste saldo ved månedsslutt er ${money(total.low.balance)} i ${monthName(total.low.month)}.`,
@@ -152,14 +104,6 @@ function Planner() {
         <div><p className="annual-kicker">Personlig økonomi</p><h1>Årsplan<span>.</span></h1></div>
         <p>Se hvordan inntekter, utgifter og sparing påvirker de neste 12 månedene.</p>
       </header>
-      <section className="start-options" aria-label="Velg utgangspunkt">
-        <span className="option-label">Utgangspunkt</span>
-        <div className="option-buttons">
-          <button onClick={() => requestReplace("empty")}>Start med et tomt budsjett</button>
-          <button onClick={() => requestReplace("example")}>Utforsk et eksempel</button>
-          <button onClick={() => requestReplace("budget")}>Hent fra budsjettplanleggeren</button>
-        </div>
-      </section>
       {notice && <div className="annual-notice" role="status">{notice}
         <button className="text-action" onClick={() => setNotice("")} aria-label="Skjul beskjed">×</button></div>}
       <div className="plan-toolbar">
@@ -228,7 +172,7 @@ function Planner() {
       <p className="privacy-note">Planen lagres lokalt i denne nettleseren. Ingen tall sendes til en server. Eksporter en kopi hvis du vil beholde den.</p>
     </div>
     {dialog && <Editor key={JSON.stringify(dialog) + month.month} state={dialog} plan={plan} month={month.month} close={close}
-      save={next => { if (commit(next)) close(); }} replace={replace} />}
+      save={next => { if (commit(next)) close(); }} />}
   </div>;
 }
 
@@ -275,9 +219,8 @@ function BalanceChart({ months, selected, select, start }: {
   </div>;
 }
 
-function Editor({ state, plan, month, close, save, replace }: {
+function Editor({ state, plan, month, close, save }: {
   state: DialogState; plan: Plan; month: string; close: () => void; save: (p: Plan) => void;
-  replace: (m: "empty" | "example" | "budget", mode?: ImportMode) => void;
 }) {
   const original = (state.type === "entry" || state.type === "edit" || state.type === "delete") ?
     plan.entries.find(e => e.id === state.id) : undefined;
@@ -290,7 +233,6 @@ function Editor({ state, plan, month, close, save, replace }: {
   const [scope, setScope] = useState<EditScope>("month");
   const [replaceOverrides, setReplaceOverrides] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [importMode, setImportMode] = useState<ImportMode>("first");
   const [error, setError] = useState("");
   const available = Array.from({ length: 12 }, (_, i) => shiftMonth(plan.start, i));
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -308,7 +250,7 @@ function Editor({ state, plan, month, close, save, replace }: {
     if (n === null) { setError("Oppgi et entydig, positivt beløp eller null, for eksempel 1 250,50."); return; }
     if (state.type === "edit" && original) {
       if (!name.trim() || name.trim().length > 100) { setError("Oppgi en beskrivelse på inntil 100 tegn."); return; }
-      const edited = editEntryAt(original, month, name.trim(), n, scope, replaceOverrides);
+      const edited = { ...editEntryAt(original, month, name.trim(), n, scope, replaceOverrides), ...(original.principal !== undefined && n < original.principal && scope === "all" ? { principal: n } : {}) };
       save({ ...plan, entries: plan.entries.map(item => item.id === original.id ? edited : item) }); return;
     }
     if (state.type === "entry") {
@@ -333,23 +275,6 @@ function Editor({ state, plan, month, close, save, replace }: {
       <button className="primary-action" onClick={() => save({ ...plan, entries: plan.entries.filter(e => e.id !== original.id) })}>Slett {original.frequency === "once" ? "post" : "hele posten"}</button>
     </div>
   </Modal>;
-  if (state.type === "import") return <Modal title="Hent fra budsjettplanleggeren" close={close}>
-    <div className="annual-form">
-      <p>Inntekt og utgifter kopieres til årsplanen. Faste utgifter gjentas hver måned. Datoer i budsjettet er merknader og brukes ikke som betalingsdatoer.</p>
-      <fieldset><legend>Poster uten fast merking</legend>
-        <label className="radio-label"><input type="radio" name="import-mode" checked={importMode === "first"} onChange={() => setImportMode("first")}/> Legg i startmåneden</label>
-        <label className="radio-label"><input type="radio" name="import-mode" checked={importMode === "monthly"} onChange={() => setImportMode("monthly")}/> Gjenta hver måned</label>
-      </fieldset>
-      <p className="annual-help">Du kan flytte enkeltposter etterpå. Sparemål kopieres ikke som månedlig sparing. En eventuell lagret årsplan erstattes. Månedsbudsjettet beholdes uendret.</p>
-      <div className="dialog-actions"><button className="secondary-action" onClick={close}>Avbryt</button>
-        <button className="primary-action" onClick={() => replace("budget", importMode)}>Kopier budsjett</button></div>
-    </div>
-  </Modal>;
-  if (state.type === "replace") return <Modal title="Erstatte årsplanen?" close={close}>
-    <p>Den gjeldende årsplanen erstattes med {state.mode === "empty" ? "en tom plan" : state.mode === "example" ? "et eksempel" : "en kopi av budsjettet"}. Det eksisterende månedsbudsjettet endres ikke.</p>
-    <div className="dialog-actions"><button className="secondary-action" onClick={close}>Avbryt</button>
-      <button className="primary-action" onClick={() => replace(state.mode)}>Erstatt årsplan</button></div>
-  </Modal>;
   if (state.type === "delete" && original) return <Modal title="Slette posten?" close={close}>
     <p>«{original.name}» slettes fra hele årsplanen, inkludert månedlige endringer.</p>
     <div className="dialog-actions"><button className="secondary-action" onClick={close}>Avbryt</button>
@@ -362,7 +287,7 @@ function Editor({ state, plan, month, close, save, replace }: {
       {state.type === "settings" ? <>
         <label>Startmåned<input type="month" value={start} min="1900-01" max="9997-12" onChange={e => setStart(e.target.value)} required /></label>
         <label>Startsaldo (kr)<input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} required /></label>
-        <p className="annual-help">Når startmåneden endres, flyttes alle poster og månedlige endringer like mange måneder.</p>
+        <p className="annual-help">Når startmåneden endres, flyttes poster, månedsendringer og scenarioer like mange måneder. Historikk og målfrister beholdes.</p>
       </> : state.type === "edit" ? <>
         <p className="dialog-month">{cap(monthName(month, true))} · {original ? kindNames[original.kind] : ""}</p>
         <label>Beskrivelse<input value={name} maxLength={100} onChange={e => setName(e.target.value)} required /></label>
@@ -370,7 +295,7 @@ function Editor({ state, plan, month, close, save, replace }: {
         {original && original.frequency !== "once" && <fieldset className="entry-scope"><legend>Endringen gjelder</legend>
           <label className="radio-label"><input type="radio" name="scope" checked={scope === "month"} onChange={() => setScope("month")}/>
             <span>Kun denne måneden<small>Andre måneder beholdes.</small></span></label>
-          {original.frequency === "monthly" && <label className="radio-label"><input type="radio" name="scope" checked={scope === "forward"} onChange={() => setScope("forward")}/>
+          {<label className="radio-label"><input type="radio" name="scope" checked={scope === "forward"} onChange={() => setScope("forward")}/>
             <span>Denne og fremtidige måneder<small>Senere serieendringer erstattes. Egne månedsverdier beholdes.</small></span></label>}
           <label className="radio-label"><input type="radio" name="scope" checked={scope === "all"} onChange={() => setScope("all")}/>
             <span>Hele perioden<small>Grunnbeløp og beskrivelse endres for hele serien. Tidligere serieendringer erstattes.</small></span></label>
@@ -402,3 +327,4 @@ function Editor({ state, plan, month, close, save, replace }: {
     </form>
   </Modal>;
 }
+

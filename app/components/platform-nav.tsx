@@ -7,7 +7,7 @@ import { MobileMenu } from "./mobile-menu";
 
 const links = [
   ["/", "Alle verktøy"],
-  ["/budget", "Budsjett"],
+  ["/min-okonomi", "Min økonomi"],
   ["/valgkompass", "Valgkompass"],
   ["/verdensquiz", "Land for land"],
   ["/verdensquiz/toppliste", "Toppliste"],
@@ -18,7 +18,7 @@ export default function PlatformNav() {
   const dark = useStoredValue("william-world-quiz-theme") === "dark";
   const game = path.startsWith("/verdensquiz");
   const items = links.filter(([url]) => game || url !== "/verdensquiz/toppliste")
-    .map(([url, label]) => <Link href={url} key={url} aria-current={path === url ? "page" : undefined}>{label}</Link>);
+    .map(([url, label]) => <Link href={url} key={url} aria-current={path === url || (url === "/min-okonomi" && (path === "/budget" || path === "/aarsplan" || path.startsWith("/min-okonomi/"))) ? "page" : undefined}>{label}</Link>);
 
   return (
     <header className="mast wrap">
@@ -29,7 +29,7 @@ export default function PlatformNav() {
           {path === "/verdensquiz" ? "Toppliste" : "Spill quizzen"}
         </Link>
       </>}
-      {(game || path === "/aarsplan") && <button className="theme-switch" type="button" aria-label={dark ? "Bytt til lys modus" : "Bytt til mørk modus"}
+      {(game || path === "/aarsplan" || path === "/budget" || path.startsWith("/min-okonomi")) && <button className="theme-switch" type="button" aria-label={dark ? "Bytt til lys modus" : "Bytt til mørk modus"}
           onClick={() => writeStored("william-world-quiz-theme", dark ? "light" : "dark")}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6">
             {dark ? <><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></> :
@@ -41,3 +41,4 @@ export default function PlatformNav() {
     </header>
   );
 }
+
