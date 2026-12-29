@@ -7,7 +7,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { continents, countries, isInContinent } from "../lib/countries";
 import WorldMap, { type MapStatus } from "./world-map";
-import { parseStored, readStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
+import { parseStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
+import { HISTORY_SETTING, deleteHistory, readHistory, setHistoryEnabled, writeHistory } from "../lib/quiz-history";
 
 import { findAnswer, elapsedSeconds } from "./quiz-core";
 const labels: Record<string, string> = { "Africa": "AFRIKA", "Asia": "ASIA", "Europe": "EUROPA", "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", "Oceania": "OSEANIA" };
@@ -23,7 +24,10 @@ export default function WorldQuiz() {
   const completed=useRef(false);
   const offered=useRef(new Set<string>());
   const [paceRound,setPaceRound]=useState<PaceRound|null>(null);
-  const rawMissStats=useStoredValue("william-quiz-misses-v1");
+  const historyEnabled = useStoredValue(HISTORY_SETTING) === "yes";
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [historyNotice, setHistoryNotice] = useState("");
+  const rawMissStats=useStoredValue("william-quiz-misses-v1", historyEnabled);
   const missStats=useMemo(()=>parseStored<MissStats | null>(rawMissStats,{}) ?? {},[rawMissStats]);
   const [dailyEligible,setDailyEligible]=useState(false);
   const [dailyPending,setDailyPending]=useState(false);
@@ -75,7 +79,7 @@ export default function WorldQuiz() {
   const lastAnswerAt = useRef<number | null>(null);
   const [penaltySeconds,setPenaltySeconds]=useState(0);
 
-  const streak = parseStored<{lastDate?: string; streak?: number}>(useStoredValue("william-world-quiz-daily-streak-v1"), {});
+  const streak = parseStored<{lastDate?: string; streak?: number}>(useStoredValue("william-world-quiz-daily-streak-v1", historyEnabled), {});
   const dayDifference = dailyDate && streak.lastDate ? Date.parse(dailyDate)-Date.parse(streak.lastDate) : NaN;
   const dailyStreak = [0,86400000].includes(dayDifference) && Number.isInteger(streak.streak) ? Math.max(0,streak.streak ?? 0) : 0;
   useEffect(() => {
@@ -116,17 +120,17 @@ export default function WorldQuiz() {
   const currentMapTarget = isMapMode ? activeCountries.find((country) => country.id === mapTargetIds[answers.length]) ?? null : null;
   const formatDuration = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
-  const paceDelta=paceRound?answers.length-paceRound.splits.filter(split=>split.at<=seconds*1000).length:null;
+  const paceDelta=historyEnabled && paceRound?answers.length-paceRound.splits.filter(split=>split.at<=seconds*1000).length:null;
   const worstCountries=useMemo(()=>countries.filter(country=>(missStats[country.id]?.misses??0)>0)
     .sort((a,b)=>(missStats[b.id]?.misses??0)-(missStats[a.id]?.misses??0) || a.id.localeCompare(b.id)).slice(0,10),[missStats]);
   const readNumber = (raw: string | null) => {
     const value = Number(raw);
     return Number.isFinite(value) && value > 0 ? value : null;
   };
-  const bestCount=readNumber(useStoredValue(bestKey+"-count"));
-  const best=readNumber(useStoredValue(bestKey));
-  const bestTime=readNumber(useStoredValue(bestKey+"-time"));
-  const storedPace=useStoredValue(bestKey+"-pace");
+  const bestCount=readNumber(useStoredValue(bestKey+"-count", historyEnabled));
+  const best=readNumber(useStoredValue(bestKey, historyEnabled));
+  const bestTime=readNumber(useStoredValue(bestKey+"-time", historyEnabled));
+  const storedPace=useStoredValue(bestKey+"-pace", historyEnabled);
   useEffect(()=>{
     if(phase==="running" && currentMapTarget) offered.current.add(currentMapTarget.id);
   },[phase,currentMapTarget]);
@@ -134,14 +138,15 @@ export default function WorldQuiz() {
   function saveRoundLearning(finalAnswers: string[]){
     if(completed.current)return;
     completed.current=true;
+    if (!historyEnabled) return;
     const candidates=isMapMode?activeCountries.filter(country=>offered.current.has(country.id)):activeCountries;
     if(!candidates.length)return;
-    const stats=parseStored<MissStats>(readStored("william-quiz-misses-v1"), {}) ?? {};
+    const stats=parseStored<MissStats>(readHistory("william-quiz-misses-v1"), {}) ?? {};
     for(const country of candidates){
       const previous=stats[country.id];
       stats[country.id]={misses:(Number(previous?.misses)||0)+(finalAnswers.includes(country.id)&&!missedTargets.current.has(country.id)?0:1),rounds:(Number(previous?.rounds)||0)+1};
     }
-    writeStored("william-quiz-misses-v1",JSON.stringify(stats));
+    writeHistory("william-quiz-misses-v1",JSON.stringify(stats));
   }
 
   function completeRound(finalAnswers: string[], elapsed: number) {
@@ -151,27 +156,27 @@ export default function WorldQuiz() {
     saveRoundLearning(finalAnswers);
     const score=Math.round(finalAnswers.length / Math.max(activeCountries.length,1)*100);
     let record=false;
-    if(finalAnswers.length>(bestCount??0) && score>=(best??0)){
+    if(historyEnabled && finalAnswers.length>(bestCount??0) && score>=(best??0)){
       if(bestCount!==null && !isPractice) record=true;
-      writeStored(bestKey+"-count",String(finalAnswers.length));
+      writeHistory(bestKey+"-count",String(finalAnswers.length));
     }
-    if(best===null || score>best){
+    if(historyEnabled && (best===null || score>best)){
       if(best!==null && !isPractice) record=true;
-      writeStored(bestKey,String(score));
+      writeHistory(bestKey,String(score));
     }
-    if(score===100 && (bestTime===null || finalSeconds<bestTime)){
-      writeStored(bestKey+"-time",String(finalSeconds));
+    if(historyEnabled && score===100 && (bestTime===null || finalSeconds<bestTime)){
+      writeHistory(bestKey+"-time",String(finalSeconds));
       record=true;
     }
     setNewRecord(record);
     const round={splits:[...splits.current],seconds:finalSeconds};
-    if(round.splits.length && (!paceRound || round.splits.length>paceRound.splits.length ||
+    if(historyEnabled && round.splits.length && (!paceRound || round.splits.length>paceRound.splits.length ||
       (round.splits.length===paceRound.splits.length && round.seconds<paceRound.seconds))){
-      writeStored(bestKey+"-pace",JSON.stringify(round));
+      writeHistory(bestKey+"-pace",JSON.stringify(round));
     }
-    if(selection==="Daily" && !isPractice && finalAnswers.length && dailyDate && (!streak.lastDate || streak.lastDate < dailyDate)){
+    if(historyEnabled && selection==="Daily" && !isPractice && finalAnswers.length && dailyDate && (!streak.lastDate || streak.lastDate < dailyDate)){
       const next=dayDifference===86400000 ? (streak.streak??0)+1 : 1;
-      writeStored("william-world-quiz-daily-streak-v1",JSON.stringify({lastDate:dailyDate,streak:next}));
+      writeHistory("william-world-quiz-daily-streak-v1",JSON.stringify({lastDate:dailyDate,streak:next}));
     }
   }
   const onKeyboard = useEffectEvent((event: KeyboardEvent) => {
@@ -301,8 +306,8 @@ export default function WorldQuiz() {
     }
     try{
       const pace = selection === "Daily" && !isPractice
-        ? readStored("william-world-quiz-best-v2-Daily-" + startDate + "-pace") : storedPace;
-      const saved=parseStored<PaceRound|null>(pace,null);
+        ? readHistory("william-world-quiz-best-v2-Daily-" + startDate + "-pace") : storedPace;
+      const saved=parseStored<PaceRound|null>(historyEnabled ? pace : null,null);
       setPaceRound(saved && Array.isArray(saved.splits)?saved:null);
     }catch{setPaceRound(null);}
     setMapReview(null);
@@ -518,7 +523,32 @@ export default function WorldQuiz() {
                 <button type="button" onClick={() => chooseDisplayLanguage("en")} aria-pressed={displayLanguage === "en"} className={"px-3 py-1.5 text-xs font-semibold transition " + (displayLanguage === "en" ? "bg-ink text-paper" : "text-muted hover:text-ink")}>English</button>
               </div>
             </div>
-            {selection==="Daily" && !isMapMode && <p className="mt-3 text-xs text-muted">Første start per nettleser og UTC-døgn teller på topplisten. Senere forsøk er øving. Ved start lagres en nettleser-ID i en informasjonskapsel i opptil ett år og forsøket på serveren i 48 timer. Innsending stenger ved UTC-midnatt.</p>}
+            <div className="mt-4 border-t border-rule pt-4">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p id="history-label" className="text-sm font-semibold">Husk resultatene mine</p>
+                  <p id="history-description" className="mt-1 text-xs text-muted">Lagre personlige rekorder, spillhistorikk og øvingsstatistikk på denne enheten.</p>
+                </div>
+                <button type="button" role="switch" aria-checked={historyEnabled} aria-labelledby="history-label" aria-describedby="history-description"
+                  onClick={() => { setHistoryEnabled(!historyEnabled); if (historyEnabled) setPaceRound(null); setHistoryNotice(""); }}
+                  className={`relative inline-flex h-11 w-14 shrink-0 items-center justify-center rounded focus-visible:outline focus-visible:outline-2 ${historyEnabled ? "text-ink" : "text-muted"}`}>
+                  <span aria-hidden="true" className={`relative h-6 w-11 rounded-full border ${historyEnabled ? "border-ink bg-ink" : "border-rule bg-panel"}`}>
+                    <span className={`absolute top-0.5 h-4 w-4 rounded-full ${historyEnabled ? "right-0.5 bg-paper" : "left-0.5 bg-muted"}`} />
+                  </span>
+                </button>
+              </div>
+              {confirmDelete ? <div className="mt-2" role="group" aria-label="Bekreft sletting av spillhistorikk">
+                <p className="text-xs">Slette all lagret spillhistorikk på denne enheten? Dette kan ikke angres.</p>
+                <button type="button" className="mr-3 min-h-11 text-xs underline" onClick={() => {
+                  const success = deleteHistory();
+                  setPaceRound(null); setConfirmDelete(false);
+                  setHistoryNotice(success ? "Spillhistorikken er slettet." : "Kunne ikke slette all spillhistorikk.");
+                }}>Ja, slett spillhistorikk</button>
+                <button type="button" className="min-h-11 text-xs underline" onClick={() => setConfirmDelete(false)}>Avbryt</button>
+              </div> : <button type="button" className="min-h-11 text-xs text-muted underline" onClick={() => { setConfirmDelete(true); setHistoryNotice(""); }}>Slett lagret spillhistorikk</button>}
+              <p role="status" className="text-xs text-muted">{historyNotice}</p>
+            </div>
+            {selection==="Daily" && !isMapMode && <p className="mt-3 text-xs text-muted">Første start per nettleser og UTC-døgn teller på topplisten. Senere forsøk er øving. Ved start lagres en nettleser-ID i en informasjonskapsel til neste UTC-midnatt og forsøket på serveren i 48 timer. Innsending stenger ved UTC-midnatt.</p>}
             <div className="mode-choice" role="group" aria-label="Velg spillmodus">
               <button type="button" onClick={() => chooseGameMode("type")} aria-pressed={!isMapMode} disabled={phase === "running" || phase === "paused"} className={`relative min-h-20 overflow-hidden border px-3 py-2.5 text-left transition ${!isMapMode ? "border-ink bg-sage text-ink" : "border-rule bg-panel text-muted hover:border-rule"} disabled:opacity-45`}>
                 <span aria-hidden="true" className={`hidden lg:block absolute right-3 top-2 text-lg ${!isMapMode ? "text-rust" : "text-muted"}`}>⌨</span><span className="block text-xs font-semibold">Skriv land</span><span className="mt-1 block text-xs text-muted">Norsk eller engelsk</span>
@@ -623,7 +653,7 @@ export default function WorldQuiz() {
         {phase === "finished" && !isPractice && canSubmit && <section id="resultat" className="relative mt-5 overflow-hidden border border-rule bg-panel p-5 sm:p-7">
           {percent === 100 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-44 overflow-hidden motion-reduce:hidden">{Array.from({ length: 28 }, (_, index) => <span key={index} className="motion-safe:animate-[confetti-fall_1.35s_ease-out_forwards] absolute top-0 h-2 w-1.5 rounded-sm opacity-0" style={{ left: `${(index * 37) % 97}%`, animationDelay: `${(index % 7) * 35}ms`, backgroundColor: ["#49735a", "#d7754d", "#e6b664", "#849976"][index % 4] }} />)}</div>}
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-4">
-            <div><p className="text-xs tracking-wide text-rust">Global toppliste · {isMapMode ? "Finn landet på kartet · 60 sekunder" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="subhead mt-2">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-muted">Frivillig deling. Bruk et kallenavn. Kallenavn, spillmodus, resultat og tidspunkt lagres uten automatisk utløp. De 20 beste vises offentlig. Bare eieren av nettstedet kan fjerne resultater.</p></div>
+            <div><p className="text-xs tracking-wide text-rust">Global toppliste · {isMapMode ? "Finn landet på kartet · 60 sekunder" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="subhead mt-2">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-muted">Frivillig deling. Bruk et kallenavn. Ved å velge «Legg til resultat» samtykker du til offentlig visning av kallenavn, spillmodus, resultat og tidspunkt i opptil 12 måneder. Bruk et kallenavn uten personopplysninger. Kontakt eieren for å trekke samtykket tilbake og få resultatet slettet tidligere.</p></div>
             <span className="tabular-nums text-3xl text-rust">{percent}%</span>
           </div>
           <form onSubmit={saveScore} className="mt-5 flex flex-col gap-2 sm:flex-row">

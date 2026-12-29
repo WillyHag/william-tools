@@ -36,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <span>Hilsen William</span>
           <nav aria-label="Flere sider">
             <Link href="/">Alle verktøy</Link>
+            <Link href="/personvern">Personvern</Link>
             <a href="https://www.williamhagen.no">William Hagen <Arrow /></a>
           </nav>
           <a href="#topp">Til toppen <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.6" aria-hidden="true"><path d="M12 22V3m-8 8 8-8 8 8"/></svg></a>

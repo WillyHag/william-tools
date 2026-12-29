@@ -88,6 +88,7 @@ try {
 
   await page.goto(origin + "/verdensquiz");
   await visible(button(/Start quizzen/));
+  await page.getByRole("switch", { name: "Husk resultatene mine" }).click();
   await button("English").click();
   assert.equal(await button("English").getAttribute("aria-pressed"), "true");
   await button(/Bytt til mørk modus/).click();
@@ -225,6 +226,8 @@ try {
   });
   await daily.clock.install({ time: new Date("2026-12-27T23:59:30Z") });
   await daily.goto(origin + "/verdensquiz");
+  const dailyHistory = daily.getByRole("switch", { name: "Husk resultatene mine" });
+  if (await dailyHistory.getAttribute("aria-checked") !== "true") await dailyHistory.click();
   const dailyButton = name => daily.getByRole("button", { name });
   await dailyButton("Dagens utfordring").click();
   await dailyButton(/Start quizzen/).click();

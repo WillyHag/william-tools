@@ -31,8 +31,22 @@ export function writeStored(key: string, value: string) {
 
 const serverValue = () => null;
 
-export function useStoredValue(key: string) {
-  return useSyncExternalStore(subscribe, () => readStored(key), serverValue);
+export function useStoredValue(key: string, enabled = true) {
+  return useSyncExternalStore(subscribe, () => enabled ? readStored(key) : null, serverValue);
+}
+
+// Remove only explicitly selected keys, including the in-memory fallback.
+export function removeStoredMatching(matches: (key: string) => boolean): boolean {
+  try {
+    const keys = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i))
+      .filter((key): key is string => key !== null && matches(key));
+    for (const key of keys) window.localStorage.removeItem(key);
+    for (const key of fallback.keys()) if (matches(key)) fallback.delete(key);
+    window.dispatchEvent(new Event(changeEvent));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const utcDay = () => new Date().toISOString().slice(0, 10);
