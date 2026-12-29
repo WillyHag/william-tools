@@ -7,7 +7,7 @@ import { FinanceDialog } from "./finance-frame";
 import { useFinance } from "./finance-store";
 
 type Section = "overview"|"budget"|"scenarios"|"goals"|"history";
-type Editor = {type:"entry"; id?:string; kind?:Kind} | {type:"category"} | {type:"goal";id?:string} | {type:"history";id?:string} | {type:"scenario";id?:string;template?:string} | {type:"apply-history";category:string;average:number};
+type Editor = {type:"entry"; id?:string; kind?:Kind} | {type:"category"} | {type:"goal";id?:string} | {type:"history";id?:string;category?:string} | {type:"scenario";id?:string;template?:string} | {type:"apply-history";category:string;average:number};
 const freq: Record<Frequency,string> = {monthly:"Månedlig",quarterly:"Kvartalsvis",semiannual:"Halvårlig",annual:"Årlig",once:"Én gang"};
 const kinds: Record<Kind,string> = {income:"Inntekt",expense:"Utgift",saving:"Sparing"};
 const templates = ["Eie til leie","Kjøpe bil","Endret lønn","Abonnement","Økt sparing","Permisjon","Egendefinert"];
@@ -145,7 +145,7 @@ function History({data,edit}:{data:Finance;edit:(e:Editor)=>void}) {
   const items=data.history.filter(h=>h.category===category).sort((a,b)=>b.date.localeCompare(a.date));
   return <>
     <header className="finance-heading"><p className="finance-kicker">Min økonomi</p><h1>Historikk<span>.</span></h1><p>Valgfri oversikt over kostnader som varierer.</p></header>
-    <div className="finance-section-head"><h2>Registrerte kostnader</h2><button onClick={()=>edit({type:"history"})}>+ Registrer kostnad</button></div>
+    <div className="finance-section-head"><h2>Registrerte kostnader</h2><button onClick={()=>edit({type:"history",category})}>+ Registrer kostnad</button></div>
     <div className="finance-fields"><label className="finance-field">Kategori<select value={category} onChange={e=>setCategory(e.target.value)}>{data.categories.map(c=><option key={c}>{c}</option>)}</select></label>
       <label className="finance-field">Siste måned<input type="month" value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
     <section className="finance-panel"><div className="finance-row"><span>Snitt av registrerte måneder</span><b>{stats.average===null?"Ingen data":money(stats.average)}</b></div>
@@ -311,7 +311,7 @@ function EditorForm({editor,data,close,save}:{editor:Editor;data:Finance;close:(
     </>}
     {editor.type==="history" && <>
       {field("Dato","date",oldHistory?.date??currentMonth()+"-01","date")}
-      {select("Kategori","category",data.categories.map(c=>[c,c]),oldHistory?.category??data.categories[0])}
+      {select("Kategori","category",data.categories.map(c=>[c,c]),oldHistory?.category??editor.category??data.categories[0])}
       {cashField("Beløp (kr)","amount",oldHistory?.amount??0)}
     </>}
     {editor.type==="apply-history" && <>
