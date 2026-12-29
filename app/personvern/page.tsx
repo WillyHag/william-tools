@@ -1,0 +1,25 @@
+import { AnalyticsSettingsButton } from "../components/analytics-ui";
+import { pageMetadata } from "../lib/seo";
+
+export const metadata = {
+  ...pageMetadata("Personvern", "Slik håndteres lokale data og valg for besøksanalyse.", "/personvern"),
+  robots: { index: false, follow: true },
+};
+
+export default function PrivacyPage() {
+  return <article className="wrap folio reading" style={{ paddingBlock: "3rem", lineHeight: 1.65 }}>
+    <h1>Personvern</h1>
+    <h2>Lokale økonomidata</h2>
+    <p>Min økonomi lagrer tall og navn du skriver inn i nettleseren. Du kan eksportere en sikkerhetskopi. Økonomiinnholdet sendes ikke til besøksanalyse.</p>
+    <h2>Besøksanalyse</h2>
+    <p>Hvis besøksanalyse er aktivert og du tillater den, brukes Google Analytics til å måle sidevisninger og utvalgte handlinger, som opprettelse av et budsjett eller start av en quiz. Vi sender ingen beløp, navn eller fritekst fra verktøyene.</p>
+    <p>Analysen bruker informasjonskapsler for nettleserøkten. Google mottar tekniske opplysninger ved tilkobling, blant annet IP-adresse. Behandling og eventuelle overføringer må vurderes etter personvernregelverket. Du kan avslå eller endre valget her.</p>
+    <AnalyticsSettingsButton />
+    <p>Valget lagres lokalt for dette domenet. Du kan også fjerne nettstedsdata i nettleseren. Det kan slette lokalt lagrede økonomidata, så ta sikkerhetskopi først.</p>
+    <h2>Land for land</h2>
+    <p>Ved start av dagens utfordring brukes informasjonskapselen quiz-browser for å skille første forsøk fra øving. Den kan lagres i opptil ett år. Forsøk registreres i inntil 48 timer. Ved innsending til topplisten lagres navnet du velger og resultatet. Spillresultater kan også lagres lokalt.</p>
+    <h2>Drift</h2>
+    <p>Nettsidene leveres av Vercel. Tekniske forespørsler kan behandles for å levere og sikre tjenesten.</p>
+    <p><a href="https://policies.google.com/privacy">Googles personvernerklæring</a> · <a href="https://vercel.com/legal/privacy-policy">Vercels personvernerklæring</a></p>
+  </article>;
+}

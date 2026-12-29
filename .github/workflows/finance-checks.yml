@@ -16,6 +16,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: node --test tests/analytics.test.mjs
       - run: npm run test:finance
       - run: npx --no-install next typegen && npx --no-install tsc --noEmit
       - run: npm run lint

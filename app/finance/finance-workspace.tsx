@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { track } from "../lib/analytics-client";
 import { useRef, useState, type FormEvent } from "react";
 import { amountAt, editMoney, entry, interval, money, monthName, parseMoney, project, scheduled, shiftMonth, uid, validMonth, type Entry, type Frequency, type Kind } from "../aarsplan/annual-core";
 import { budgetSummary, currentMonth, goalStats, historyStats, monthlyAmount, simulate, type Finance, type Goal, type GoalIcon, type Observation } from "./finance-core";
@@ -337,7 +338,12 @@ export default function FinanceWorkspace({section}:{section:Section}) {
   if(!f.data)return null;
   const data=f.data;
   function save(next:Finance) {const message=f.save(next);setError(message??"");
-    if(!message) {const created=next.scenarios.find(s=>!data.scenarios.some(old=>old.id===s.id));if(created)setSelected(created.id)}
+    if(!message) {
+      const created=next.scenarios.find(s=>!data.scenarios.some(old=>old.id===s.id));
+      if(created) {setSelected(created.id);if(!f.demo) track("scenario_created");}
+      if(!f.demo && next.goals.some(g=>!data.goals.some(old=>old.id===g.id))) track("savings_goal_created");
+      if(!f.demo && next.history.some(h=>!data.history.some(old=>old.id===h.id))) track("history_entry_created");
+    }
     return message}
   return <div className="finance-content">
     {section==="overview" && <Overview data={data}/>}
