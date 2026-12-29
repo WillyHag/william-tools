@@ -2,16 +2,10 @@ import Image from "next/image";
 import { pageMetadata, canonical } from "./lib/seo";
 import StructuredData from "./components/structured-data";
 import { Arrow, BirdMark } from "./components/artwork";
-import { Ledger, Compass, Globe } from "./components/illustrations";
+import { tools, financeModules } from "./lib/products";
 import Link from "next/link";
 
-const tools = [
-  { Icon: Ledger, label: "Økonomi", title: "Min økonomi", description: "Samle budsjett, årsplan, sparemål og økonomiske scenarioer.", href: "/min-okonomi", action: "Åpne økonomien" },
-  { Icon: Compass, label: "Beslutninger", title: "Valgkompass", description: "Sammenlign to alternativer med kriterier og vekting du velger selv.", href: "/valgkompass", action: "Sammenlign alternativer" },
-  { Icon: Globe, label: "Spill", title: "Land for land", description: "Test geografikunnskapene dine med en quiz for hele verden eller ett kontinent.", href: "/verdensquiz", action: "Start quizen" },
-];
-
-export const metadata = pageMetadata("Digitale verktøy og geografiquiz", "Åpne budsjettplanleggeren, sammenlign alternativer med Valgkompass eller spill Land for land.", "/");
+export const metadata = pageMetadata("Digitale verktøy og geografiquiz", "Åpne Min økonomi, sammenlign alternativer med Valgkompass eller spill Land for land.", "/");
 
 export default function HomePage() {
   return (
@@ -24,7 +18,7 @@ export default function HomePage() {
       <ul className="catalogue">
         {tools.map(({ Icon, ...tool }) => (
           <li key={tool.href}>
-            <Link href={tool.href}>
+            <div className="catalogue-entry"><Link href={tool.href}>
               <Icon />
               <div>
                 <span className="caption">{tool.label}</span>
@@ -32,10 +26,15 @@ export default function HomePage() {
                 <p>{tool.description}</p>
               </div>
               <span className="link">{tool.action} <Arrow /></span>
-            </Link>
+            </Link>{tool.guide && <a className="link catalogue-guide" href={tool.guide}>Les om Min økonomi <Arrow /></a>}</div>
           </li>
         ))}
       </ul>
+      <section className="module-links" aria-labelledby="finance-modules">
+        <h2 id="finance-modules">Direkte til økonomiverktøyene</h2>
+        <p>Åpne den delen du trenger.</p>
+        <ul>{financeModules.map(module => <li key={module.href}><Link className="link" href={module.href}>{module.title} <Arrow /></Link></li>)}</ul>
+      </section>
       <aside className="note">
         <div className="signature">
           <Image unoptimized src="/elephant-320.webp" alt="" width={320} height={213} />

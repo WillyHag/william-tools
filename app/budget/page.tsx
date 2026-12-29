@@ -1,4 +1,5 @@
 import { pageMetadata, canonical, breadcrumbs } from "../lib/seo";
+import { FinanceGuide } from "../components/finance-guide";
 import StructuredData from "../components/structured-data";
 import { FinanceFrame } from "../finance/finance-frame";
 import FinanceWorkspace from "../finance/finance-workspace";
@@ -13,6 +14,7 @@ export default function Page() {
       breadcrumbs([{ name: "Verktøy", path: "/" }, { name: "Budsjettplanlegger", path: "/budget" }]),
     ] }} />
     <FinanceFrame><FinanceWorkspace section="budget"/></FinanceFrame>
+    <FinanceGuide topic="budsjett" />
 
   </>;
 }

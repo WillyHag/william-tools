@@ -340,3 +340,9 @@ input[type="number"] {
     grid-template-columns: 1fr !important;
   }
 }
+
+.catalogue-entry { min-width: 0; }
+.catalogue-guide { margin: 0 0 14px 12%; }
+.module-links { margin-block: 28px; }
+.module-links h2 { font: 400 clamp(25px, 3vw, 38px)/1.2 var(--serif); letter-spacing: -.04em; }
+.module-links ul { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 8px; }
