@@ -84,6 +84,9 @@ export function activate() {
     if (!active || frame !== element || consent() !== "yes") return;
     const child = element.contentWindow;
     if (!child || !child.document.head) return;
+    const flags = child as unknown as Record<string, unknown>;
+    // Suppress Google's initialization hit while its configuration is processed.
+    flags["ga-disable-" + id] = true;
     child.dataLayer = [];
     child.gtag = function () {
       // Google expects the arguments object in the data layer.
@@ -101,14 +104,18 @@ export function activate() {
       allow_google_signals: false, allow_ad_personalization_signals: false,
       url_passthrough: false, ads_data_redaction: true, linker: { accept_incoming: false },
     });
-    frameTag = tag;
-    const queued = pending;
-    pending = [];
-    for (const args of queued) tag(...args);
     const script = child.document.createElement("script");
     script.async = true;
     script.referrerPolicy = "no-referrer";
     script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
+    script.onload = () => {
+      if (!active || frame !== element || consent() !== "yes") return;
+      flags["ga-disable-" + id] = false;
+      frameTag = tag;
+      const queued = pending;
+      pending = [];
+      for (const args of queued) tag(...args);
+    };
     script.onerror = () => {
       if (frame !== element) return;
       active = false;
