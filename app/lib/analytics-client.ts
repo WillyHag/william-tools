@@ -82,8 +82,6 @@ export function activate() {
     if (!active || frame !== element || consent() !== "yes") return;
     const child = element.contentWindow;
     if (!child || !child.document.head) return;
-    const flags = child as unknown as Record<string, unknown>;
-    flags["ga-disable-" + id] = true;
     child.dataLayer = [];
     child.gtag = function () {
       // Google expects the arguments object in the data layer.
@@ -94,22 +92,10 @@ export function activate() {
     tag("set", { page_location: page, page_referrer: safeReferrer(document.referrer, location.origin),
       page_title: new URL(page).pathname });
     tag("js", new Date());
-    tag("config", id, {
-      send_page_view: false, page_location: page, page_referrer: safeReferrer(document.referrer, location.origin),
-      page_title: new URL(page).pathname, cookie_domain: "none", cookie_expires: 0,
-      cookie_update: false, cookie_flags: "SameSite=Strict;Secure",
-      allow_google_signals: false, allow_ad_personalization_signals: false,
-      url_passthrough: false, ads_data_redaction: true, linker: { accept_incoming: false },
-    });
-    // Wait for the tag to process configuration before enabling manual events.
-    tag("get", id, "client_id", () => {
-      if (!active || frame !== element || consent() !== "yes") return;
-      flags["ga-disable-" + id] = false;
-      frameTag = tag;
-      const queued = pending;
-      pending = [];
-      for (const args of queued) tag(...args);
-    });
+    frameTag = tag;
+    const queued = pending;
+    pending = [];
+    for (const args of queued) tag(...args);
     const script = child.document.createElement("script");
     script.async = true;
     script.referrerPolicy = "no-referrer";
@@ -135,11 +121,22 @@ export function pageView(path: string) {
   if (!active || consent() !== "yes") return;
   const page = safePage(location.origin, path, analyticsRoutes);
   if (!page || page === lastPage) return;
+  const first = !lastPage;
   const referrer = lastPage || safeReferrer(document.referrer, location.origin);
   lastPage = page;
   const fields = { page_location: page, page_referrer: referrer, page_title: path };
-  send("set", fields);
-  send("event", "page_view", fields);
+  if (first) {
+    // The initial config supplies the first view. Later routes use explicit events.
+    send("config", id, {
+      ...fields, send_page_view: true, cookie_domain: "none", cookie_expires: 0,
+      cookie_update: false, cookie_flags: "SameSite=Strict;Secure",
+      allow_google_signals: false, allow_ad_personalization_signals: false,
+      url_passthrough: false, ads_data_redaction: true, linker: { accept_incoming: false },
+    });
+  } else {
+    send("set", fields);
+    send("event", "page_view", fields);
+  }
 }
 export function track(event: AnalyticsEvent) {
   if (!active || consent() !== "yes" || !isAnalyticsEvent(event)) return;
