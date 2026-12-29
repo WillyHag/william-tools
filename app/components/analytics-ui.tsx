@@ -37,7 +37,8 @@ export function Analytics() {
   }
   if (status === "off" || (status !== "unset" && !open)) return null;
   return <section className={styles.notice} aria-label="Valg for besøksanalyse">
-    <p>Vil du tillate Google Analytics for å måle sidevisninger og utvalgte handlinger på dette domenet? Analysen bruker informasjonskapsler og en sesjons-ID. Økonomitall og tekst fra verktøyene inngår ikke i våre målehendelser.</p>
+    <p>Vil du tillate Google Analytics for å måle sidevisninger og utvalgte handlinger og forbedre innhold og verktøy på dette domenet? Analysen bruker informasjonskapsler og en sesjons-ID. Økonomitall og tekst fra verktøyene inngår ikke i våre målehendelser.</p>
+    <p>Behandlingsansvarlig er William H. Breivik. Du kan trekke samtykket tilbake under Personvern. Kontakt <a href="mailto:kontakt@williamhagen.no">kontakt@williamhagen.no</a>.</p>
     <div className={styles.actions}>
       <button type="button" onClick={() => choose("no")}>Avslå analyse</button>
       <button type="button" onClick={() => choose("yes")}>Tillat analyse</button>
