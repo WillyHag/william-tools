@@ -20,6 +20,8 @@ export interface Entry {
   category?: string;
   variable?: boolean;
   principal?: number;
+  noteDate?: string;
+  legacyRecurring?: boolean;
 }
 export interface Plan {
   version: 1;

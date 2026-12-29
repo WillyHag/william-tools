@@ -138,7 +138,7 @@ function Goals({data,edit}:{data:Finance;edit:(e:Editor)=>void}) {
     <div className="finance-section-head"><h2>Mine mål</h2><button onClick={()=>edit({type:"goal"})}>+ Sparemål</button></div>
     {!data.goals.length && <p className="finance-callout">Du har ingen sparemål ennå.</p>}
     {data.goals.map(g=>{const s=goalStats(g,data,currentMonth());return <section className="finance-panel finance-goal" key={g.id}>
-      <div className="finance-section-head"><h2 className="finance-goal-title"><span className="finance-goal-icon"><GoalSymbol icon={g.icon}/></span>{g.name}</h2><button aria-label={"Rediger "+g.name} onClick={()=>edit({type:"goal",id:g.id})}><Pencil/></button></div>
+      <div className="finance-section-head"><h2 className="finance-goal-title"><span className="finance-goal-icon" aria-hidden="true">{g.legacyIcon||<GoalSymbol icon={g.icon}/>}</span>{g.name}</h2><button aria-label={"Rediger "+g.name} onClick={()=>edit({type:"goal",id:g.id})}><Pencil/></button></div>
       <div className="finance-progress" role="progressbar" aria-label="Registrert fremdrift" aria-valuenow={Math.round(s.percent)} aria-valuemin={0} aria-valuemax={100}><i style={{width:s.percent+"%"}}/></div>
       <div className="finance-row"><span>Registrert spart</span><b>{money(g.saved)} av {money(g.target)}</b></div>
       <div className="finance-row"><span>Gjenstår</span><b>{money(s.remaining)}</b></div>
@@ -233,6 +233,7 @@ function EditorForm({editor,data,close,save}:{editor:Exclude<Editor,{type:"scena
   const oldHistory=editor.type==="history"?data.history.find(h=>h.id===editor.id):undefined;
   const [linked,setLinked]=useState(oldGoal?.entryId??"");
   const [goalIcon,setGoalIcon]=useState<GoalIcon>(oldGoal?.icon??"target");
+  const [legacyIcon,setLegacyIcon]=useState(oldGoal?.legacyIcon);
   function commit(next:Finance) {const message=save(next);if(message)setError(message);else close()}
   function remove() {
     if(!window.confirm("Vil du slette denne posten?"))return;
@@ -261,13 +262,15 @@ function EditorForm({editor,data,close,save}:{editor:Exclude<Editor,{type:"scena
       const changed=oldEntry && (oldEntry.start!==start||oldEntry.frequency!==frequency);
       const next:Entry={...(oldEntry??entry(n,kind,amount,start,frequency)),name:n,kind,amount,start,frequency,
         category,variable,principal:kind==="expense"?principal:0,
+        ...(oldEntry?.noteDate!==undefined?{noteDate:text(fd,"noteDate")}:{}),
         ...(changed?{changes:{},overrides:{},nameChanges:{},nameOverrides:{},omitted:[]}: {})};
       commit({...data,plan:{...data.plan,entries:oldEntry?data.plan.entries.map(r=>r.id===oldEntry.id?next:r):[...data.plan.entries,next]}});return;
     }
     if(editor.type==="goal") {
       const target=read("target"),saved=read("saved"),monthly=read("monthly"),deadline=text(fd,"deadline");
       if(target===null||target<=0||saved===null||monthly===null){setError("Oppgi gyldige beløp.");return}
-      const goal:Goal={id:oldGoal?.id??uid(),name:n,target,saved,monthly:linked?0:monthly,deadline,icon:goalIcon,...(linked?{entryId:linked}:{})};
+      const goal:Goal={id:oldGoal?.id??uid(),name:n,target,saved,monthly:linked?0:monthly,deadline,icon:goalIcon,
+        ...(legacyIcon!==undefined?{legacyIcon}:{}),...(linked?{entryId:linked}:{})};
       commit({...data,goals:oldGoal?data.goals.map(g=>g.id===oldGoal.id?goal:g):[...data.goals,goal]});return;
     }
     if(editor.type==="history") {
@@ -299,10 +302,12 @@ function EditorForm({editor,data,close,save}:{editor:Exclude<Editor,{type:"scena
       {field("Første betalingsmåned","start",oldEntry?.start??data.plan.start,"month")}
       {cashField("Avdrag inkludert i beløpet (kr)","principal",oldEntry?.principal??0)}
       <label className="finance-check"><input name="variable" type="checkbox" defaultChecked={!!oldEntry?.variable}/> Variabel utgift</label>
+      {oldEntry?.noteDate!==undefined && field("Tidligere datonotat","noteDate",oldEntry.noteDate,"date",{required:false})}
       {oldEntry && <p className="finance-footnote">Endringer i grunnbeløpet beholder egne månedsverdier.</p>}
     </>}
     {editor.type==="goal" && <>
-      <GoalIconPicker value={goalIcon} onChange={setGoalIcon}/>
+      <GoalIconPicker value={goalIcon} onChange={icon=>{setGoalIcon(icon);setLegacyIcon(undefined)}}/>
+      {legacyIcon && <p className="finance-muted">Tidligere ikon {legacyIcon} beholdes til du velger et nytt.</p>}
       {cashField("Målbeløp (kr)","target",oldGoal?.target??0)}
       {cashField("Registrert spart (kr)","saved",oldGoal?.saved??0)}
       <label className="finance-field">Koble til sparepost<select value={linked} onChange={e=>setLinked(e.target.value)}><option value="">Ingen kobling</option>

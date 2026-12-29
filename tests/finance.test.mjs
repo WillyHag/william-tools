@@ -15,6 +15,24 @@ const budget=compile("../app/budget/budget-core.ts");
 const annual=compile("../app/aarsplan/annual-core.ts",{"../budget/budget-core":budget});
 const f=compile("../app/finance/finance-core.ts",{"../budget/budget-core":budget,"../aarsplan/annual-core":annual});
 const start="2027-01";
+test("legacy budget migration preserves notes, recurrence, categories and goal icons through backup",()=>{
+  const original={monthlyIncome:31000.25,expenses:[
+    {id:"fixed",name:"Leie",amount:9000.50,category:"Bolig",date:"2027-01-05",recurring:true},
+    {id:"variable",name:"Mat",amount:3000.25,category:"Mat",date:"2027-01-12",recurring:false}
+  ],savingsGoals:[{id:"goal",name:"Reise",target:20000,saved:2500.25,deadline:"2027-12-31",icon:"✈️"}]};
+  const raw=JSON.stringify(original), migrated=f.migrateBudget(raw,start);
+  assert.ok(migrated);
+  const restored=f.parseFinance(JSON.stringify(migrated));
+  assert.deepEqual(restored,migrated);
+  assert.equal(restored.plan.entries.find(e=>e.id==="fixed").noteDate,"2027-01-05");
+  assert.equal(restored.plan.entries.find(e=>e.id==="fixed").legacyRecurring,true);
+  assert.equal(restored.plan.entries.find(e=>e.id==="variable").legacyRecurring,false);
+  assert.equal(restored.goals[0].legacyIcon,"✈️");
+  assert.equal(restored.goals[0].deadline,"2027-12-31");
+  assert.equal(restored.goals[0].saved,250025);
+  assert.equal(f.budgetSummary(restored).free,1899950);
+  assert.equal(JSON.stringify(original),raw);
+});
 test("scenario removes several specific posts and changes a selected amount without altering the base",()=>{
   const data=f.blankFinance(start);
   const loan=annual.entry("Boliglån","expense",900000,start);
@@ -87,6 +105,19 @@ test("annual migration preserves monthly overrides and independent records",()=>
   assert.equal(f.budgetSummary(result).fixed,40000);
   assert.equal(annual.summarize(m).end,-500000);
 });
+test("annual budget import keeps the choice for non-recurring expenses",()=>{
+  const raw=JSON.stringify({monthlyIncome:30000,expenses:[
+    {id:"fixed",name:"Fast post",amount:8000,category:"Bolig",date:"",recurring:true},
+    {id:"variable",name:"Variabel post",amount:1250.50,category:"Mat",date:"2027-01-15",recurring:false}
+  ],savingsGoals:[]});
+  const first=f.migrateBudget(raw,start,"first"), monthly=f.migrateBudget(raw,start,"monthly");
+  assert.ok(first && monthly);
+  assert.equal(first.plan.entries.find(e=>e.id==="fixed").frequency,"monthly");
+  assert.equal(first.plan.entries.find(e=>e.id==="variable").frequency,"once");
+  assert.equal(monthly.plan.entries.find(e=>e.id==="variable").frequency,"monthly");
+  assert.equal(annual.project(first.plan)[1].expense,800000);
+  assert.equal(annual.project(monthly.plan)[1].expense,925050);
+});
 test("payment frequencies, partial years and balance reconcile",()=>{
   const p=annual.emptyPlan(start);p.balance=100000;
   for(const freq of ["monthly","quarterly","semiannual","annual","once"])
@@ -134,6 +165,11 @@ test("versioned backup round trip and invalid or duplicate records rejected",()=
   }
   assert.equal(f.parseFinance("{bad"),null);
   assert.equal(f.parseFinance(JSON.stringify({...data,version:9})),null);
+  const raw=JSON.stringify(data);
+  assert.equal(f.parseFinance(raw.replace('"version":1','"version":1,"version":1')),null);
+  assert.equal(f.parseFinance(raw.replace('"version":1','"version":1.00000000000000001')),null);
+  const planRaw=JSON.stringify(data.plan);
+  assert.equal(f.migrateAnnual(planRaw.replace(/("balance":\d+)/,'$1.00000000000000000001')),null);
   data.plan.entries.push(data.plan.entries[0]);
   assert.equal(f.parseFinance(JSON.stringify(data)),null);
 });

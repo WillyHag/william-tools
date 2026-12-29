@@ -102,6 +102,7 @@ try {
     await page.getByRole("button", { name: "Lagre scenario" }).click();
     await page.getByRole("heading", { name: "Testscenario" }).waitFor();
     await page.reload();
+    await page.getByRole("button",{name:/Testscenario/}).click();
     await page.getByText("Fjernes fra scenarioet").first().waitFor();
     await page.goto(origin + "/min-okonomi/historikk");
     await page.getByRole("button", { name: "+ Registrer kostnad" }).click();

@@ -1,0 +1,38 @@
+name: Min økonomi – produksjonskontroll
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  statuses: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vent på Vercel for denne commiten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 90); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context == "Vercel")][0].state // "pending"')
+            case "$state" in
+              success) exit 0 ;;
+              failure|error) echo "Vercel-deploy feilet"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Vercel bekreftet ikke denne commiten innen tidsfristen"
+          exit 1
+      - name: Installer isolert nettleser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/finance-smoke" --no-save --no-package-lock --ignore-scripts playwright@1.55.0
+          node "$RUNNER_TEMP/finance-smoke/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Kontroller produksjon med syntetiske data
+        env:
+          PLAYWRIGHT_PATH: ${{ runner.temp }}/finance-smoke/node_modules/playwright
+        run: node tests/finance-production-smoke.mjs

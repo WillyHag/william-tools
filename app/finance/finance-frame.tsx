@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { trapDialogTab, useDialogFocus } from "../lib/dialog-focus";
 import { blankFinance, currentMonth, exampleFinance, migrateAnnual, migrateBudget, parseFinance } from "./finance-core";
+import type { ImportMode } from "../aarsplan/annual-core";
 import { downloadJson, legacyData, RESTORE_BACKUP_KEY, useFinance } from "./finance-store";
 import "./finance.css";
 
@@ -23,15 +24,15 @@ export function FinanceFrame({children}: {children: ReactNode}) {
   const dark=useStoredValue("william-world-quiz-theme")==="dark";
   const [error,setError]=useState("");
   const file=useRef<HTMLInputElement>(null);
-  const legacy=f.status==="empty" ? legacyData() : null;
-  function init(mode: "empty"|"demo"|"budget"|"annual") {
+  const legacy=f.status==="empty" || f.status==="ready" ? legacyData() : null;
+  function init(mode: "empty"|"demo"|"budget"|"annual", importMode: ImportMode = "monthly") {
     const start=currentMonth();
     let data=blankFinance(start);
     if(mode==="demo") {
       data=exampleFinance(start);
     } else if(mode==="budget" || mode==="annual") {
       const raw=legacyData()?.[mode];
-      const migrated=raw ? (mode==="budget" ? migrateBudget(raw,start) : migrateAnnual(raw)) : null;
+      const migrated=raw ? (mode==="budget" ? migrateBudget(raw,start,importMode) : migrateAnnual(raw)) : null;
       if(!migrated){setError("Den tidligere lagringen kunne ikke leses trygt. Originalen er beholdt.");return}
       data=migrated;
     }
@@ -70,6 +71,10 @@ export function FinanceFrame({children}: {children: ReactNode}) {
               if(raw) downloadJson("min-okonomi-for-gjenoppretting.json",raw,true);
               else setError("Det finnes ingen lokal kopi fra før gjenoppretting.");}
               catch {setError("Kunne ikke lese sikkerhetskopien.");}}}>Last ned kopi før siste gjenoppretting</button>}</div>
+          {!f.demo && (legacy?.budget || legacy?.annual) && <div className="finance-actions">
+            {legacy.budget && <button onClick={()=>downloadJson("tidligere-budsjett.json",legacy.budget,true)}>Last ned tidligere budsjett</button>}
+            {legacy.annual && <button onClick={()=>downloadJson("tidligere-aarsplan.json",legacy.annual,true)}>Last ned tidligere årsplan</button>}
+          </div>}
         </details>
       </> : <section className="finance-onboard">
         <p className="finance-kicker">Personlig økonomi</p><h1>Min økonomi<span>.</span></h1>
@@ -87,7 +92,9 @@ export function FinanceFrame({children}: {children: ReactNode}) {
               <h2>Eksisterende data funnet</h2>
               <p>Velg hvilket datasett som skal være utgangspunkt. De opprinnelige lagringene beholdes. Budsjett og årsplan slås ikke automatisk sammen. Ved import av budsjett behandles utgiftene som månedlige grunnposter. Sparemål kopieres uten planlagte bidrag.</p>
               <div className="finance-actions">{legacy.budget && <button onClick={()=>init("budget")}>Bruk tidligere budsjett</button>}
+                {legacy.budget && path==="/aarsplan" && <button onClick={()=>init("budget","first")}>Kopier uten fast merking til startmåneden</button>}
               {legacy.annual && <button onClick={()=>init("annual")}>Bruk tidligere årsplan</button>}</div>
+              {legacy.budget && path==="/aarsplan" && <small>Ved kopiering til startmåneden gjentas faste utgifter hver måned. Øvrige utgifter legges kun i startmåneden.</small>}
               {legacy.budget && legacy.annual && <small>Ved valg av budsjett følger tidligere årsplan med i sikkerhetskopien, og omvendt.</small>}
             </div>}
           </>}

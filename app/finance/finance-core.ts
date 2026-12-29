@@ -1,12 +1,12 @@
-import { parseBudget, type BudgetData } from "../budget/budget-core";
-import { amountAt, scheduled, emptyPlan, entry, examplePlan, interval, parsePlan, shiftMonth, validMonth, type Entry, type Plan } from "../aarsplan/annual-core";
+import { losslessJson, parseBudget, type BudgetData } from "../budget/budget-core";
+import { amountAt, scheduled, emptyPlan, entry, examplePlan, interval, parsePlan, shiftMonth, validMonth, type Entry, type Plan, type ImportMode } from "../aarsplan/annual-core";
 
 export const FINANCE_KEY = "william-min-okonomi-v1";
 export const LEGACY_BACKUP_KEY = "william-min-okonomi-legacy-backup-v1";
 export const CATEGORIES = ["Bolig", "Lån", "Forsikring", "Transport", "Mat og husholdning", "Abonnementer", "Personlig", "Strøm og avgifter", "Annet"];
 export const GOAL_ICONS = ["target","shield","plane","home","car","education","gift","investment"] as const;
 export type GoalIcon = typeof GOAL_ICONS[number];
-export interface Goal { id: string; name: string; target: number; saved: number; monthly: number; deadline: string; entryId?: string; icon?: GoalIcon }
+export interface Goal { id: string; name: string; target: number; saved: number; monthly: number; deadline: string; entryId?: string; icon?: GoalIcon; legacyIcon?: string }
 export interface Observation { id: string; date: string; category: string; name: string; amount: number }
 export interface Adjustment { id: string; name: string; kind: "income" | "expense" | "saving"; monthly: number; frequency?: "monthly" | "once"; end?: string; entryId?: string; action?: "remove" | "set" }
 export interface Scenario { id: string; name: string; start: string; adjustments: Adjustment[] }
@@ -43,12 +43,13 @@ export function exampleFinance(start: string): Finance {
 export function parseFinance(raw: string): Finance | null {
   try {
     const f: unknown = JSON.parse(raw);
-    if (!obj(f) || f.version !== 1 || !obj(f.plan) || !parsePlan(JSON.stringify(f.plan)) ||
+    if (!losslessJson(raw) || !obj(f) || f.version !== 1 || !obj(f.plan) || !parsePlan(JSON.stringify(f.plan)) ||
       !Array.isArray(f.categories) || f.categories.length > 100 || !f.categories.every(name) || new Set(f.categories).size !== f.categories.length ||
       !Array.isArray(f.goals) || f.goals.length > 200 || !ids(f.goals) ||
       !f.goals.every(g => obj(g) && name(g.name) && amount(g.target) && g.target > 0 && amount(g.saved) && amount(g.monthly) &&
         (g.deadline === "" || date(g.deadline)) && (g.entryId === undefined || name(g.entryId)) &&
-        (g.icon === undefined || GOAL_ICONS.includes(g.icon as GoalIcon))) ||
+        (g.icon === undefined || GOAL_ICONS.includes(g.icon as GoalIcon)) &&
+        (g.legacyIcon === undefined || typeof g.legacyIcon === "string")) ||
       !Array.isArray(f.history) || f.history.length > 5000 || !ids(f.history) ||
       !f.history.every(h => obj(h) && date(h.date) && name(h.category) && name(h.name) && amount(h.amount)) ||
       !Array.isArray(f.scenarios) || f.scenarios.length > 200 || !ids(f.scenarios) ||
@@ -62,27 +63,33 @@ export function parseFinance(raw: string): Finance | null {
     const plan = f.plan as unknown as Plan;
     if (plan.entries.some(e => (e.category !== undefined && !name(e.category)) ||
       (e.variable !== undefined && typeof e.variable !== "boolean") ||
+      (e.noteDate !== undefined && e.noteDate !== "" && !date(e.noteDate)) ||
+      (e.legacyRecurring !== undefined && typeof e.legacyRecurring !== "boolean") ||
       (e.principal !== undefined && (!amount(e.principal) || e.principal > e.amount)))) return null;
     return f as unknown as Finance;
   } catch { return null; }
 }
-export function fromBudget(b: BudgetData, start: string): Finance {
+export function fromBudget(b: BudgetData, start: string, mode: ImportMode = "monthly"): Finance {
   const f = blankFinance(start);
   f.categories = [...new Set([...f.categories, ...b.expenses.map(e=>e.category)])];
   if (b.monthlyIncome > 0) f.plan.entries.push(entry("Nettolønn","income",Math.round(b.monthlyIncome*100),start));
-  for (const e of b.expenses) f.plan.entries.push({ ...entry(e.name,"expense",Math.round(e.amount*100),start), id:e.id, category: e.category });
-  f.goals = b.savingsGoals.map(g => ({ id:g.id, name:g.name, target:Math.round(g.target*100), saved:Math.round(g.saved*100), monthly:0, deadline:g.deadline }));
+  for (const e of b.expenses) f.plan.entries.push({ ...entry(e.name,"expense",Math.round(e.amount*100),start),
+    id:e.id, category:e.category, variable:!e.recurring, noteDate:e.date,
+    frequency:mode==="first" && !e.recurring ? "once" : "monthly",
+    ...(e.recurring!==undefined?{legacyRecurring:e.recurring}:{}) });
+  f.goals = b.savingsGoals.map(g => ({ id:g.id, name:g.name, target:Math.round(g.target*100), saved:Math.round(g.saved*100),
+    monthly:0, deadline:g.deadline, legacyIcon:g.icon }));
   return f;
 }
-export function migrateBudget(raw: string, start: string): Finance | null {
+export function migrateBudget(raw: string, start: string, mode: ImportMode = "monthly"): Finance | null {
   const b = parseBudget(raw);
   if (!b || [b.monthlyIncome, ...b.expenses.map(e=>e.amount), ...b.savingsGoals.flatMap(g=>[g.target,g.saved])].some(n=>Math.round(n*100)/100 !== n)) return null;
-  const f = fromBudget(b,start);
+  const f = fromBudget(b,start,mode);
   return parseFinance(JSON.stringify(f));
 }
 export function migrateAnnual(raw: string): Finance | null {
   const p = parsePlan(raw);
-  if (!p) return null;
+  if (!p || !losslessJson(raw)) return null;
   const f = blankFinance(p.start); f.plan = p;
   return parseFinance(JSON.stringify(f));
 }
