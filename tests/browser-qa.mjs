@@ -226,7 +226,8 @@ try {
   });
   await daily.clock.install({ time: new Date("2026-12-27T23:59:30Z") });
   await daily.goto(origin + "/verdensquiz");
-  await daily.getByRole("switch", { name: "Husk resultatene mine" }).click();
+  const dailyHistory = daily.getByRole("switch", { name: "Husk resultatene mine" });
+  if (await dailyHistory.getAttribute("aria-checked") !== "true") await dailyHistory.click();
   const dailyButton = name => daily.getByRole("button", { name });
   await dailyButton("Dagens utfordring").click();
   await dailyButton(/Start quizzen/).click();
