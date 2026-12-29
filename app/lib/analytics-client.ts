@@ -30,6 +30,12 @@ export function setConsent(value: "yes" | "no") {
 }
 export function stop() {
   if (!active) return;
+  // Prevent queued Google beacons from flushing while the document unloads.
+  // This policy lasts only until the immediate reload with consent denied.
+  const policy = document.createElement("meta");
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = "connect-src 'self'; img-src 'self' data: blob:";
+  document.head.appendChild(policy);
   (window as unknown as Record<string, unknown>)["ga-disable-" + measurementId] = true;
   for (const cookie of document.cookie.split(";")) {
     const name = cookie.split("=")[0].trim();
@@ -63,6 +69,7 @@ export function activate() {
   });
   const script = document.createElement("script");
   script.async = true;
+  script.referrerPolicy = "no-referrer";
   script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
   script.onerror = () => { active = false; };
   document.head.appendChild(script);
