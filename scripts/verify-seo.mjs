@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 const production = "https://tools.williamhagen.no";
 const origin = process.env.TEST_ORIGIN ?? "http://localhost:3100";
-const routes = ["/", "/min-okonomi", "/budget", "/valgkompass", "/verdensquiz", "/verdensquiz/toppliste"];
+const routes = ["/", "/min-okonomi", "/budget", "/rentes-rente", "/valgkompass", "/verdensquiz", "/verdensquiz/toppliste"];
 const noindex = new Set(["/min-okonomi", "/verdensquiz/toppliste"]);
 
 for (const path of routes) {
