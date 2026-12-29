@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { trapDialogTab, useDialogFocus } from "../lib/dialog-focus";
 import { blankFinance, currentMonth, exampleFinance, migrateAnnual, migrateBudget, parseFinance } from "./finance-core";
 import type { ImportMode } from "../aarsplan/annual-core";
@@ -61,7 +61,8 @@ export function FinanceFrame({children}: {children: ReactNode}) {
       {f.demo && <div className="finance-banner"><span>Eksempelmodus · Endringene gjelder bare denne nettleserøkten.</span>
         <button onClick={f.exitDemo}>Avslutt eksempel</button></div>}
       {f.status==="ready" ? <>
-        {children}
+        {/* Discard unsaved form state when switching between datasets. */}
+        <Fragment key={f.demo ? "demo" : "personal"}>{children}</Fragment>
         <details className="finance-backup"><summary>Lagring og sikkerhetskopi</summary>
           <p>Data lagres lokalt i denne nettleserprofilen. De synkroniseres ikke mellom enheter. Hvis du sletter nettstedsdata, kan økonomien gå tapt.</p>
           <div className="finance-actions"><button onClick={()=>downloadJson("min-okonomi-sikkerhetskopi.json",f.data)}>Eksporter JSON</button>
