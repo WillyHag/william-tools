@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { editMoney, entry, interval, money, monthName, parseMoney, project, shiftMonth, uid, validMonth, type Entry, type Frequency, type Kind } from "../aarsplan/annual-core";
 import { budgetSummary, currentMonth, goalStats, historyStats, monthlyAmount, simulate, type Finance, type Goal, type Observation, type Scenario } from "./finance-core";
 import { FinanceDialog } from "./finance-frame";
@@ -79,14 +79,19 @@ function Overview({data}:{data:Finance}) {
 }
 function InlineAmount({value,save,label}:{value:number;save:(n:number)=>void;label:string}) {
   const [draft,setDraft]=useState(editMoney(value));
-  return <input aria-label={label} inputMode="decimal" className="finance-inline-money" value={draft} onChange={e=>setDraft(e.target.value)}
-    onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();if(e.key==="Escape"){setDraft(editMoney(value));e.currentTarget.value=editMoney(value);e.currentTarget.blur()}}}
-    onBlur={()=>{const n=parseMoney(draft);if(n===null){setDraft(editMoney(value));return} if(n!==value)save(n);setDraft(editMoney(n));}}/>;
+  const cancel=useRef(false);
+  const [invalid,setInvalid]=useState(false);
+  return <div><input aria-label={label} aria-invalid={invalid||undefined} inputMode="decimal" className="finance-inline-money" value={draft} onChange={e=>{setDraft(e.target.value);setInvalid(false)}}
+    onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();if(e.key==="Escape"){cancel.current=true;setDraft(editMoney(value));setInvalid(false);e.currentTarget.blur()}}}
+    onBlur={()=>{if(cancel.current){cancel.current=false;return} const n=parseMoney(draft);if(n===null){setInvalid(true);return} if(n!==value)save(n);setDraft(editMoney(n));}}/>
+    {invalid && <small role="alert">Oppgi et gyldig beløp med maks to desimaler.</small>}</div>;
 }
 function InlineName({value,save}:{value:string;save:(v:string)=>void}) {
   const [draft,setDraft]=useState(value);
+  const cancel=useRef(false);
   return <input aria-label={"Navn på "+value} value={draft} maxLength={100} onChange={e=>setDraft(e.target.value)}
-    onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur()}} onBlur={()=>{const n=draft.trim();if(n&&n!==value)save(n);else setDraft(value)}}/>;
+    onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();if(e.key==="Escape"){cancel.current=true;setDraft(value);e.currentTarget.blur()}}}
+    onBlur={()=>{if(cancel.current){cancel.current=false;return}const n=draft.trim();if(n&&n!==value)save(n);else setDraft(value)}}/>;
 }
 function Budget({data,edit,save}:{data:Finance;edit:(e:Editor)=>void;save:(f:Finance)=>void}) {
   const t=budgetSummary(data);

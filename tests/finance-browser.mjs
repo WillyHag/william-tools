@@ -57,6 +57,10 @@ try {
     await page.getByLabel("Beløp for Testlønn").waitFor();
     await page.getByLabel("Beløp for Testlønn").fill("31000");
     await page.getByLabel("Beløp for Testlønn").press("Tab");
+    await page.getByLabel("Beløp for Testlønn").fill("99999");
+    await page.getByLabel("Beløp for Testlønn").press("Escape");
+    await page.reload();
+    assert.equal(await page.getByLabel("Beløp for Testlønn").inputValue(), "31000");
     await page.goto(origin + "/aarsplan");
     await page.getByRole("button", { name: "Neste måned" }).click();
     await page.getByRole("button", { name: "Legg til utgift" }).click();
