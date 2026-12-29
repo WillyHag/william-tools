@@ -67,7 +67,8 @@ try {
   const sitemap=await context.request.get(origin+"/sitemap.xml");
   assert.equal(sitemap.status(),200);
   const xml=await sitemap.text();
-  for (const path of ["/min-okonomi","/budget","/aarsplan"]) assert.ok(xml.includes("<loc>"+canonical+path+"</loc>"),path);
+  for (const path of ["/budget","/aarsplan"]) assert.ok(xml.includes("<loc>"+canonical+path+"</loc>"),path);
+  assert.ok(!xml.includes("<loc>"+canonical+"/min-okonomi</loc>"), "Appoversikten skal ikke indekseres");
   await context.close();
   console.log("Produksjonskontroll bestått på mobil og skrivebord.");
 } finally { await browser.close(); }

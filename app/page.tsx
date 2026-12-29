@@ -33,7 +33,7 @@ export default function HomePage() {
       <section className="module-links" aria-labelledby="finance-modules">
         <h2 id="finance-modules">Direkte til økonomiverktøyene</h2>
         <p>Åpne den delen du trenger.</p>
-        <ul>{financeModules.map(module => <li key={module.href}><Link className="link" href={module.href}>{module.title} <Arrow /></Link></li>)}</ul>
+        <ul>{financeModules.filter(module => module.href !== "/min-okonomi").map(module => <li key={module.href}><Link className="link" href={module.href}>{module.title} <Arrow /></Link></li>)}</ul>
       </section>
       <aside className="note">
         <div className="signature">
