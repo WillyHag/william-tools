@@ -109,6 +109,8 @@ function Planner() {
         <button className="text-action export-action" onClick={exportPlan}>Eksporter CSV <span aria-hidden="true">↓</span></button>
       </div>
       <section className="balance-section" aria-labelledby="balance-heading">
+        <StartBalance key={plan.balance} balance={plan.balance} month={plan.start}
+          save={balance=>commit({...plan,balance})}/>
         <div className="balance-head">
           <div><p className="annual-kicker">Forventet sluttsaldo</p><h2 id="balance-heading" className={total.end < 0 ? "negative" : ""}>{money(total.end)}</h2>
             <p className="balance-caption">Tilgjengelig ved utgangen av {monthName(months[11].month, true)}</p></div>
@@ -171,6 +173,22 @@ function Planner() {
     {dialog && <Editor key={JSON.stringify(dialog) + month.month} state={dialog} plan={plan} month={month.month} close={close}
       save={next => { if (commit(next)) close(); }} />}
   </div>;
+}
+
+function StartBalance({balance,month,save}:{balance:number;month:string;save:(n:number)=>boolean}) {
+  const [value,setValue]=useState(editMoney(balance));
+  const [error,setError]=useState("");
+  return <form id="startsaldo" className="annual-start-balance" onSubmit={e=>{
+    e.preventDefault();
+    const amount=parseMoney(value,true);
+    if (amount===null) {setError("Oppgi en gyldig startsaldo, for eksempel 12 500,50.");return}
+    if (save(amount)) setError("");
+  }}>
+    <label>Startsaldo (kr)<input inputMode="decimal" value={value} onChange={e=>setValue(e.target.value)} required/></label>
+    <button className="secondary-action" type="submit">Lagre startsaldo</button>
+    <p className="annual-help">Disponibelt beløp ved starten av {monthName(month,true)}. Bruk minus ved overtrekk.</p>
+    {error && <p role="alert" className="annual-notice">{error}</p>}
+  </form>;
 }
 
 function compact(n: number) {

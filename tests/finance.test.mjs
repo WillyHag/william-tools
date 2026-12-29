@@ -15,6 +15,46 @@ const budget=compile("../app/budget/budget-core.ts");
 const annual=compile("../app/aarsplan/annual-core.ts",{"../budget/budget-core":budget});
 const f=compile("../app/finance/finance-core.ts",{"../budget/budget-core":budget,"../aarsplan/annual-core":annual});
 const start="2027-01";
+test("scenario removes several specific posts and changes a selected amount without altering the base",()=>{
+  const data=f.blankFinance(start);
+  const loan=annual.entry("Boliglån","expense",900000,start);
+  const insurance=annual.entry("Boligforsikring","expense",90000,start,"quarterly");
+  const power=annual.entry("Strøm","expense",150000,start);
+  const unrelated=annual.entry("Studielån","expense",180000,start);
+  insurance.overrides["2027-04"]=95000;
+  data.plan.entries=[loan,insurance,power,unrelated];
+  const before=JSON.stringify(data);
+  const scenario={id:"s",name:"Eie til leie",start:"2027-03",adjustments:[
+    ...[loan,insurance,power].map((e,i)=>({id:"r"+i,name:e.name,kind:"expense",entryId:e.id,action:"remove",monthly:0})),
+    {id:"change",name:unrelated.name,kind:"expense",entryId:unrelated.id,action:"set",monthly:160000}
+  ]};
+  assert.ok(f.parseFinance(JSON.stringify({...data,scenarios:[scenario]})));
+  const plan=f.simulate(data,scenario), months=annual.project(plan);
+  assert.equal(JSON.stringify(data),before);
+  assert.equal(months[1].expense,1230000);
+  assert.equal(months[2].expense,160000);
+  assert.equal(months[3].expense,160000);
+  assert.equal(months[6].expense,160000);
+  assert.equal(annual.amountAt(plan.entries[1],"2027-04"),0);
+  assert.ok(f.parseFinance(JSON.stringify({...data,plan,scenarios:[scenario]})));
+});
+test("finite removal and set affect only the selected payment periods",()=>{
+  const data=f.blankFinance(start), e=annual.entry("Strøm","expense",100000,start);
+  data.plan.entries=[e];
+  const plan=f.simulate(data,{id:"s",name:"Test",start:"2027-02",adjustments:[
+    {id:"r",name:e.name,kind:"expense",entryId:e.id,action:"remove",monthly:0,end:"2027-03"}
+  ]});
+  assert.deepEqual(annual.project(plan).slice(0,4).map(m=>m.expense),[100000,0,0,100000]);
+});
+test("goal icons and deadlines survive backup; old goals remain valid",()=>{
+  const data=f.blankFinance(start);
+  data.goals=[{id:"g",name:"Reise",target:100000,saved:0,monthly:0,deadline:"2027-12-31",icon:"plane"}];
+  assert.deepEqual(f.parseFinance(JSON.stringify(data)).goals,data.goals);
+  delete data.goals[0].icon;
+  assert.ok(f.parseFinance(JSON.stringify(data)));
+  data.goals[0].icon="unknown";
+  assert.equal(f.parseFinance(JSON.stringify(data)),null);
+});
 test("legacy budget migration preserves cents and leaves source untouched",()=>{
   const raw=JSON.stringify({monthlyIncome:35000.25,expenses:[{id:"e",name:"Leie",amount:10000.5,category:"Bolig",date:"",recurring:true}],savingsGoals:[{id:"g",name:"Reise",target:20000,saved:1000,deadline:"",icon:""}]});
   const result=f.migrateBudget(raw,start);

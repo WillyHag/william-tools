@@ -52,10 +52,14 @@ try {
     await dialog.getByLabel("Målbeløp (kr)").fill("12000");
     await dialog.getByLabel("Registrert spart (kr)").fill("2000");
     await dialog.getByLabel("Planlagt per måned (kun for målet)").fill("1000");
+    await dialog.getByLabel("Frist (valgfritt)").fill("2028-06-30");
+    await dialog.getByRole("button",{name:"Reise"}).click();
     await dialog.getByRole("button", { name: "Lagre" }).click();
     await page.getByRole("heading", { name: "Testmål" }).waitFor();
     await page.reload();
     await page.getByRole("heading", { name: "Testmål" }).waitFor();
+    await page.getByText("30. juni 2028").waitFor();
+    assert.equal(await page.locator(".finance-goal-icon").count()>0,true);
 
     await page.goto(origin + "/budget");
     await page.getByRole("button", {name:"+ Kategori"}).click();
@@ -79,6 +83,10 @@ try {
     await page.getByLabel("Beløp for Bolig").fill("13500");
     await page.getByLabel("Beløp for Bolig").press("Tab");
     await page.goto(origin + "/aarsplan");
+    await page.getByLabel("Startsaldo (kr)").fill("12500,50");
+    await page.getByRole("button",{name:"Lagre startsaldo"}).click();
+    await page.reload();
+    assert.equal(await page.getByLabel("Startsaldo (kr)").inputValue(),"12500,5");
     await page.getByRole("button", { name: "Neste måned" }).click();
     await page.getByRole("button", { name: "Legg til utgift" }).click();
     await centeredDialog(page);
@@ -87,15 +95,14 @@ try {
     await page.getByRole("dialog").getByRole("button", { name: "Lagre" }).click();
 
     await page.goto(origin + "/min-okonomi/scenarioer");
-    await page.getByRole("button", { name: "+ Eget scenario" }).click();
-    await centeredDialog(page);
-    assert.equal(await page.getByRole("button",{name:"Fjern justering"}).count(),0);
-    await page.getByRole("button",{name:"+ Legg til justering"}).click();
-    assert.equal(await page.getByRole("button",{name:"Fjern justering"}).count(),2);
-    await page.getByRole("button",{name:"Fjern justering"}).last().click();
-    await page.getByRole("dialog").getByLabel("Navn", { exact: true }).fill("Testscenario");
-    await page.getByRole("dialog").getByRole("button", { name: "Lagre" }).click();
+    await page.getByRole("button", { name: "Eie til leie" }).click();
+    await page.getByLabel("Scenarionavn").fill("Testscenario");
+    assert.ok(await page.getByText("Grunnbeløp", {exact:false}).count()>0);
+    await page.getByLabel("Beløp (kr)",{exact:true}).fill("12000");
+    await page.getByRole("button", { name: "Lagre scenario" }).click();
     await page.getByRole("heading", { name: "Testscenario" }).waitFor();
+    await page.reload();
+    await page.getByText("Fjernes fra scenarioet").first().waitFor();
     await page.goto(origin + "/min-okonomi/historikk");
     await page.getByRole("button", { name: "+ Registrer kostnad" }).click();
     await page.getByRole("dialog").getByLabel("Navn", { exact: true }).fill("Testregning");

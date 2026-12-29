@@ -4,9 +4,12 @@ import { amountAt, scheduled, emptyPlan, entry, examplePlan, interval, parsePlan
 export const FINANCE_KEY = "william-min-okonomi-v1";
 export const LEGACY_BACKUP_KEY = "william-min-okonomi-legacy-backup-v1";
 export const CATEGORIES = ["Bolig", "Lån", "Forsikring", "Transport", "Mat og husholdning", "Abonnementer", "Personlig", "Strøm og avgifter", "Annet"];
-export interface Goal { id: string; name: string; target: number; saved: number; monthly: number; deadline: string; entryId?: string }
+export const GOAL_ICONS = ["target","shield","plane","home","car","education","gift","investment"] as const;
+export type GoalIcon = typeof GOAL_ICONS[number];
+export interface Goal { id: string; name: string; target: number; saved: number; monthly: number; deadline: string; entryId?: string; icon?: GoalIcon }
 export interface Observation { id: string; date: string; category: string; name: string; amount: number }
-export interface Scenario { id: string; name: string; start: string; adjustments: { id: string; name: string; kind: "income" | "expense" | "saving"; monthly: number; frequency?: "monthly" | "once"; end?: string; entryId?: string }[] }
+export interface Adjustment { id: string; name: string; kind: "income" | "expense" | "saving"; monthly: number; frequency?: "monthly" | "once"; end?: string; entryId?: string; action?: "remove" | "set" }
+export interface Scenario { id: string; name: string; start: string; adjustments: Adjustment[] }
 export interface Finance { version: 1; plan: Plan; categories: string[]; goals: Goal[]; history: Observation[]; scenarios: Scenario[] }
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const amount = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0 && x <= 100_000_000_000;
@@ -27,9 +30,9 @@ export function exampleFinance(start: string): Finance {
     variable:e.name==="Mat og husholdning"||e.name==="Andre utgifter"}));
   const saving=f.plan.entries.find(e=>e.kind==="saving");
   f.goals=[
-    {id:"example-goal",name:"Reise",target:6000000,saved:1200000,monthly:0,deadline:"",entryId:saving?.id},
-    {id:"example-buffer",name:"Buffer",target:10000000,saved:4500000,monthly:150000,deadline:""},
-    {id:"example-car",name:"Bilbytte",target:15000000,saved:3000000,monthly:100000,deadline:""},
+    {id:"example-goal",name:"Reise",target:6000000,saved:1200000,monthly:0,deadline:"",entryId:saving?.id,icon:"plane"},
+    {id:"example-buffer",name:"Buffer",target:10000000,saved:4500000,monthly:150000,deadline:"",icon:"shield"},
+    {id:"example-car",name:"Bilbytte",target:15000000,saved:3000000,monthly:100000,deadline:"",icon:"car"},
   ];
   f.scenarios=[{id:"example-salary",name:"Lønnsøkning",start:shiftMonth(start,2),adjustments:[
     {id:"example-salary-adjustment",name:"Økt nettolønn",kind:"income",monthly:250000,frequency:"monthly"}
@@ -44,7 +47,8 @@ export function parseFinance(raw: string): Finance | null {
       !Array.isArray(f.categories) || f.categories.length > 100 || !f.categories.every(name) || new Set(f.categories).size !== f.categories.length ||
       !Array.isArray(f.goals) || f.goals.length > 200 || !ids(f.goals) ||
       !f.goals.every(g => obj(g) && name(g.name) && amount(g.target) && g.target > 0 && amount(g.saved) && amount(g.monthly) &&
-        (g.deadline === "" || date(g.deadline)) && (g.entryId === undefined || name(g.entryId))) ||
+        (g.deadline === "" || date(g.deadline)) && (g.entryId === undefined || name(g.entryId)) &&
+        (g.icon === undefined || GOAL_ICONS.includes(g.icon as GoalIcon))) ||
       !Array.isArray(f.history) || f.history.length > 5000 || !ids(f.history) ||
       !f.history.every(h => obj(h) && date(h.date) && name(h.category) && name(h.name) && amount(h.amount)) ||
       !Array.isArray(f.scenarios) || f.scenarios.length > 200 || !ids(f.scenarios) ||
@@ -52,6 +56,7 @@ export function parseFinance(raw: string): Finance | null {
         s.adjustments.length <= 200 && ids(s.adjustments) && s.adjustments.every(a => obj(a) && name(a.name) &&
           ["income","expense","saving"].includes(String(a.kind)) && typeof a.monthly === "number" && Number.isSafeInteger(a.monthly) && Math.abs(a.monthly) <= 100_000_000_000 &&
           (a.entryId === undefined || name(a.entryId)) &&
+          (a.action === undefined || ((a.action === "remove" || a.action === "set") && name(a.entryId) && a.monthly >= 0)) &&
           (a.frequency === undefined || a.frequency === "monthly" || a.frequency === "once") &&
           (a.end === undefined || (validMonth(a.end) && a.end >= String(s.start)))))) return null;
     const plan = f.plan as unknown as Plan;
@@ -138,6 +143,33 @@ export function simulate(f: Finance, scenario: Scenario): Plan {
     if (a.entryId) {
       const e=plan.entries.find(r=>r.id===a.entryId);
       if (!e) continue;
+      // Explicit actions operate on the selected post at its payment frequency.
+      if (a.action) {
+        if (a.frequency!=="once" && !a.end) {
+          const value=a.action==="remove"?0:a.monthly;
+          const start=scenario.start;
+          if (start<=plan.start || start<=e.start) {
+            e.amount=value;
+            if (e.principal!==undefined) e.principal=Math.min(e.principal,value);
+          }
+          e.changes=Object.fromEntries(Object.entries(e.changes).filter(([m])=>m<start));
+          e.changes[start]=value;
+          e.overrides=Object.fromEntries(Object.entries(e.overrides).filter(([m])=>m<start));
+          e.omitted=e.omitted?.filter(m=>m<start);
+          continue;
+        }
+        const last=a.frequency==="once"?scenario.start:a.end??shiftMonth(plan.start,11);
+        const first=scenario.start < plan.start ? plan.start : scenario.start;
+        for (let m=first; m<=last && m<=shiftMonth(plan.start,11); m=shiftMonth(m,1)) {
+          if (!scheduled(e,m)) continue;
+          if (a.action==="remove") e.omitted=[...new Set([...(e.omitted??[]),m])];
+          else {
+            e.omitted=e.omitted?.filter(x=>x!==m);
+            e.overrides[m]=a.monthly;
+          }
+        }
+        continue;
+      }
       if (a.frequency !== "once" && !a.end && e.frequency !== "once") {
         permanent(e,scenario.start,a.monthly);
         continue;
