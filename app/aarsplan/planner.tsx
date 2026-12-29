@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { trapDialogTab, useDialogFocus } from "../lib/dialog-focus";
 import { useFinance } from "../finance/finance-store";
 import { useStoredValue } from "../lib/browser-store";
 import {
@@ -47,12 +48,8 @@ type DialogState =
 
 function Modal({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => { if (dialog?.open) dialog.close(); };
-  }, []);
-  return <dialog ref={ref} className="annual-dialog" onCancel={close} aria-labelledby="annual-dialog-title">
+  useDialogFocus(ref);
+  return <dialog ref={ref} className="annual-dialog" onKeyDown={trapDialogTab} onCancel={close} aria-labelledby="annual-dialog-title">
     <div className="dialog-inner">
       <div className="dialog-head"><h2 id="annual-dialog-title">{title}</h2>
         <button type="button" className="icon-button" onClick={close} aria-label="Lukk">×</button></div>

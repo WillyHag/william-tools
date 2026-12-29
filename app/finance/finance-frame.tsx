@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { trapDialogTab, useDialogFocus } from "../lib/dialog-focus";
 import { blankFinance, currentMonth, exampleFinance, migrateAnnual, migrateBudget, parseFinance } from "./finance-core";
 import { downloadJson, legacyData, RESTORE_BACKUP_KEY, useFinance } from "./finance-store";
 import "./finance.css";
@@ -12,8 +13,8 @@ const links = [
 ];
 export function FinanceDialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const d=ref.current;d?.showModal();return ()=>{if(d?.open)d.close()};},[]);
-  return <dialog className="finance-dialog" ref={ref} onCancel={close} aria-labelledby="finance-dialog-title">
+  useDialogFocus(ref);
+  return <dialog className="finance-dialog" ref={ref} onKeyDown={trapDialogTab} onCancel={close} aria-labelledby="finance-dialog-title">
     <div className="finance-dialog-head"><h2 id="finance-dialog-title">{title}</h2><button type="button" onClick={close} aria-label="Lukk">×</button></div>{children}
   </dialog>;
 }
