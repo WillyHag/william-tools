@@ -33,7 +33,6 @@ function harness({ enabled = "true", host = "tools.williamhagen.no", stored = nu
   const commands = () => Array.from(child.dataLayer ?? [], command => Array.from(command));
   function ready() {
     frames[0].onload();
-    commands().find(c => c[0] === "get")[3]();
   }
   return { api: load("analytics-client"), core: load("analytics-core"), window, child, location, document,
     scripts, frames, values, dispatched, commands, ready };
@@ -54,7 +53,8 @@ test("consented views queue until ready, deduplicate renders and sanitize events
   h.location.pathname = "/min-okonomi/secret"; h.api.track("budget_created");
   const commands = h.commands();
   assert.equal(h.frames.length, 1); assert.equal(h.scripts.length, 1);
-  assert.equal(commands.filter(c => c[0] === "event" && c[1] === "page_view").length, 1);
+  assert.equal(commands.filter(c => c[0] === "config" && c[2].send_page_view).length, 1);
+  assert.equal(commands.filter(c => c[0] === "event" && c[1] === "page_view").length, 0);
   assert.equal(commands.filter(c => c[0] === "event" && c[1] === "budget_created").length, 1);
   assert.doesNotMatch(JSON.stringify(commands), /private|5000|secret|search\?q/);
   assert.equal(h.core.safeReferrer("https://evil.example/?secret=1", h.location.origin), "");
@@ -73,5 +73,6 @@ test("back and forward are measured once per route transition", () => {
   const h = harness({ stored: "yes" });
   h.api.activate(); h.ready();
   for (const path of ["/min-okonomi", "/personvern", "/personvern", "/min-okonomi", "/personvern"]) h.api.pageView(path);
-  assert.equal(h.commands().filter(c => c[0] === "event" && c[1] === "page_view").length, 4);
+  assert.equal(h.commands().filter(c => c[0] === "config" && c[2].send_page_view).length, 1);
+  assert.equal(h.commands().filter(c => c[0] === "event" && c[1] === "page_view").length, 3);
 });
