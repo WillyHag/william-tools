@@ -43,3 +43,13 @@ Rapporter kan vise sidevisninger, land, enhets- og nettleserkategorier, kilder o
 - 5 min i Search Console. Sammenlign siste 28 dager med forrige periode. Se på klikk, visninger, CTR og sider/søk med mange visninger.
 - 5 min i GA4 når aktivert. Se sidevisninger og budget_created, example_explored, quiz_started og quiz_completed. Beregn grove forholdstall med samme periode og husk at dette er hendelser, ikke personer.
 - 2–5 min i PageSpeed eller tilgjengelige feltdata. Se etter endringer i LCP, INP og CLS. Laboratorietester kan variere og gir ikke reell INP uten brukerinteraksjon.
+
+## Fase 3.3.2.1 – kontroll 29. desember 2026
+
+- Ingen egnet personlig GA4-egenskap var synlig i den tilkoblede kontovelgeren. En eksisterende konto med en annen virksomhets eiendom ble stående urørt. Ingen ny konto, eiendom eller strøm ble opprettet. Google krever godkjenning av Analytics-vilkår og databehandlingstillegg ved ny konto. Eier må velge riktig konto og godkjenne eventuelle nye vilkår selv.
+- Ingen av de to analysevariablene var oppført i Vercel-prosjektene. De to analysevariablene ble ikke lagt til. Produksjon, preview og utvikling forblir uten aktivering. Når en egnet strøm finnes, kan samme målings-ID brukes i begge prosjekter. Hold aktiveringsflagget av til separat godkjenning.
+- Kildekoden blokkerer skriptet før samtykke og utenfor de to produksjonsvertsnavnene. Avslag lagres lokalt per domene. Tilbaketrekking stopper måling og sletter vertsavgrensede GA-kapsler. Egne hendelser og ruter er avgrenset. Google-genererte nettverksforespørsler er ennå ikke verifisert.
+- Før aktivering må eier bekrefte behandlingsansvarlig og kontaktpunkt, databehandleravtale, overføringsgrunnlag, lagringstid og fullstendig personverninformasjon. Vurder også dokumentasjon av samtykke og separat grunnlag for quizkapselen.
+- Kontrollert nettverkstest krever en isolert nettleser og et separat testoppsett med syntetiske data. Behold produksjonens vertsbegrensning uendret. Fang opp Google-taggen og alle utgående collect-forespørsler, inkludert URL, POST-kropp og referrer, og blokker levering av testhendelser til produksjonsegenskapen. Kontroller før samtykke, etter avslag, etter samtykke, ved ruteendring og etter tilbaketrekking. Bruk syntetiske markører i økonomifelt og URL-parametere. Ingen test er gjennomført mot Google her.
+
+Kilder: [Datatilsynet](https://www.datatilsynet.no/personvern-pa-ulike-omrader/internett-og-apper/bruk-av-informasjonskapsler-og-andre-sporingsteknologier/), [Google oppsett](https://support.google.com/analytics/answer/14183469), [Google oppbevaring](https://support.google.com/analytics/answer/7667196).
