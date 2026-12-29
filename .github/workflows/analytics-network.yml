@@ -4,7 +4,7 @@ on:
     paths:
       - 'app/**'
       - 'public/**'
-      - 'tests/analytics-network.cjs'
+      - 'tests/analytics-*.cjs'
       - '.github/workflows/analytics-network.yml'
 permissions:
   contents: read
@@ -30,6 +30,7 @@ jobs:
           NEXT_PUBLIC_ANALYTICS_ENABLED: 'true'
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
+          NODE_PATH="$RUNNER_TEMP/analytics-deps/node_modules" node tests/analytics-tag-diagnostic.cjs
           npm run build
           npm run start -- --hostname 127.0.0.1 --port 3100 > "$RUNNER_TEMP/next-test.log" 2>&1 &
           server_pid=$!
