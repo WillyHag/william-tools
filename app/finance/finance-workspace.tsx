@@ -56,7 +56,7 @@ function Overview({data}:{data:Finance}) {
         <p>Etter budsjetterte utgifter og sparing. Beløpet er et månedlig gjennomsnitt.</p>
         <Link className="finance-primary" href="/budget">Åpne budsjett <span aria-hidden>→</span></Link></div>
       <div><p className="finance-kicker">Fordeling av nettolønn · {money(Math.round(t.income))}</p>
-        <div className="finance-allocation" aria-label="Fordeling av inntekt">{parts.map(([l,v,c])=><i key={l} style={{background:c,width:(total?v/total*100:0)+"%"}}/>)}</div>
+        <div className="finance-allocation" role="img" aria-label="Fordeling av inntekt">{parts.map(([l,v,c])=><i key={l} style={{background:c,width:(total?v/total*100:0)+"%"}}/>)}</div>
         {parts.map(([l,v,c])=><div className="finance-legend" key={l}><span><i style={{background:c}}/>{l}</span><b>{money(Math.round(v))}</b></div>)}
         {!positive && <p className="finance-negative">Budsjettet har et underskudd på {money(Math.round(-t.free))} per måned.</p>}
       </div>
@@ -138,7 +138,7 @@ function Goals({data,edit}:{data:Finance;edit:(e:Editor)=>void}) {
   </>;
 }
 function History({data,edit}:{data:Finance;edit:(e:Editor)=>void}) {
-  const [category,setCategory]=useState(data.categories[0]??"Annet"),[end,setEnd]=useState(currentMonth());
+  const [category,setCategory]=useState(data.history[0]?.category??data.categories[0]??"Annet"),[end,setEnd]=useState(currentMonth());
   const stats=historyStats(data.history,category,validMonth(end)?end:currentMonth());
   const budgetRows=data.plan.entries.filter(e=>e.kind==="expense"&&e.frequency!=="once"&&(e.category??"Annet")===category);
   const budget=budgetRows.reduce((sum,e)=>sum+monthlyAmount(e),0);
