@@ -1,0 +1,16 @@
+.notice {
+  position: fixed;
+  z-index: 100;
+  inset: auto 1rem 1rem auto;
+  max-width: 29rem;
+  padding: 1rem 1.25rem;
+  background: #fff;
+  color: #18241e;
+  border: 1px solid #809187;
+  border-radius: .75rem;
+  box-shadow: 0 .3rem 1.5rem #0003;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.actions button { border: 1px solid #53685b; border-radius: .35rem; padding: .45rem .75rem; background: #fff; color: #18241e; cursor: pointer; }
+.actions a { text-decoration: underline; }

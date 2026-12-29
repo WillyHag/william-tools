@@ -1,6 +1,7 @@
 "use client";
 
 import { flushSync } from "react-dom";
+import { track } from "../lib/analytics-client";
 import { Globe } from "../components/illustrations";
 import "./atlas.css";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -21,6 +22,7 @@ export default function WorldQuiz() {
   const penalties=useRef(0);
   const missedTargets=useRef(new Set<string>());
   const completed=useRef(false);
+  const reportedRound=useRef(false);
   const offered=useRef(new Set<string>());
   const [paceRound,setPaceRound]=useState<PaceRound|null>(null);
   const rawMissStats=useStoredValue("william-quiz-misses-v1");
@@ -145,6 +147,11 @@ export default function WorldQuiz() {
   }
 
   function completeRound(finalAnswers: string[], elapsed: number) {
+    if (!reportedRound.current && finalAnswers.length===activeCountries.length && activeCountries.length>0) {
+      reportedRound.current=true;
+      track(isMapMode?"map_game_completed":"quiz_completed");
+      if(selection==="Daily" && !isMapMode && !isPractice) track("daily_challenge_completed");
+    }
     const finalSeconds=Math.min(elapsed,limit);
     setSeconds(finalSeconds);
     setPhase("finished");
@@ -273,6 +280,7 @@ export default function WorldQuiz() {
     if(dailyPending || (isMapMode && mapStatus !== "ready"))return;
     if(phase==="running"||phase==="paused")saveRoundLearning(answers);
     completed.current=false;
+    reportedRound.current=false;
     registered.current.clear();
     offered.current.clear();
     missedTargets.current.clear();
@@ -330,6 +338,7 @@ export default function WorldQuiz() {
     setNewRecord(false);
     setPeak(0);
     setStartedAt(Date.now());
+    track(isMapMode?"map_game_started":"quiz_started");
     enterRound();
   }
 

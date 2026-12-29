@@ -1,0 +1,41 @@
+name: Isolated Google Analytics verification
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'public/**'
+      - 'tests/analytics-*.cjs'
+      - '.github/workflows/analytics-network.yml'
+permissions:
+  contents: read
+jobs:
+  network:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install isolated browser dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/analytics-deps" --no-save playwright@1.55.0
+          "$RUNNER_TEMP/analytics-deps/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify the isolated production build
+        env:
+          TEST_ORIGIN: https://tools.williamhagen.no
+          NEXT_PUBLIC_GA_MEASUREMENT_ID: G-6EHBLB7KW4
+          NEXT_PUBLIC_ANALYTICS_ENABLED: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          npm run build
+          npm run start -- --hostname 127.0.0.1 --port 3100 > "$RUNNER_TEMP/next-test.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true' EXIT
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:3100/ > /dev/null; then break; fi
+            sleep 1
+          done
+          NODE_PATH="$RUNNER_TEMP/analytics-deps/node_modules" node tests/analytics-network.cjs

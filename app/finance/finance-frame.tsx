@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { track } from "../lib/analytics-client";
 import { usePathname } from "next/navigation";
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { trapDialogTab, useDialogFocus } from "../lib/dialog-focus";
@@ -36,7 +37,13 @@ export function FinanceFrame({children}: {children: ReactNode}) {
       if(!migrated){setError("Den tidligere lagringen kunne ikke leses trygt. Originalen er beholdt.");return}
       data=migrated;
     }
-    setError(f.initialize(data,mode==="demo")??"");
+    const result=f.initialize(data,mode==="demo");
+    setError(result??"");
+    if (!result) {
+      if (mode==="empty") track("budget_created");
+      else if (mode==="demo") track("example_explored");
+      else track("budget_imported");
+    }
   }
   async function restore(input: File | undefined) {
     if(!input)return;
@@ -49,8 +56,14 @@ export function FinanceFrame({children}: {children: ReactNode}) {
       if(f.demo){setError("Avslutt eksempelet før du gjenoppretter egne data.");return}
       if(!window.confirm((current?"Gjenopprette sikkerhetskopien?":"Importere den tidligere sikkerhetskopien?")+" Gjeldende data sikkerhetskopieres før de erstattes."))return;
       if(f.status==="ready") {
-        setError(f.restore(data)??"Data er gjenopprettet. Tidligere data er sikkerhetskopiert lokalt.");
-      } else setError(f.initialize(data,false,f.status==="invalid")??"");
+        const result=f.restore(data);
+        setError(result??"Data er gjenopprettet. Tidligere data er sikkerhetskopiert lokalt.");
+        if (!result) track("budget_imported");
+      } else {
+        const result=f.initialize(data,false,f.status==="invalid");
+        setError(result??"");
+        if (!result) track("budget_imported");
+      }
     } catch {setError("Kunne ikke lese filen.")}
   }
   return <div className="finance-shell" data-theme={dark?"dark":"light"}>
@@ -65,8 +78,8 @@ export function FinanceFrame({children}: {children: ReactNode}) {
         <Fragment key={f.demo ? "demo" : "personal"}>{children}</Fragment>
         <details className="finance-backup"><summary>Lagring og sikkerhetskopi</summary>
           <p>Data lagres lokalt i denne nettleserprofilen. De synkroniseres ikke mellom enheter. Hvis du sletter nettstedsdata, kan økonomien gå tapt.</p>
-          <div className="finance-actions"><button onClick={()=>downloadJson("min-okonomi-sikkerhetskopi.json",f.data)}>Eksporter JSON</button>
-            {!f.demo && <button onClick={()=>setError(f.initialize(exampleFinance(currentMonth()),true)??"")}>Utforsk eksempel</button>}
+          <div className="finance-actions"><button onClick={()=>{downloadJson("min-okonomi-sikkerhetskopi.json",f.data);if(!f.demo) track("budget_exported");}}>Eksporter JSON</button>
+            {!f.demo && <button onClick={()=>{const result=f.initialize(exampleFinance(currentMonth()),true);setError(result??"");if(!result) track("example_explored");}}>Utforsk eksempel</button>}
             {!f.demo && <button onClick={()=>file.current?.click()}>Gjenopprett JSON</button>}
             {!f.demo && <button onClick={()=>{try {const raw=localStorage.getItem(RESTORE_BACKUP_KEY);
               if(raw) downloadJson("min-okonomi-for-gjenoppretting.json",raw,true);
