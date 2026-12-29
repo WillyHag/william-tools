@@ -35,7 +35,8 @@ const marker = /SYNTHETIC|987654321|synthetic@example\.invalid/i;
 function eventNames(record) {
   const common = new URL(record.url).searchParams;
   const lines = record.body ? record.body.split(/\r?\n/).filter(Boolean) : [""];
-  return lines.map(line => new URLSearchParams(line).get("en") || common.get("en")).filter(Boolean);
+  const fromBody = lines.map(line => new URLSearchParams(line).get("en")).filter(Boolean);
+  return fromBody.length ? fromBody : [common.get("en")].filter(Boolean);
 }
 async function until(predicate, label, ms = 25000) {
   const end = Date.now() + ms;
@@ -71,9 +72,12 @@ async function until(predicate, label, ms = 25000) {
         }
         return route.continue();
       }
-      if (/\/(?:g\/|j\/)?collect(?:\/|$)/.test(u.pathname)) collects.push(record);
-      else unexpected.push(u.origin + u.pathname + " (" + req.resourceType() + ")");
-      return route.abort(); // Never deliver events or other external requests.
+      if (/\/(?:g\/|j\/)?collect(?:\/|$)/.test(u.pathname)) {
+        collects.push(record);
+        return route.fulfill({ status: 204, body: "" }); // Simulate success without delivery or retries.
+      }
+      unexpected.push(u.origin + u.pathname + " (" + req.resourceType() + ")");
+      return route.abort();
     });
     const page = await context.newPage();
     const start = origin + "/min-okonomi?email=synthetic%40example.invalid&amount=987654321&note=SYNTHETIC_PRIVATE_TEXT&gclid=SYNTHETIC_GCLID";
@@ -116,7 +120,10 @@ async function until(predicate, label, ms = 25000) {
         bodyKeys: [...new URLSearchParams(r.body).keys()].sort(),
         pageLocation: new URL(r.url).searchParams.get("dl"),
         pageReferrer: new URL(r.url).searchParams.get("dr") })),
-      sensitiveMarkerRequests: leaks.length, unexpected
+      sensitiveMarkerRequests: leaks.length,
+      leakedFields: leaks.map(r => ({ query: [...new URL(r.url).searchParams].filter(([k,v]) => marker.test(decoded(v))),
+        body: [...new URLSearchParams(r.body)].filter(([k,v]) => marker.test(decoded(v))),
+        refererContainsMarker: marker.test(decoded(r.referer)) })), unexpected
     }, null, 2));
     assert.equal(leaks.length, 0, "synthetic sensitive data in Google request");
     assert.equal(unknown.length, 0, "unexpected automatic events: " + unknown.join(","));
