@@ -149,5 +149,22 @@ try {
   assert.equal(after.backup, saved.finance);
   await page.reload();
   await page.getByRole("heading", { name: "Min økonomi." }).waitFor();
+
+  await page.goto(origin);
+  await page.locator('main a[href="/min-okonomi"]').click();
+  await page.getByRole("link", {name:"Scenarioer", exact:true}).click();
+  const draft = page.getByLabel("Scenarionavn");
+  await page.getByRole("button", { name: "Eie til leie" }).click();
+  await draft.fill("Kun eget utkast");
+  await page.locator(".finance-backup summary").click();
+  await page.getByRole("button", { name: "Utforsk eksempel" }).click();
+  await page.locator(".finance-banner").waitFor();
+  assert.equal(await draft.count(), 0, "Eget utkast må lukkes");
+  await page.getByRole("button", {name:"Eie til leie"}).click();
+  await draft.fill("Kun eksempel");
+  await page.getByRole("button", {name:"Avslutt eksempel"}).click();
+  await page.locator(".finance-banner").waitFor({state:"detached"});
+  assert.equal(await draft.count(), 0, "Eksempelutkast må lukkes");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("william-min-okonomi-v1")), after.current);
   await context.close();
 } finally { await browser.close(); }
