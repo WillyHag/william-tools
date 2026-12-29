@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Isolated CommonJS runner uses NODE_PATH. */
 // Isolated browser fixture. All requests are intercepted. Only the Google tag
 // JavaScript is allowed to leave the runner. Collection requests are aborted.
 const { chromium } = require("playwright");
@@ -15,7 +16,7 @@ const modules = Object.fromEntries(names.map(name => [name,
     compilerOptions: { module: ts.ModuleKind.CommonJS }
   }).outputText
 ]));
-const fixture = '<!doctype html><html><head><title>SYNTHETIC_PRIVATE_TITLE</title></head><body>' +
+const fixture = '<!doctype html><html><head><link rel="icon" href="data:,"><title>SYNTHETIC_PRIVATE_TITLE</title></head><body>' +
   '<form><input name="private" value="SYNTHETIC_PRIVATE_TEXT"><button>Submit</button></form>' +
   '<script>window.process={env:{NEXT_PUBLIC_ANALYTICS_ENABLED:"true",NEXT_PUBLIC_GA_MEASUREMENT_ID:"' + id + '"}};' +
   'const sources=' + JSON.stringify(modules).replace(/</g, "\\u003c") + ';const cache={};' +
