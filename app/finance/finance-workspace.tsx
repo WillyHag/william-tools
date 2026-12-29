@@ -74,7 +74,6 @@ function Overview({data}:{data:Finance}) {
         <Link href="/min-okonomi/scenarioer">Sammenlign scenarioer →</Link>
       </section>
     </div>
-    <p className="finance-footnote">Tallene er en plan. Min økonomi har ingen tilgang til bankkontoen din.</p>
   </>;
 }
 function InlineAmount({value,save,label}:{value:number;save:(n:number)=>void;label:string}) {
@@ -100,8 +99,9 @@ function Budget({data,edit,save}:{data:Finance;edit:(e:Editor)=>void;save:(f:Fin
   return <>
     <header className="finance-heading"><p className="finance-kicker">Min økonomi</p><h1>Budsjett<span>.</span></h1><p>Rediger grunnlaget direkte. Egne månedsverdier i årsplanen beholdes.</p></header>
     <div className="finance-metrics">{[["Inntekt",t.income],["Utgifter",t.fixed+t.variable],["Sparing",t.saving],["Tilgjengelig",t.free]].map(([l,n])=>
-      <div key={String(l)}><span>{l} / mnd.</span><b>{money(Math.round(Number(n)))}</b></div>)}</div>
+      <div key={String(l)}><span>{l} / mnd.</span><b className={Number(n)<0?"finance-negative":undefined}>{money(Math.round(Number(n)))}</b></div>)}</div>
     <div className="finance-section-head"><h2>Grunnbudsjett</h2><button onClick={()=>edit({type:"category"})}>+ Kategori</button></div>
+    <div className="finance-sheet-head finance-column-labels" aria-hidden="true"><span>Post</span><span>Beløp</span><span>Frekvens</span><span>Snitt / mnd.</span><span/></div>
     {groups.map(([label,kind,variable])=>{
       const rows=data.plan.entries.filter(e=>e.kind===kind && e.frequency!=="once" && (kind!=="expense" || !!e.variable===variable));
       const sum=rows.reduce((a,e)=>a+monthlyAmount(e),0);
@@ -110,9 +110,8 @@ function Budget({data,edit,save}:{data:Finance;edit:(e:Editor)=>void;save:(f:Fin
         <p className="finance-group-total">{money(Math.round(sum*12))} / år · {t.income?Math.round(sum/t.income*100)+" % av inntekt":"Andel av inntekt ikke beregnbar"}</p>
         {categories.map(category=><details className="finance-subgroup" key={category} open>
           <summary>{category}<b>{money(Math.round(rows.filter(e=>(kind==="expense"?(e.category??"Annet"):label)===category).reduce((a,e)=>a+monthlyAmount(e),0)))}</b></summary>
-        <div className="finance-sheet-head"><span>Post</span><span>Beløp</span><span>Frekvens</span><span>Snitt / mnd.</span><span/></div>
         {rows.filter(e=>(kind==="expense"?(e.category??"Annet"):label)===category).map(e=><div className="finance-sheet-row" key={e.id}>
-          <div><InlineName key={e.id+e.name} value={e.name} save={name=>update(e.id,{name})}/><small>{e.category??(kind==="expense"?"Annet":kinds[kind])}</small></div>
+          <div><InlineName key={e.id+e.name} value={e.name} save={name=>update(e.id,{name})}/></div>
           <InlineAmount key={e.id+e.amount} value={e.amount} label={"Beløp for "+e.name} save={amount=>{if(e.principal!==undefined&&amount<e.principal){edit({type:"entry",id:e.id});return}update(e.id,{amount})}}/>
           <span>{freq[e.frequency]}</span><b>{money(Math.round(monthlyAmount(e)))}</b>
           <button className="finance-icon" aria-label={"Rediger innstillinger for "+e.name} onClick={()=>edit({type:"entry",id:e.id})}><Pencil/></button>
@@ -177,8 +176,7 @@ function ComparisonChart({base,alt}:{base:ReturnType<typeof project>;alt:ReturnT
     <details><summary>Saldo måned for måned</summary>{base.map((m,i)=><div className="finance-row" key={m.month}>{monthName(m.month,true)} · {money(m.balance)} / {money(alt[i].balance)}</div>)}</details>
   </div>;
 }
-function Scenarios({data,edit,save}:{data:Finance;edit:(e:Editor)=>void;save:(f:Finance)=>void}) {
-  const [selected,setSelected]=useState("");
+function Scenarios({data,edit,save,selected,setSelected}:{data:Finance;edit:(e:Editor)=>void;save:(f:Finance)=>void;selected:string;setSelected:(id:string)=>void}) {
   const scenario=data.scenarios.find(s=>s.id===selected)??data.scenarios[0];
   const base=project(data.plan), alt=scenario?project(simulate(data,scenario)):null;
   const startIndex=scenario?Math.max(0,base.findIndex(m=>m.month===scenario.start)):0;
@@ -187,8 +185,11 @@ function Scenarios({data,edit,save}:{data:Finance;edit:(e:Editor)=>void;save:(f:
     <header className="finance-heading"><p className="finance-kicker">Min økonomi</p><h1>Scenarioer<span>.</span></h1><p>Prøv økonomiske valg uten å endre budsjettet.</p></header>
     <div className="finance-section-head"><h2>Velg et utgangspunkt</h2><button onClick={()=>edit({type:"scenario"})}>+ Eget scenario</button></div>
     <div className="finance-actions">{templates.slice(0,-1).map(t=><button key={t} onClick={()=>edit({type:"scenario",template:t})}>{t}</button>)}</div>
-    {data.scenarios.length>0 && <><div className="finance-section-head"><h2>Lagrede scenarioer</h2></div>
-      <label className="finance-field">Scenario<select value={scenario?.id??""} onChange={e=>setSelected(e.target.value)}>{data.scenarios.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label></>}
+    <div className="finance-section-head"><h2>Mine scenarioer</h2></div>
+    {data.scenarios.length>0 ? <div className="finance-scenario-list" role="group" aria-label="Lagrede scenarioer">
+      {data.scenarios.map(s=><button key={s.id} aria-pressed={scenario?.id===s.id} onClick={()=>setSelected(s.id)}>
+        <strong>{s.name}</strong><small>Fra {monthName(s.start,true)}</small>
+      </button>)}</div> : <p className="finance-muted">Du har ingen lagrede scenarioer ennå.</p>}
     {scenario && alt && <section className="finance-panel"><div className="finance-section-head"><h2>{scenario.name}</h2><button onClick={()=>edit({type:"scenario",id:scenario.id})}><Pencil/> Rediger</button></div>
       {[["Kontantstrøm i startmåneden",base[startIndex].flow,alt[startIndex].flow],
         ["Kontantstrøm i perioden",base.reduce((a,m)=>a+m.flow,0),alt.reduce((a,m)=>a+m.flow,0)],
@@ -294,7 +295,7 @@ function EditorForm({editor,data,close,save}:{editor:Editor;data:Finance;close:(
     editor.type==="scenario"?(oldScenario?"Rediger scenario":"Nytt scenario"):"Bruk historisk snitt";
   const nameValue=oldEntry?.name??oldGoal?.name??oldHistory?.name??oldScenario?.name??(editor.type==="scenario"?editor.template??"":"");
   function changeAdjustment(id:string, patch:Partial<DraftAdjustment>){setAdjustments(a=>a.map(r=>r.id===id?{...r,...patch}:r))}
-  return <FinanceDialog title={title} close={close}><form className="finance-form" onSubmit={submit}>
+  return <FinanceDialog title={title} close={close}><form className={"finance-form finance-form-"+editor.type} onSubmit={submit}>
     {editor.type!=="apply-history" && field("Navn","name",nameValue,"text",{maxLength:100})}
     {editor.type==="entry" && <>
       {select("Type","kind",Object.entries(kinds),oldEntry?.kind??editor.kind??"expense")}
@@ -304,7 +305,7 @@ function EditorForm({editor,data,close,save}:{editor:Editor;data:Finance;close:(
       {field("Første betalingsmåned","start",oldEntry?.start??data.plan.start,"month")}
       {cashField("Avdrag inkludert i beløpet (kr)","principal",oldEntry?.principal??0)}
       <label className="finance-check"><input name="variable" type="checkbox" defaultChecked={!!oldEntry?.variable}/> Variabel utgift</label>
-      <p className="finance-footnote">Endringer i grunnbeløpet beholder egne månedsverdier.</p>
+      {oldEntry && <p className="finance-footnote">Endringer i grunnbeløpet beholder egne månedsverdier.</p>}
     </>}
     {editor.type==="goal" && <>
       {cashField("Målbeløp (kr)","target",oldGoal?.target??0)}
@@ -330,15 +331,16 @@ function EditorForm({editor,data,close,save}:{editor:Editor;data:Finance;close:(
       {adjustments.map(a=><div className="finance-adjustment" key={a.id}>
         <label className="finance-field">Beskrivelse<input value={a.name} required maxLength={100} onChange={e=>changeAdjustment(a.id,{name:e.target.value})}/></label>
         <label className="finance-field">Type<select value={a.kind} onChange={e=>changeAdjustment(a.id,{kind:e.target.value as Kind,entryId:undefined})}>{Object.entries(kinds).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
+        <label className="finance-field">Endring per betaling (kr)<input inputMode="decimal" value={a.value} required onChange={e=>changeAdjustment(a.id,{value:e.target.value})}/></label>
+        <details className="finance-adjustment-options"><summary>Flere innstillinger</summary>
         <label className="finance-field">Knytt til budsjettpost<select value={a.entryId??""} onChange={e=>changeAdjustment(a.id,{entryId:e.target.value||undefined})}><option value="">Ny justering</option>
           {data.plan.entries.filter(r=>r.kind===a.kind&&r.frequency!=="once").map(r=><option key={r.id} value={r.id}>{r.name} · {freq[r.frequency]}</option>)}</select></label>
         <label className="finance-field">Gjentakelse<select value={a.frequency??"monthly"} onChange={e=>changeAdjustment(a.id,{frequency:e.target.value as "monthly"|"once",end:undefined})}><option value="monthly">Månedlig</option><option value="once">Én gang</option></select></label>
         {a.frequency!=="once" && <label className="finance-field">Siste måned (valgfritt)<input type="month" value={a.end??""} onChange={e=>changeAdjustment(a.id,{end:e.target.value})}/></label>}
-        <label className="finance-field">Endring per betaling (kr)<input inputMode="decimal" value={a.value} required onChange={e=>changeAdjustment(a.id,{value:e.target.value})}/></label>
-        <button type="button" onClick={()=>setAdjustments(rows=>rows.filter(r=>r.id!==a.id))}>Fjern justering</button>
+        </details>
+      {adjustments.length>1 && <button type="button" onClick={()=>setAdjustments(rows=>rows.filter(r=>r.id!==a.id))}>Fjern justering</button>}
       </div>)}
-      <button type="button" onClick={()=>setAdjustments(rows=>[...rows,{id:uid(),name:"",kind:"expense",value:"0"}])}>+ Justering</button>
-      <p className="finance-footnote">Koble til en post for å endre den ved dens betalingsfrekvens. Ukoblede reduksjoner fordeles på månedlige poster av samme type. Reduksjoner kan ikke gjøre en post negativ.</p>
+      <button type="button" onClick={()=>setAdjustments(rows=>[...rows,{id:uid(),name:"",kind:"expense",value:"0"}])}>+ Legg til justering</button>
     </>}
     {error && <p role="alert" className="finance-error">{error}</p>}
     <div className="finance-actions">
@@ -348,16 +350,18 @@ function EditorForm({editor,data,close,save}:{editor:Editor;data:Finance;close:(
   </form></FinanceDialog>;
 }
 export default function FinanceWorkspace({section}:{section:Section}) {
-  const f=useFinance(),[editor,setEditor]=useState<Editor|null>(null),[error,setError]=useState("");
+  const f=useFinance(),[editor,setEditor]=useState<Editor|null>(null),[error,setError]=useState(""),[selected,setSelected]=useState("");
   if(!f.data)return null;
   const data=f.data;
-  function save(next:Finance) {const message=f.save(next);setError(message??"");return message}
+  function save(next:Finance) {const message=f.save(next);setError(message??"");
+    if(!message) {const created=next.scenarios.find(s=>!data.scenarios.some(old=>old.id===s.id));if(created)setSelected(created.id)}
+    return message}
   return <div className="finance-content">
     {section==="overview" && <Overview data={data}/>}
     {section==="budget" && <Budget data={data} edit={setEditor} save={save}/>}
     {section==="goals" && <Goals data={data} edit={setEditor}/>}
     {section==="history" && <History data={data} edit={setEditor}/>}
-    {section==="scenarios" && <Scenarios data={data} edit={setEditor} save={save}/>}
+    {section==="scenarios" && <Scenarios data={data} edit={setEditor} save={save} selected={selected} setSelected={setSelected}/>}
     {error && <p role="alert" className="finance-error">{error}</p>}
     {editor && <EditorForm key={JSON.stringify(editor)} editor={editor} data={data} close={()=>setEditor(null)} save={save}/>}
   </div>;

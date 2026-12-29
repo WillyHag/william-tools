@@ -115,7 +115,7 @@
 .balance-caption, .balance-stat span, .annual-help, .privacy-note { color: var(--muted); font-size: .85rem; }
 .balance-stat { border-left: var(--divider); padding-left: clamp(16px, 2.5vw, 38px); display: grid; gap: 2px; }
 .balance-stat strong { font-size: clamp(20px, 2.2vw, 32px); letter-spacing: -.045em; line-height: 1.3; }
-.annual-shell .negative, .form-error { color: var(--rust); }
+.annual-shell .negative, .form-error { color: var(--finance-negative,#b42318); }
 .balance-chart { position: relative; padding-top: 16px; }
 .chart-readout { display: flex; gap: 8px; align-items: baseline; justify-content: end; font-size: .8rem; color: var(--muted); }
 .chart-readout strong { color: var(--ink); }
@@ -132,15 +132,16 @@
 .chart-key { gap: 8px; flex-wrap: wrap; font-size: .74rem; color: var(--muted); margin: 5px 0 14px; }
 .key-line, .key-zero { display: inline-block; width: 20px; height: 0; border-top: 2px solid var(--sea); }
 .key-zero { border-top: 1px dashed var(--muted); margin-left: 12px; }
-.month-strip { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 2px; border-top: var(--divider); }
+.month-strip { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 4px; padding: 8px 0; border-top: var(--divider); }
 .month-strip button {
   min-height: 44px;
-  border-bottom: 2px solid transparent;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
   color: var(--muted);
   font-size: .83rem;
   text-transform: capitalize;
 }
-.month-strip button[aria-pressed="true"] { color: var(--ink); border-color: var(--sea); background: var(--sage); font-weight: 700; }
+.month-strip button[aria-pressed="true"] { color: var(--ink); border-color: var(--sea); background: var(--sage); box-shadow:inset 0 -2px var(--sea); font-weight: 700; }
 .month-strip button:hover { background: var(--sage); }
 .year-totals {
   display: grid;
@@ -188,6 +189,7 @@
 .all-entries summary { min-height: 44px; display: list-item; padding: 10px 0; font-weight: 700; }
 .privacy-note { margin-top: 20px; }
 .annual-dialog {
+  position:fixed; inset:0; height:fit-content; font-family:var(--sans);
   width: min(480px, calc(100% - 24px));
   max-height: calc(100dvh - 28px);
   margin: auto; background: var(--paper); color: var(--ink);
@@ -200,7 +202,7 @@ body:has(.annual-dialog[open]) { overflow: hidden; }
 .dialog-head h2 { font-size: clamp(25px, 4vw, 34px); }
 .dialog-head .icon-button { flex: 0 0 44px; font-size: 1.4rem; }
 .annual-form, .annual-form label, .annual-form fieldset { display: grid; gap: 8px; }
-.annual-form { gap: 14px; }
+.annual-form { gap: 10px; }
 .annual-form label, .annual-form legend { font-size: .875rem; font-weight: 700; }
 .annual-form input:not([type="radio"]), .annual-form select {
   width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--rule);
@@ -259,7 +261,14 @@ body:has(.annual-dialog[open]) { overflow: hidden; }
 .dialog-month { color: var(--muted); font-size: .875rem; }
 .dialog-actions .delete-action { margin-right: auto; }
 @media(max-width: 740px) {
-  .annual-dialog { width: 100%; max-width: none; max-height: 92dvh; margin: auto 0 0; border-radius: 12px 12px 0 0; }
-  .dialog-inner { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .annual-dialog { width:calc(100% - 24px); max-width:none; max-height:calc(100dvh - 24px); margin:auto; border-radius:8px; }
+  .dialog-inner { padding:14px; }
   .month-entry { flex-wrap: nowrap; }
 }
+@media(max-width:420px) {
+  .month-strip { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media(min-width:741px) and (max-width:950px) {
+  .month-strip { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}
+

@@ -17,6 +17,14 @@ const routes = [
   ["/min-okonomi/scenarioer", "Scenarioer"], ["/min-okonomi/sparemaal", "Sparemål"],
   ["/min-okonomi/historikk", "Historikk"],
 ];
+async function centeredDialog(page) {
+  const dialog=page.getByRole("dialog");
+  await dialog.waitFor();
+  const box=await dialog.boundingBox(), viewport=page.viewportSize();
+  assert.ok(Math.abs(box.x+box.width/2-viewport.width/2)<3, "Dialogen skal være vannrett sentrert");
+  assert.ok(Math.abs(box.y+box.height/2-viewport.height/2)<3, "Dialogen skal være loddrett sentrert");
+  assert.ok(await dialog.evaluate(el=>el.scrollHeight<=el.clientHeight+1), "Standarddialogen skal få plass uten rulling");
+}
 await mkdir(output, { recursive: true });
 try {
   for (const [device, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobil", { width: 390, height: 844 }]]) {
@@ -50,7 +58,11 @@ try {
     await page.getByRole("heading", { name: "Testmål" }).waitFor();
 
     await page.goto(origin + "/budget");
+    await page.getByRole("button", {name:"+ Kategori"}).click();
+    await centeredDialog(page);
+    await page.getByRole("button",{name:"Avbryt"}).click();
     await page.getByRole("button", { name: "+ Legg til inntekter" }).click();
+    await centeredDialog(page);
     await page.getByRole("dialog").getByLabel("Navn", { exact: true }).fill("Testlønn");
     await page.getByRole("dialog").getByLabel("Beløp per betaling (kr)").fill("30000");
     await page.getByRole("dialog").getByRole("button", { name: "Lagre" }).click();
@@ -61,15 +73,26 @@ try {
     await page.getByLabel("Beløp for Testlønn").press("Escape");
     await page.reload();
     assert.equal(await page.getByLabel("Beløp for Testlønn").inputValue(), "31000");
+    await page.getByLabel("Beløp for Bolig").fill("1000000");
+    await page.getByLabel("Beløp for Bolig").press("Tab");
+    await page.locator(".finance-metrics .finance-negative").waitFor();
+    await page.getByLabel("Beløp for Bolig").fill("13500");
+    await page.getByLabel("Beløp for Bolig").press("Tab");
     await page.goto(origin + "/aarsplan");
     await page.getByRole("button", { name: "Neste måned" }).click();
     await page.getByRole("button", { name: "Legg til utgift" }).click();
+    await centeredDialog(page);
     await page.getByRole("dialog").getByLabel("Navn").fill("Testutgift");
     await page.getByRole("dialog").getByLabel("Beløp (kr)").fill("500");
     await page.getByRole("dialog").getByRole("button", { name: "Lagre" }).click();
 
     await page.goto(origin + "/min-okonomi/scenarioer");
     await page.getByRole("button", { name: "+ Eget scenario" }).click();
+    await centeredDialog(page);
+    assert.equal(await page.getByRole("button",{name:"Fjern justering"}).count(),0);
+    await page.getByRole("button",{name:"+ Legg til justering"}).click();
+    assert.equal(await page.getByRole("button",{name:"Fjern justering"}).count(),2);
+    await page.getByRole("button",{name:"Fjern justering"}).last().click();
     await page.getByRole("dialog").getByLabel("Navn", { exact: true }).fill("Testscenario");
     await page.getByRole("dialog").getByRole("button", { name: "Lagre" }).click();
     await page.getByRole("heading", { name: "Testscenario" }).waitFor();

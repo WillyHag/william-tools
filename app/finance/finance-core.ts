@@ -26,7 +26,14 @@ export function exampleFinance(start: string): Finance {
   f.plan.entries=f.plan.entries.map(e=>({...e,...(e.kind==="expense"?{category:categories[e.name]??"Annet"}:{}),
     variable:e.name==="Mat og husholdning"||e.name==="Andre utgifter"}));
   const saving=f.plan.entries.find(e=>e.kind==="saving");
-  f.goals=[{id:"example-goal",name:"Reise",target:6000000,saved:1200000,monthly:0,deadline:"",entryId:saving?.id}];
+  f.goals=[
+    {id:"example-goal",name:"Reise",target:6000000,saved:1200000,monthly:0,deadline:"",entryId:saving?.id},
+    {id:"example-buffer",name:"Buffer",target:10000000,saved:4500000,monthly:150000,deadline:""},
+    {id:"example-car",name:"Bilbytte",target:15000000,saved:3000000,monthly:100000,deadline:""},
+  ];
+  f.scenarios=[{id:"example-salary",name:"Lønnsøkning",start:shiftMonth(start,2),adjustments:[
+    {id:"example-salary-adjustment",name:"Økt nettolønn",kind:"income",monthly:250000,frequency:"monthly"}
+  ]}];
   f.history=[0,1,2].map((n)=>({id:"example-history-"+n,date:shiftMonth(start,-n)+"-15",category:"Strøm og avgifter",name:"Strøm",amount:[145000,168000,132000][n]}));
   return f;
 }
