@@ -11,8 +11,11 @@ export const consentChanged = "william-analytics-consent-changed";
 export const settingsEvent = "william-analytics-settings";
 let active = false;
 let lastPage = "";
-let measurementId = "";
+let frame: HTMLIFrameElement | null = null;
+let frameTag: Tag | undefined;
+let pending: unknown[][] = [];
 const id = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "";
+
 export function available() {
   return typeof window !== "undefined" && process.env.NEXT_PUBLIC_ANALYTICS_ENABLED === "true"
     && ["www.williamhagen.no", "tools.williamhagen.no"].includes(window.location.hostname)
@@ -28,52 +31,100 @@ export function setConsent(value: "yes" | "no") {
   window.dispatchEvent(new Event(consentChanged));
   return true;
 }
-export function stop() {
-  if (!active) return;
-  // Prevent queued Google beacons from flushing while the document unloads.
-  // This policy lasts only until the immediate reload with consent denied.
-  const policy = document.createElement("meta");
+function send(...args: unknown[]) {
+  if (frameTag) frameTag(...args);
+  else if (active) pending.push(args);
+}
+function blockConnections(doc: Document) {
+  const policy = doc.createElement("meta");
   policy.httpEquiv = "Content-Security-Policy";
   policy.content = "connect-src 'self'; img-src 'self' data: blob:";
-  document.head.appendChild(policy);
-  (window as unknown as Record<string, unknown>)["ga-disable-" + measurementId] = true;
+  doc.head.appendChild(policy);
+}
+export function stop() {
+  if (!active) return;
+  // Block queued beacons in the tag's own document before removing it.
+  const child = frame?.contentWindow;
+  if (child) {
+    (child as unknown as Record<string, unknown>)["ga-disable-" + id] = true;
+    if (child.document.head) blockConnections(child.document);
+  }
+  blockConnections(document);
+  active = false;
+  frameTag = undefined;
+  pending = [];
+  lastPage = "";
+  frame?.remove();
+  frame = null;
+  window.removeEventListener("storage", onStorage);
   for (const cookie of document.cookie.split(";")) {
     const name = cookie.split("=")[0].trim();
     if (name === "_ga" || name.startsWith("_ga_"))
       document.cookie = name + "=; Max-Age=0; Path=/; Secure; SameSite=Strict";
   }
-  active = false;
   window.location.reload();
+}
+function onStorage(event: StorageEvent) {
+  if ((event.key === preference || event.key === null) && consent() !== "yes") stop();
 }
 export function activate() {
   if (!available() || consent() !== "yes" || active) return;
   const page = safePage(location.origin, location.pathname, analyticsRoutes);
   if (!page) return;
-  measurementId = id;
-  window.dataLayer = window.dataLayer ?? [];
-  window.gtag = function () {
-    // Google documents the arguments object as the tag queue format.
-    // eslint-disable-next-line prefer-rest-params
-    window.dataLayer!.push(arguments);
+  // Google can observe History API changes independently of send_page_view.
+  // Keep the tag in a stable document so only our router dispatches pageviews.
+  const element = document.createElement("iframe");
+  element.hidden = true;
+  element.title = "Besøksanalyse";
+  element.setAttribute("aria-hidden", "true");
+  element.tabIndex = -1;
+  element.referrerPolicy = "no-referrer";
+  element.src = "/analytics-frame.html";
+  element.onload = () => {
+    if (!active || frame !== element || consent() !== "yes") return;
+    const child = element.contentWindow;
+    if (!child || !child.document.head) return;
+    child.dataLayer = [];
+    child.gtag = function () {
+      // Google expects the arguments object in the data layer.
+      // eslint-disable-next-line prefer-rest-params
+      child.dataLayer!.push(arguments);
+    };
+    const tag = child.gtag;
+    tag("set", { page_location: page, page_referrer: safeReferrer(document.referrer, location.origin),
+      page_title: new URL(page).pathname });
+    tag("js", new Date());
+    tag("config", id, {
+      send_page_view: false, page_location: page, page_referrer: safeReferrer(document.referrer, location.origin),
+      page_title: new URL(page).pathname, cookie_domain: "none", cookie_expires: 0,
+      cookie_update: false, cookie_flags: "SameSite=Strict;Secure",
+      allow_google_signals: false, allow_ad_personalization_signals: false,
+      url_passthrough: false, ads_data_redaction: true, linker: { accept_incoming: false },
+    });
+    frameTag = tag;
+    const queued = pending;
+    pending = [];
+    for (const args of queued) tag(...args);
+    const script = child.document.createElement("script");
+    script.async = true;
+    script.referrerPolicy = "no-referrer";
+    script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
+    script.onerror = () => {
+      if (frame !== element) return;
+      active = false;
+      frameTag = undefined;
+      pending = [];
+      lastPage = "";
+      element.remove();
+      frame = null;
+      window.removeEventListener("storage", onStorage);
+    };
+    child.document.head.appendChild(script);
   };
-  const tag = window.gtag;
-  // Set safe defaults before the Google tag can generate its first request.
-  tag("set", { page_location: page, page_referrer: safeReferrer(document.referrer, location.origin), page_title: location.pathname });
-  tag("js", new Date());
-  tag("config", id, {
-    send_page_view: false, page_location: page, page_referrer: safeReferrer(document.referrer, location.origin),
-    page_title: location.pathname, cookie_domain: "none", cookie_expires: 0,
-    cookie_update: false, cookie_flags: "SameSite=Strict;Secure",
-    allow_google_signals: false, allow_ad_personalization_signals: false,
-    url_passthrough: false, ads_data_redaction: true, linker: { accept_incoming: false },
-  });
-  const script = document.createElement("script");
-  script.async = true;
-  script.referrerPolicy = "no-referrer";
-  script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
-  script.onerror = () => { active = false; };
-  document.head.appendChild(script);
+  frame = element;
   active = true;
+  window.addEventListener("storage", onStorage);
+  document.body.appendChild(element);
 }
 export function pageView(path: string) {
   if (!active || consent() !== "yes") return;
@@ -81,13 +132,14 @@ export function pageView(path: string) {
   if (!page || page === lastPage) return;
   const referrer = lastPage || safeReferrer(document.referrer, location.origin);
   lastPage = page;
-  window.gtag?.("set", { page_location: page, page_referrer: referrer, page_title: path });
-  window.gtag?.("event", "page_view", { page_location: page, page_referrer: referrer, page_title: path });
+  const fields = { page_location: page, page_referrer: referrer, page_title: path };
+  send("set", fields);
+  send("event", "page_view", fields);
 }
 export function track(event: AnalyticsEvent) {
   if (!active || consent() !== "yes" || !isAnalyticsEvent(event)) return;
   const page = safePage(location.origin, location.pathname, analyticsRoutes);
   if (!page) return;
-  try { window.gtag?.("event", event, { page_location: page, page_title: location.pathname }); }
+  try { send("event", event, { page_location: page, page_title: location.pathname }); }
   catch { /* Measurement must never interrupt the product. */ }
 }
