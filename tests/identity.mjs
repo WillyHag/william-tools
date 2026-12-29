@@ -93,6 +93,7 @@ async function views(width, height) {
   await page.goto(origin + "/verdensquiz");
   await page.locator("path[data-country-id]").first().waitFor({state:"attached"});
   await capture(page, 6);
+  await page.getByRole("switch", { name: "Husk resultatene mine" }).click();
   await button(page, /Start quizzen/).click();
   const answer = page.getByRole("searchbox");
   for (const country of ["Japan", "Norge", "Canada", "Brasil", "Australia"]) await answer.fill(country);
@@ -191,6 +192,7 @@ async function interactions() {
   assert.match(await result.innerText(), /leder.*0,01/s);
   console.log("V1: 304/101 vs 303/101 displays a 0.01 lead");
   await page.goto(origin + "/verdensquiz");
+  await page.getByRole("switch", { name: "Husk resultatene mine" }).click();
   await button(page,/Bytt til mørk/).click();
   await scan(page, "dark-game");
   await page.reload();
