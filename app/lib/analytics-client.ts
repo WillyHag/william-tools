@@ -51,6 +51,8 @@ export function activate() {
     window.dataLayer!.push(arguments);
   };
   const tag = window.gtag;
+  // Set safe defaults before the Google tag can generate its first request.
+  tag("set", { page_location: page, page_referrer: safeReferrer(document.referrer, location.origin), page_title: location.pathname });
   tag("js", new Date());
   tag("config", id, {
     send_page_view: false, page_location: page, page_referrer: safeReferrer(document.referrer, location.origin),
