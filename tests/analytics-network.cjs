@@ -108,7 +108,7 @@ async function until(predicate, label, ms = 25000) {
       const events = collects.flatMap(eventNames);
       return events.filter(e => e === "page_view").length >= 2 && events.includes("product_cta_clicked");
     }, "expected events");
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(6000);
     const before = collects.slice();
     const events = before.flatMap(eventNames);
     const leaks = before.filter(r => marker.test(decoded(r.url + " " + r.body + " " + r.referer)));
@@ -134,7 +134,6 @@ async function until(predicate, label, ms = 25000) {
     await page.evaluate(() => window.__api.setConsent("no")).catch(() => {});
     await page.waitForLoadState("load");
     await page.waitForTimeout(2500);
-    console.log("Withdrawal requests:", JSON.stringify(collects.slice(withdrawalIndex).map(r => ({ events: eventNames(r), query: [...new URL(r.url).searchParams].filter(([k]) => ["en","dl","dt","dr"].includes(k)), body: r.body }))));
     assert.equal(collects.length, withdrawalIndex, "collection after withdrawal");
     assert.equal(await page.evaluate(() => window.__api.consent()), "no", "withdrawal not remembered");
     console.log("PASS: isolated consent, rejection, withdrawal, payload and duplicate checks.");
