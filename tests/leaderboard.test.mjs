@@ -13,7 +13,8 @@ function load(file) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText;
   const exports = {};
-  const resolve = name => name === "../../lib/countries" ? load("../app/lib/countries.ts") : require(name);
+  const resolve = name => name === "../../lib/countries" ? load("../app/lib/countries.ts")
+    : name === "../../lib/daily-cookie" ? load("../app/lib/daily-cookie.ts") : require(name);
   new Function("exports", "require", "process", code)(exports, resolve, {
     env: { UPSTASH_REDIS_REST_URL:"https://mock.invalid", UPSTASH_REDIS_REST_TOKEN:"synthetic" },
   });
