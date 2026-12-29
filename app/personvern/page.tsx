@@ -12,8 +12,8 @@ export default function PrivacyPage() {
     <h2>Lokale økonomidata</h2>
     <p>Min økonomi lagrer tall og navn du skriver inn i nettleseren. Du kan eksportere en sikkerhetskopi. Økonomiinnholdet sendes ikke til besøksanalyse.</p>
     <h2>Besøksanalyse</h2>
-    <p>Hvis besøksanalyse er aktivert og du tillater den, brukes Google Analytics til å måle sidevisninger og utvalgte handlinger, som opprettelse av et budsjett eller start av en quiz. Vi sender ingen beløp, navn eller fritekst fra verktøyene.</p>
-    <p>Analysen bruker informasjonskapsler for nettleserøkten. Google mottar tekniske opplysninger ved tilkobling, blant annet IP-adresse. Behandling og eventuelle overføringer må vurderes etter personvernregelverket. Du kan avslå eller endre valget her.</p>
+    <p>Hvis besøksanalyse er aktivert og du samtykker, brukes Google Analytics til å måle sidevisninger og utvalgte handlinger, som opprettelse av et budsjett eller start av en quiz. Applikasjonens målehendelser inneholder ikke beløp, navn eller fritekst fra verktøyene.</p>
+    <p>Analysen bygger på samtykke og bruker informasjonskapsler for nettleserøkten. Google mottar tekniske opplysninger ved tilkobling, blant annet IP-adresse og pseudonyme identifikatorer. Opplysninger kan behandles utenfor EØS. Du kan trekke samtykket tilbake ved å endre analysevalget. Tilbaketrekking påvirker ikke lovligheten av behandling før tilbaketrekkingen.</p>
     <AnalyticsSettingsButton />
     <p>Valget lagres lokalt for dette domenet. Du kan også fjerne nettstedsdata i nettleseren. Det kan slette lokalt lagrede økonomidata, så ta sikkerhetskopi først.</p>
     <h2>Land for land</h2>
