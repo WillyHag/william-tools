@@ -58,6 +58,7 @@ jobs:
           node tests/quiz-browser.mjs
           node tests/quiz-map-browser.mjs
           node tests/quiz-oceania-browser.mjs
+          PRIVACY_TOOLS=1 node tests/privacy-first-browser.mjs
 
       - name: Responsive application states, accessibility and interaction tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

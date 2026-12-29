@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { continents, countries, isInContinent } from "../../lib/countries";
+import { makeDailyCookie, readDailyCookie, utcDay } from "../../lib/daily-cookie";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,16 +89,18 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null) as { action?: unknown; attemptToken?: unknown; name?: unknown; mode?: unknown; found?: unknown; total?: unknown; seconds?: unknown };
     if (!body || typeof body !== "object") return NextResponse.json({error:"Ugyldig forespørsel."}, {status:400});
     const mode = typeof body.mode === "string" ? body.mode : "";
-    const today="Daily-"+new Date().toISOString().slice(0,10);
+    const now = new Date();
+    const today="Daily-"+utcDay(now);
     const cookie=request.cookies.get("quiz-browser")?.value;
-    const browserId=cookie && /^[0-9a-f-]{36}$/.test(cookie)?cookie:null;
+    const browserId=readDailyCookie(cookie, now);
     if(body.action==="daily-start"){
       if(mode!==today)return NextResponse.json({error:"Dagens utfordring har skiftet. Oppdater siden."},{status:400});
       const id=browserId??randomUUID(),token=randomUUID();
       const key="william:world-quiz:daily-attempt:"+mode+":"+id;
       const eligible=await command(["set",key,token,"ex","172800","nx"])==="OK";
       const response=NextResponse.json({eligible,attemptToken:eligible?token:null});
-      response.cookies.set("quiz-browser",id,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",maxAge:31536000,path:"/"});
+      const dailyCookie=makeDailyCookie(id,now);
+      response.cookies.set("quiz-browser",dailyCookie.value,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",maxAge:dailyCookie.maxAge,path:"/"});
       return response;
     }
     // Score submissions have no action. Reject unsupported actions before any write.
