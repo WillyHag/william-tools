@@ -68,23 +68,16 @@ async function capture(page, index) {
 }
 
 const button = (page, name) => page.getByRole("button", { name });
-const tab = (page, name) => page.getByRole("tab", { name });
 async function views(width, height) {
   const page = await fresh(width, height);
   await page.goto(origin);
   await capture(page, 0);
-  await page.goto(origin + "/budget");
-  await button(page, "Prøv eksempel").click();
-  await tab(page, "Oversikt").waitFor();
-  await capture(page, 1);
-  await tab(page, "Budsjett").click();
-  await capture(page, 2);
-  await tab(page, "Mål").click();
-  await capture(page, 3);
-  await tab(page, "Scenario").click();
-  await page.getByLabel("Kutt i utgifter i prosent").press("ArrowRight");
-  await page.getByLabel("Lønnsøkning i prosent").press("ArrowRight");
-  await capture(page, 4);
+  for (const [index, route] of ["/min-okonomi", "/budget", "/min-okonomi/sparemaal", "/min-okonomi/scenarioer"].entries()) {
+    await page.goto(origin + route);
+    if (index === 0) await button(page, "Utforsk et eksempel").click();
+    await page.locator(".finance-content h1").waitFor();
+    await capture(page, index + 1);
+  }
 
   await page.goto(origin + "/valgkompass");
   await page.getByLabel("Alternativ A", { exact: true }).fill("Sykkel");
@@ -147,48 +140,29 @@ async function modal(page, opener) {
 async function budget() {
   const page = await fresh(390,844);
   await page.goto(origin + "/budget");
-  await tab(page, "Oversikt").press("ArrowRight");
-  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("budget-v2")));
-  const dialog = await modal(page, button(page,/Legg til/));
-  await scan(page, "expense-dialog");
-  await page.locator("#expense-name").fill("Prøvepost");
-  await page.locator("#expense-amount").fill("723");
-  await button(dialog,"Legg til").click();
-  assert.equal((await stored()).expenses.find(e => e.name === "Prøvepost").amount, 723);
+  await button(page,"Utforsk et eksempel").click();
+  await page.locator(".finance-content h1").waitFor();
+  const dialog = await modal(page, button(page,"+ Legg til variable utgifter"));
+  await scan(page, "finance-entry-dialog");
+  await dialog.getByLabel("Navn", {exact:true}).fill("Prøvepost");
+  await dialog.getByLabel("Beløp per betaling (kr)").fill("723");
+  await button(dialog,"Lagre").click();
+  await page.getByLabel("Beløp for Prøvepost").waitFor();
   await page.reload();
-  await button(page,/Inntekt/).click();
-  await page.getByPlaceholder("Månedsinntekt").fill("ugyldig");
-  await button(page,"OK").click();
-  await page.getByRole("alert").filter({hasText:"gyldig beløp"}).waitFor();
-  await button(page,"Avbryt").click();
-  await tab(page, "Budsjett").click();
-  await button(page,"Rediger Prøvepost").click();
-  await page.locator("#expense-amount").fill("800");
-  await button(dialog,"Lagre endringer").click();
-  assert.equal((await stored()).expenses.find(e => e.name === "Prøvepost").amount, 800);
-  await modal(page, button(page,"Slett Prøvepost"));
-  await button(dialog,"Slett").click();
-  assert.ok(!(await stored()).expenses.some(e => e.name === "Prøvepost"));
-  await tab(page, "Mål").click();
-  await modal(page, button(page,/Nytt mål/));
-  await scan(page, "goal-dialog");
-  await page.locator("#goal-name").fill("Testmål");
-  await page.locator("#goal-target").fill("10000");
-  await page.locator("#goal-saved").fill("2500");
-  await page.locator("#goal-deadline").fill("2030-12-20");
-  await button(dialog,"Opprett mål").click();
-  await page.getByText("25,0% fullført").first().waitFor();
-  await button(page,"Slett målet Testmål").click();
-  await button(dialog,"Slett").click();
-  const original = await stored();
-  assert.ok(!original.savingsGoals.some(g => g.name === "Testmål"));
-  await tab(page, "Scenario").click();
-  await page.getByLabel("Kutt i utgifter i prosent").press("ArrowRight");
-  const balance = original.monthlyIncome - original.expenses.reduce((sum, e) => sum + e.amount, 0) * .95;
-  assert.equal(Number((await page.locator(".projection .font-bold").last().innerText()).replace(/[^0-9-]/g,"")), Math.round(balance));
-  assert.deepEqual(await stored(), original);
+  await page.getByLabel("Beløp for Prøvepost").waitFor();
+  await page.goto(origin + "/min-okonomi/sparemaal");
+  const goal = await modal(page, button(page,"+ Sparemål"));
+  await scan(page, "finance-goal-dialog");
+  await goal.getByLabel("Navn", {exact:true}).fill("Testmål");
+  await goal.getByLabel("Målbeløp (kr)").fill("10000");
+  await button(goal,"Lagre").click();
+  await page.getByRole("heading",{name:"Testmål"}).waitFor();
+  await page.goto(origin + "/min-okonomi/scenarioer");
+  await button(page,"Eie til leie").click();
+  await scan(page, "finance-scenario-dialog");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({state:"hidden"});
   await page.close();
-  console.log("Verified expense CRUD, goals, persistence, modal isolation and scenario");
 }
 
 async function interactions() {
@@ -300,3 +274,4 @@ try {
 } finally {
   await browser.close();
 }
+

@@ -40,10 +40,12 @@ export function FinanceFrame({children}: {children: ReactNode}) {
     if(!input)return;
     if(input.size>5_000_000){setError("Filen er for stor.");return}
     try {
-      const data=parseFinance(await input.text());
-      if(!data){setError("Filen er ikke en gyldig sikkerhetskopi av Min økonomi.");return}
+      const raw=await input.text();
+      const current=parseFinance(raw);
+      const data=current??migrateBudget(raw,currentMonth())??migrateAnnual(raw);
+      if(!data){setError("Filen er ikke en gyldig sikkerhetskopi. Tidligere beløp må kunne representeres i hele øre.");return}
       if(f.demo){setError("Avslutt eksempelet før du gjenoppretter egne data.");return}
-      if(!window.confirm("Gjenopprette sikkerhetskopien? Gjeldende data sikkerhetskopieres før de erstattes."))return;
+      if(!window.confirm((current?"Gjenopprette sikkerhetskopien?":"Importere den tidligere sikkerhetskopien?")+" Gjeldende data sikkerhetskopieres før de erstattes."))return;
       if(f.status==="ready") {
         setError(f.restore(data)??"Data er gjenopprettet. Tidligere data er sikkerhetskopiert lokalt.");
       } else setError(f.initialize(data,false,f.status==="invalid")??"");
