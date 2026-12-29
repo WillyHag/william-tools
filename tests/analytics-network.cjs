@@ -35,9 +35,9 @@ async function setup(browser) {
       get: () => tag,
       set: fn => {
         tag = typeof fn !== "function" ? fn : function (...args) {
-          if (args[0] === "event") {
+          if (args[0] === "event" || (args[0] === "config" && args[2]?.send_page_view === true)) {
             void window.__recordAnalyticsCommand({
-              event: args[1], location: args[2]?.page_location,
+              event: args[0] === "config" ? "page_view" : args[1], location: args[2]?.page_location,
               frame: window === window.top ? "top" : "child",
               caller: (new Error().stack || "").includes("googletagmanager.com") ? "google" : "app"
             });
