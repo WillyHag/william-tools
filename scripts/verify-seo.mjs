@@ -57,3 +57,5 @@ for (const path of ["/ukjent-artikkel-a", "/ukjent/side"]) {
   assert.doesNotMatch(html, /name="robots" content="index|rel="canonical"/);
   console.log("Verified readable 404", path);
 }
+
+await import("./verify-organic-recovery.mjs");
