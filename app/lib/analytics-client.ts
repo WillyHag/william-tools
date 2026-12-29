@@ -84,9 +84,6 @@ export function activate() {
     if (!active || frame !== element || consent() !== "yes") return;
     const child = element.contentWindow;
     if (!child || !child.document.head) return;
-    const flags = child as unknown as Record<string, unknown>;
-    // Suppress Google's initialization hit while its configuration is processed.
-    flags["ga-disable-" + id] = true;
     child.dataLayer = [];
     child.gtag = function () {
       // Google expects the arguments object in the data layer.
@@ -97,25 +94,14 @@ export function activate() {
     tag("set", { page_location: page, page_referrer: safeReferrer(document.referrer, location.origin),
       page_title: new URL(page).pathname });
     tag("js", new Date());
-    tag("config", id, {
-      send_page_view: false, page_location: page, page_referrer: safeReferrer(document.referrer, location.origin),
-      page_title: new URL(page).pathname, cookie_domain: "none", cookie_expires: 0,
-      cookie_update: false, cookie_flags: "SameSite=Strict;Secure",
-      allow_google_signals: false, allow_ad_personalization_signals: false,
-      url_passthrough: false, ads_data_redaction: true, linker: { accept_incoming: false },
-    });
+    frameTag = tag;
+    const queued = pending;
+    pending = [];
+    for (const args of queued) tag(...args);
     const script = child.document.createElement("script");
     script.async = true;
     script.referrerPolicy = "no-referrer";
     script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
-    script.onload = () => {
-      if (!active || frame !== element || consent() !== "yes") return;
-      flags["ga-disable-" + id] = false;
-      frameTag = tag;
-      const queued = pending;
-      pending = [];
-      for (const args of queued) tag(...args);
-    };
     script.onerror = () => {
       if (frame !== element) return;
       active = false;
@@ -140,8 +126,14 @@ export function pageView(path: string) {
   const referrer = lastPage || safeReferrer(document.referrer, location.origin);
   lastPage = page;
   const fields = { page_location: page, page_referrer: referrer, page_title: path };
-  send("set", fields);
-  send("event", "page_view", fields);
+  // A single config command produces the pageview for this navigation.
+  // The stable tag document never observes the application's history.
+  send("config", id, {
+    ...fields, send_page_view: true, cookie_domain: "none", cookie_expires: 0,
+    cookie_update: false, cookie_flags: "SameSite=Strict;Secure",
+    allow_google_signals: false, allow_ad_personalization_signals: false,
+    url_passthrough: false, ads_data_redaction: true, linker: { accept_incoming: false },
+  });
 }
 export function track(event: AnalyticsEvent) {
   if (!active || consent() !== "yes" || !isAnalyticsEvent(event)) return;
