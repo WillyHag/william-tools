@@ -134,6 +134,7 @@ async function until(predicate, label, ms = 25000) {
     await page.evaluate(() => window.__api.setConsent("no")).catch(() => {});
     await page.waitForLoadState("load");
     await page.waitForTimeout(2500);
+    console.log("Withdrawal requests:", JSON.stringify(collects.slice(withdrawalIndex).map(r => ({ events: eventNames(r), query: [...new URL(r.url).searchParams].filter(([k]) => ["en","dl","dt","dr"].includes(k)), body: r.body }))));
     assert.equal(collects.length, withdrawalIndex, "collection after withdrawal");
     assert.equal(await page.evaluate(() => window.__api.consent()), "no", "withdrawal not remembered");
     console.log("PASS: isolated consent, rejection, withdrawal, payload and duplicate checks.");
