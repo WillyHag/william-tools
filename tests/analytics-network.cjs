@@ -101,6 +101,10 @@ async function until(predicate, label, ms = 25000) {
     await page.evaluate(() => {
       window.__api.track("product_cta_clicked");
       history.pushState({}, "", "/personvern?note=SYNTHETIC_PRIVATE_TEXT");
+    });
+    await page.waitForTimeout(6000);
+    console.log("Events before manual navigation measurement:", JSON.stringify(collects.flatMap(eventNames)));
+    await page.evaluate(() => {
       window.__api.pageView("/personvern");
       window.__api.pageView("/personvern"); // duplicate call must be ignored
     });
