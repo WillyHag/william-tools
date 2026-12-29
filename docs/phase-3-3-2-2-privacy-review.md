@@ -12,21 +12,21 @@ Samtykkeknappene har likeverdig plassering i samme grensesnitt. Avslag lagres lo
 
 ### Besøksanalyse
 
-Behandlingsansvarlig for [domener] er [juridisk navn]. Du kan kontakte oss på [kontaktadresse]. Med ditt samtykke bruker vi Google Analytics til å måle sidevisninger og utvalgte handlinger for å forbedre [konkret formål]. Vi sender målehendelser med faste navn, sideinformasjon og tekniske identifikatorer. Vi sender ikke økonomitall eller fritekst fra verktøyene som målehendelser. Google mottar tekniske tilkoblingsopplysninger. Analysen bruker informasjonskapsler for nettleserøkten.
+Behandlingsansvarlig for [domener] er William H. Breivik. Du kan kontakte oss på kontakt@williamhagen.no. Med ditt samtykke bruker vi Google Analytics til å måle sidevisninger og utvalgte handlinger for å forbedre innhold og verktøy. Vi sender målehendelser med faste navn, sideinformasjon og tekniske identifikatorer. Vi sender ikke økonomitall eller fritekst fra verktøyene som målehendelser. Google mottar tekniske tilkoblingsopplysninger. Analysen bruker informasjonskapsler for nettleserøkten.
 
 Du kan avslå uten at det påvirker bruken av nettstedet. Du kan når som helst trekke samtykket tilbake via «Endre analysevalg» under Personvern på det aktuelle domenet. Tilbaketrekking påvirker ikke lovligheten av behandling før tilbaketrekkingen.
 
 Vi har satt oppbevaring av bruker- og hendelsesdata i Analytics til to måneder, uten automatisk fornyelse ved ny aktivitet. Aggregerte rapporter kan beholdes lenger. [Oppgi bekreftet mottaker, overføringsland og gjeldende overføringsgrunnlag og lenke til garantier der det er relevant.] Se også [Googles personvernregler](https://policies.google.com/privacy).
 
-Du kan be om innsyn, retting eller sletting og utøve andre rettigheter etter personvernregelverket ved å kontakte [kontaktadresse]. Du kan klage til [Datatilsynet](https://www.datatilsynet.no/).
+Du kan be om innsyn, retting eller sletting og utøve andre rettigheter etter personvernregelverket ved å kontakte kontakt@williamhagen.no. Du kan klage til [Datatilsynet](https://www.datatilsynet.no/).
 
 ### Samtykkebanner
 
-[Behandlingsansvarlig] ønsker ditt samtykke til Google Analytics for [formål]. Google bruker informasjonskapsler og tekniske identifikatorer. Du kan endre valget under Personvern når som helst. Les mer i personvernerklæringen. Vis «Avslå analyse» og «Tillat analyse» like tydelig.
+William H. Breivik ønsker ditt samtykke til Google Analytics for [formål]. Google bruker informasjonskapsler og tekniske identifikatorer. Du kan endre valget under Personvern når som helst. Les mer i personvernerklæringen. Vis «Avslå analyse» og «Tillat analyse» like tydelig.
 
 ## Eierens kontroll
 
-- Bekreft juridisk behandlingsansvarlig, kontaktadresse, faktiske formål og mottakere på begge domener.
+- Behandlingsansvarlig er oppgitt av eier som William H. Breivik. Kontaktpunktet er kontakt@williamhagen.no. Bekreft faktiske formål og mottakere på begge domener.
 - Kontroller gjeldende Google-vilkår og at relevante databehandlervilkår er innarbeidet for kontoen. Google opplyser at vilkårene er innarbeidet for relevante Standard-kunder etablert i EØS. Ikke godta nye avtaler uten egen vurdering.
 - Kontroller faktisk overføringsgrunnlag og mottaker, eventuell gyldig adekvansbeslutning og sertifisering eller standard personvernbestemmelser med nødvendige tilleggstiltak. Oppdater teksten ut fra faktisk løsning. Vurder også Googles datadelingsinnstillinger.
 - Bekreft oppbevaring, rettighetsrutiner og separat grunnlag for quiz/toppliste.
