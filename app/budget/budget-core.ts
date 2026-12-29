@@ -85,7 +85,7 @@ function decimalKey(text: string) {
   return significant + "e" + (Number(exponent) - fraction.length + digits.length - significant.length);
 }
 
-function losslessJson(raw: string) {
+export function losslessJson(raw: string) {
   const objects: Set<string>[] = [];
   const tokens = /"(?:[^"\\]|\\.)*"\s*:?|[{}]|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
   for (const [token] of raw.matchAll(tokens)) {
@@ -245,3 +245,4 @@ export function exportBudget(data: BudgetData): string {
   if (!isBudgetData(data)) throw new Error("Ugyldig budsjett");
   return JSON.stringify(data, null, 2);
 }
+

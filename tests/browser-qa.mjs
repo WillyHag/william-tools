@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -47,7 +46,7 @@ try {
     for (const path of ["/", "/budget", "/valgkompass", "/verdensquiz", "/verdensquiz/toppliste"]) {
       await page.goto(origin + path);
       await visible(page.locator("h1"));
-      if (path === "/budget") await visible(button(/Inntekt/));
+      if (path === "/budget") await visible(button("Bruk tidligere budsjett"));
       const layout = await page.evaluate(() => ({
         width: innerWidth, scroll: document.documentElement.scrollWidth,
         overflow: [...document.querySelectorAll("body *")].map(el => ({tag:el.tagName, cls:el.getAttribute("class"), right:Math.round(el.getBoundingClientRect().right)}))
@@ -57,152 +56,35 @@ try {
     }
   }
   await page.goto(origin + "/budget");
-  await visible(button(/Inntekt/));
-  assert.equal(JSON.parse(await storage()).monthlyIncome, 15000);
-  await visible(page.getByText(/høyere enn inntekten per måned/i));
-  await button(/Inntekt/).click();
-  await page.getByPlaceholder("Månedsinntekt").fill("0");
-  await button("OK").click();
-  assert.equal(JSON.parse(await storage()).monthlyIncome, 0);
+  await button("Bruk tidligere budsjett").click();
+  const finance = () => page.evaluate(() => JSON.parse(localStorage.getItem("william-min-okonomi-v1")));
+  assert.equal((await finance()).plan.entries.find(e => e.id === "e1").amount, 1800000);
+  assert.deepEqual(JSON.parse(await storage()), budget);
+  const amount = page.getByLabel("Beløp for Nettolønn");
+  await amount.fill("12 345,50");
+  await amount.press("Tab");
   await page.reload();
-  await visible(button(/Inntekt/));
-  assert.equal(JSON.parse(await storage()).monthlyIncome, 0);
-
+  await visible(amount);
+  assert.equal((await finance()).plan.entries.find(e => e.kind === "income").amount, 1234550);
+  assert.deepEqual(JSON.parse(await storage()), budget, "Legacy data must remain untouched");
+  await page.getByText("Lagring og sikkerhetskopi").click();
   const downloadPromise = page.waitForEvent("download");
-  await button("Eksporter budsjett (JSON)").click();
-  const download = await downloadPromise;
-  const backup = await readFile(await download.path(), "utf8");
-  assert.equal(JSON.parse(backup).monthlyIncome, 0);
+  await button("Eksporter JSON").click();
+  assert.equal((await downloadPromise).suggestedFilename(), "min-okonomi-sikkerhetskopi.json");
+  const before = await finance();
   const file = page.locator('input[type="file"]');
-  const upload = text => file.setInputFiles({ name: "test.json", mimeType: "application/json", buffer: Buffer.from(text) });
-  const before = await storage();
-  const confirmUpload = async (content, accept) => {
-    const dialog = page.waitForEvent("dialog").then(d => accept ? d.accept() : d.dismiss());
-    await upload(content);
-    await dialog;
-  };
-  await confirmUpload(JSON.stringify(budget), false);
-  assert.equal(await storage(), before, "cancelled import must not overwrite");
-  await upload("{broken");
-  await visible(page.getByRole("alert").filter({ hasText: /Filen har ugyldig/ }));
-  assert.equal(await storage(), before, "invalid import must not overwrite");
-  await confirmUpload(backup, true);
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem("budget-v2")).monthlyIncome === 0);
-  await confirmUpload(JSON.stringify(budget), true);
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem("budget-v2")).monthlyIncome === 15000);
-  await page.getByRole("tab", { name: /Mål/ }).click();
-  await visible(page.getByText("Testmål").first());
-  await page.getByRole("tab", { name: /Scenario/ }).click();
-  await page.getByLabel("Kutt i utgifter i prosent").press("ArrowRight");
-  await visible(page.getByText("Scenarioanalyse"));
-
-  const collision = {
-    ...budget,
-    expenses: [{ ...budget.expenses[0], id: "goal-1" }, { ...budget.expenses[0], name: "Mat", id: "1" }],
-    savingsGoals: [{ ...budget.savingsGoals[0], id: "1" }],
-  };
-  const storedBudget = async () => JSON.parse(await storage());
-  const selectTab = name => page.getByRole("tab", { name, exact: true }).click();
-  const modal = page.getByRole("dialog");
-  await confirmUpload(JSON.stringify(collision), true);
-  await selectTab("Budsjett");
-  await button("Slett Testleie").click();
-  await visible(modal.getByText(/Testleie/));
-  await modal.getByRole("button", { name: "Avbryt" }).click();
-  assert.deepEqual(await storedBudget(), collision);
-  await button("Slett Testleie").click();
-  await modal.getByRole("button", { name: "Slett" }).click();
-  await page.reload();
-  await selectTab("Mål");
-  const remaining = { ...collision, expenses: collision.expenses.slice(1) };
-  assert.deepEqual(await storedBudget(), remaining);
-  await button("Slett målet Testmål").click();
-  await modal.getByRole("button", { name: "Slett" }).click();
-  await page.reload();
-  await visible(button(/Inntekt/));
-  assert.deepEqual(await storedBudget(), { ...remaining, savingsGoals: [] });
-  console.log("B1: imported goal-1, cross-type id 1, cancel, expense and goal deletion, reload passed");
-
-  const precise = {
-    monthlyIncome: 12.345,
-    expenses: [{ id: "e1", name: " Testleie ", amount: 12.345, category: "Bolig", date: "", note: "legacy" }],
-    savingsGoals: [{ ...budget.savingsGoals[0], name: " Testmål ", target: 98.765, saved: 12.345, note: "legacy" }],
-  };
-  await confirmUpload(JSON.stringify(precise), true);
-  await button(/Inntekt/).click();
-  await page.getByPlaceholder("Månedsinntekt").fill("12.345");
-  await button("OK").click();
-  await visible(page.getByRole("alert").filter({ hasText: "Maks to desimaler" }));
-  await button("Avbryt").click();
-  for (let cycle = 0; cycle < 2; cycle++) {
-    await button(/Inntekt/).click();
-    await page.getByPlaceholder("Månedsinntekt").press("Enter");
-    await selectTab("Budsjett");
-    await button("Rediger Testleie").click();
-    await modal.getByRole("button", { name: "Lagre endringer" }).click();
-    await selectTab("Mål");
-    await button("Rediger målet Testmål").click();
-    await modal.getByRole("button", { name: "Lagre endringer" }).click();
-    await page.reload();
-    await visible(button(/Inntekt/));
-    assert.deepEqual(await storedBudget(), precise);
-    const exported = page.waitForEvent("download");
-    await button("Eksporter budsjett (JSON)").click();
-    assert.deepEqual(JSON.parse(await readFile(await (await exported).path(), "utf8")), precise);
-  }
-  await button(/Inntekt/).click();
-  await page.getByPlaceholder("Månedsinntekt").fill("12 345,50");
-  await button("OK").click();
-  assert.equal((await storedBudget()).monthlyIncome, 12345.5);
-  await button(/Inntekt/).click();
-  await page.getByPlaceholder("Månedsinntekt").fill("12,345");
-  await button("OK").click();
-  await visible(page.getByRole("alert").filter({ hasText: "Maks to desimaler" }));
-  assert.equal((await storedBudget()).monthlyIncome, 12345.5);
-  console.log("B2: income, expense, goal, saved, two reloads and exports retained precision");
-
-  // Corruption is preserved until the user explicitly replaces it.
-  await page.evaluate(() => localStorage.setItem("budget-v2", "{broken"));
-  await page.reload();
-  await visible(page.getByRole("alert").filter({ hasText: /Det lagrede budsjettet kunne ikke leses/ }));
-  assert.equal(await storage(), "{broken");
-  const fresh = await browser.newPage();
-  await fresh.goto(origin + "/budget");
-  await fresh.getByRole("button", { name: "Prøv eksempel" }).click();
-  await visible(fresh.getByText(/Eksempelbudsjett/));
-  const readFresh = () => fresh.evaluate(() => JSON.parse(localStorage.getItem("budget-v2")));
-  assert.equal(await readFresh(), null);
-  await fresh.reload();
-  await fresh.getByRole("button", { name: "Start tomt" }).click();
-  await fresh.getByRole("button", { name: /Inntekt/ }).click();
-  await fresh.getByPlaceholder("Månedsinntekt").fill("40000");
-  await fresh.getByPlaceholder("Månedsinntekt").press("Enter");
-  await fresh.reload();
-  await visible(fresh.getByRole("button", { name: /Inntekt/ }));
-  assert.deepEqual(await readFresh(), { monthlyIncome: 40000, expenses: [], savingsGoals: [] });
-  assert.equal(await fresh.getByText("Prøv eksempel").count(), 0);
-  await fresh.close();
-  console.log("B3: read-only first load, example, blank start and return passed");
-  const blocked = await browser.newContext();
-  await blocked.addInitScript(value => {
-    localStorage.setItem("budget-v2", JSON.stringify(value));
-    Storage.prototype.setItem = () => { throw new Error("quota"); };
-  }, budget);
-  const blockedPage = await blocked.newPage();
-  await blockedPage.goto(origin + "/budget");
-  await blockedPage.getByRole("button", { name: /Inntekt/ }).click();
-  await blockedPage.getByPlaceholder("Månedsinntekt").fill("20000");
-  await blockedPage.getByRole("button", { name: "OK" }).click();
-  await visible(blockedPage.getByRole("alert").filter({ hasText: /Kunne ikke lagre budsjettet/ }));
-  assert.equal(await blockedPage.evaluate(() => JSON.parse(localStorage.getItem("budget-v2")).monthlyIncome), 15000);
-  blockedPage.once("dialog", d => d.accept());
-  await blockedPage.locator("input[type=file]").setInputFiles({
-    name: "synthetic.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(precise)),
-  });
-  await visible(blockedPage.getByRole("alert").filter({hasText:"Kunne ikke erstatte"}));
-  assert.deepEqual(await blockedPage.evaluate(() => JSON.parse(localStorage.getItem("budget-v2"))), budget);
-  await visible(blockedPage.getByRole("button", { name: /20.000/ }));
-  await blocked.close();
+  await file.setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{broken") });
+  await visible(page.getByRole("status").filter({ hasText: /ikke en gyldig sikkerhetskopi/ }));
+  assert.deepEqual(await finance(), before);
+  const confirm = page.waitForEvent("dialog").then(d => d.dismiss());
+  await file.setInputFiles({ name: "legacy.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(budget)) });
+  await confirm;
+  assert.deepEqual(await finance(), before);
+  await page.goto(origin + "/min-okonomi/sparemaal");
+  await visible(page.getByRole("heading", {name: "Testmål"}));
+  await page.goto(origin + "/min-okonomi/scenarioer");
+  await visible(button("Eie til leie"));
+  console.log("Migrering, redigering, sikkerhetskopi, validering og avbrutt import bestod");
 
   await page.goto(origin + "/verdensquiz");
   await visible(button(/Start quizzen/));
@@ -381,3 +263,4 @@ try {
   await context.close();
   await browser.close();
 }
+

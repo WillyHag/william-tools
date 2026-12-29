@@ -6,7 +6,7 @@ import { Ledger, Compass, Globe } from "./components/illustrations";
 import Link from "next/link";
 
 const tools = [
-  { Icon: Ledger, label: "Økonomi", title: "Budsjettplanlegger", description: "Samle inntekter, utgifter og sparemål, og prøv ulike økonomiske scenarioer.", href: "/budget", action: "Åpne budsjettet" },
+  { Icon: Ledger, label: "Økonomi", title: "Min økonomi", description: "Samle budsjett, årsplan, sparemål og økonomiske scenarioer.", href: "/min-okonomi", action: "Åpne økonomien" },
   { Icon: Compass, label: "Beslutninger", title: "Valgkompass", description: "Sammenlign to alternativer med kriterier og vekting du velger selv.", href: "/valgkompass", action: "Sammenlign alternativer" },
   { Icon: Globe, label: "Spill", title: "Land for land", description: "Test geografikunnskapene dine med en quiz for hele verden eller ett kontinent.", href: "/verdensquiz", action: "Start quizen" },
 ];
@@ -41,8 +41,9 @@ export default function HomePage() {
           <Image unoptimized src="/elephant-320.webp" alt="" width={320} height={213} />
           <BirdMark />
         </div>
-        <p>Budsjettplanleggeren bruker eksempelverdier ved første besøk. Tall du legger inn, lagres lokalt i nettleseren din.</p>
+        <p>Min økonomi lagrer tallene lokalt i nettleseren din. Du kan utforske et eget eksempel først.</p>
       </aside>
     </div>
   );
 }
+
