@@ -3,6 +3,16 @@ import assert from "node:assert/strict";
 const origin = process.env.TEST_ORIGIN ?? "http://localhost:3100";
 const production = "https://tools.williamhagen.no";
 
+const calculator = await fetch(origin + "/rentes-rente", { redirect: "manual" });
+assert.equal(calculator.status, 200);
+const content = await calculator.text();
+assert.ok(content.includes('rel="canonical" href="https://tools.williamhagen.no/rentes-rente"'));
+assert.match(content, /Hva er rentes rente/);
+assert.match(content, /WebApplication/);
+const calculatorSlash = await fetch(origin + "/rentes-rente/", { redirect: "manual" });
+assert.equal(calculatorSlash.status, 308);
+assert.equal(new URL(calculatorSlash.headers.get("location"), origin).pathname, "/rentes-rente");
+
 // The old portfolio contained a removed personal snapshot. It has no equivalent tool.
 const removed = await fetch(origin + "/portfolio", { redirect: "manual" });
 assert.equal(removed.status, 404, "/portfolio");

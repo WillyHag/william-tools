@@ -134,7 +134,7 @@ function deadlineText(value:string) {
 }
 function Goals({data,edit}:{data:Finance;edit:(e:Editor)=>void}) {
   return <>
-    <header className="finance-heading"><p className="finance-kicker">Min økonomi</p><h1>Sparemål<span>.</span></h1><p>Følg registrert sparing og planlegg veien til målet.</p></header>
+    <header className="finance-heading"><p className="finance-kicker">Min økonomi</p><h1>Sparemål<span>.</span></h1><p>Følg registrert sparing og planlegg veien til målet. <Link href="/rentes-rente" className="underline underline-offset-4">Beregn sparing med rentes rente</Link></p></header>
     <div className="finance-section-head"><h2>Mine mål</h2><button onClick={()=>edit({type:"goal"})}>+ Sparemål</button></div>
     {!data.goals.length && <p className="finance-callout">Du har ingen sparemål ennå.</p>}
     {data.goals.map(g=>{const s=goalStats(g,data,currentMonth());return <section className="finance-panel finance-goal" key={g.id}>

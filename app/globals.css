@@ -152,6 +152,7 @@ section[id] {
 
 
 body { background: var(--paper); color: var(--ink); min-height: 100dvh; }
+body:has(.compound[data-theme="dark"]),
 body:has(.atlas[data-theme="dark"]) {
   color-scheme: dark;
   --paper: #122722;
