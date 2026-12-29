@@ -111,6 +111,9 @@ async function waitForViews(state, expected) {
     await page.goForward();
     await page.waitForURL("**/personvern");
     await waitForViews(state, 4);
+    // Repeated navigation to the current route must not emit another view.
+    await page.locator('footer a[href="/personvern"]').first().click();
+    await page.waitForTimeout(800);
     await page.reload();
     await waitForViews(state, 5);
     await page.waitForTimeout(6500);
@@ -128,9 +131,11 @@ async function waitForViews(state, expected) {
     await page.waitForLoadState("load");
     await page.waitForTimeout(1500);
     const withdrawn = requests.length;
+    const withdrawnTags = tags.length;
     await page.goto(origin + "/min-okonomi?note=SYNTHETIC_AFTER_WITHDRAWAL");
     await page.waitForTimeout(1500);
     assert.equal(requests.length, withdrawn, "hits after withdrawal and navigation");
+    assert.equal(tags.length, withdrawnTags, "tag loaded after withdrawal");
     assert.equal(leaks.length, 0, "sensitive synthetic data in requests");
     assert.equal(appViews.length, 5, "application pageview count");
     assert.equal(before.filter(h => h.event === "page_view").length, 5, "network pageview count");
