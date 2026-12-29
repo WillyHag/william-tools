@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { continents, countries, isInContinent } from "../../lib/countries";
+import { INDEX_PREFIX, RESULT_PREFIX, retentionExpiry, compareResults, saveResultLua, saveDailyResultLua } from "../../lib/leaderboard-retention";
 import { makeDailyCookie, readDailyCookie, readLegacyDailyCookie, utcDay } from "../../lib/daily-cookie";
 
 export const runtime = "nodejs";
@@ -54,24 +55,31 @@ async function allowScore(request: NextRequest) {
 type Entry = { found: number; seconds: number; createdAt: string };
 
 async function readLeaders(mode: string) {
-  const key = "william:world-quiz:" + storageMode(mode);
-  // Existing scores group results by rounded percent. Include all entries
-  // in the last group before comparing the exact number of countries.
-  const first = await command(["zrevrange", key, "0", "19", "withscores"]);
-  if (!Array.isArray(first)) return [];
-  const rows = first.length === 40
-    ? await command(["zrevrangebyscore", key, "+inf", String(Math.floor(Number(first[39]) / 10000) * 10000)])
-    : first.filter((_, index) => index % 2 === 0);
-  if (!Array.isArray(rows)) return [];
+  const key = INDEX_PREFIX + storageMode(mode);
   const entries: Entry[] = [];
-  for (const row of rows) {
-    try {
-      const entry = JSON.parse(String(row));
-      if (Number.isInteger(entry?.found) && Number.isInteger(entry.seconds)) entries.push(entry);
-    } catch { continue; }
+  // The index holds only opaque IDs and expiry times. Expired results are removed
+  // independently by Redis TTL, even when the site has no traffic.
+  await command(["zremrangebyscore", key, "-inf", String(Math.floor(Date.now() / 1000))]);
+  let offset = 0;
+  for (let batch = 0; batch < 100; batch++) {
+    const ids = await command(["zrange", key, String(offset), String(offset + 99)]);
+    if (!Array.isArray(ids) || !ids.length) return entries.sort(compareResults).slice(0, 20);
+    const rows = await command(["mget", ...ids.map(id => RESULT_PREFIX + String(id))]);
+    if (!Array.isArray(rows)) throw new Error("Topplisten er midlertidig utilgjengelig.");
+    const stale = ids.filter((_, index) => rows[index] === null).map(String);
+    if (stale.length) await command(["zrem", key, ...stale]);
+    for (const row of rows) {
+      if (row === null) continue;
+      try {
+        const entry = JSON.parse(String(row));
+        if (Number.isInteger(entry?.found) && Number.isInteger(entry.seconds) &&
+          typeof entry.createdAt === "string") entries.push(entry);
+      } catch { continue; }
+    }
+    if (ids.length < 100) return entries.sort(compareResults).slice(0, 20);
+    offset += ids.length - stale.length;
   }
-  return entries.sort((a,b) => b.found-a.found || a.seconds-b.seconds ||
-    String(a.createdAt).localeCompare(String(b.createdAt))).slice(0,20);
+  throw new Error("Topplisten overskrider lesegrensen.");
 }
 
 export async function GET(request: NextRequest) {
@@ -130,18 +138,21 @@ export async function POST(request: NextRequest) {
 
     const percent = Math.round((found / total) * 100);
     const entry = { name, mode, found, total, percent, seconds, createdAt: new Date().toISOString() };
-    const rankScore = percent * 10000 + (900 - seconds);
+    const id = randomUUID();
+    const expires = retentionExpiry(entry.createdAt);
+    const resultKey = RESULT_PREFIX + id;
+    const indexKey = INDEX_PREFIX + storageMode(mode);
+    const args = [String(expires), JSON.stringify(entry), id, String(Math.floor(Date.now() / 1000))];
     if(mode.startsWith("Daily-")){
       if(!browserId || mode!==today || typeof body.attemptToken!=="string" || !/^[0-9a-f-]{36}$/.test(body.attemptToken)){
         return NextResponse.json({error:"Bare første forsøk i dagens utfordring kan sendes inn."},{status:403});
       }
-      const recorded=await command(["eval",
-        "if redis.call('GET',KEYS[1]) ~= ARGV[1] then return 0 end redis.call('ZADD',KEYS[2],ARGV[2],ARGV[3]) redis.call('SET',KEYS[1],'submitted','EX',172800) return 1",
-        "2","william:world-quiz:daily-attempt:"+mode+":"+browserId,"william:world-quiz:"+storageMode(mode),
-        body.attemptToken,String(rankScore),JSON.stringify(entry)]);
+      const recorded = await command(["eval", saveDailyResultLua, "3",
+        "william:world-quiz:daily-attempt:" + mode + ":" + browserId, resultKey, indexKey,
+        body.attemptToken, ...args]);
       if(recorded!==1)return NextResponse.json({error:"Forsøket er allerede registrert, eller dette er en øvingsrunde."},{status:403});
     }else{
-      await command(["zadd", "william:world-quiz:" + storageMode(mode), String(rankScore), JSON.stringify(entry)]);
+      await command(["eval", saveResultLua, "2", resultKey, indexKey, ...args]);
     }
     return NextResponse.json({ entries: await readLeaders(mode) });
   } catch {

@@ -1,0 +1,27 @@
+name: Leaderboard retention
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    services:
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test with isolated Redis
+        env:
+          REDIS_TEST_CONTAINER: ${{ job.services.redis.id }}
+        run: node --experimental-strip-types --test tests/leaderboard-retention.test.mjs

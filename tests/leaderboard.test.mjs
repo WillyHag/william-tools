@@ -14,6 +14,7 @@ function load(file) {
   }).outputText;
   const exports = {};
   const resolve = name => name === "../../lib/countries" ? load("../app/lib/countries.ts")
+    : name === "../../lib/leaderboard-retention" ? load("../app/lib/leaderboard-retention.ts")
     : name === "../../lib/daily-cookie" ? load("../app/lib/daily-cookie.ts") : require(name);
   new Function("exports", "require", "process", code)(exports, resolve, {
     env: { UPSTASH_REDIS_REST_URL:"https://mock.invalid", UPSTASH_REDIS_REST_TOKEN:"synthetic" },
@@ -45,11 +46,11 @@ test("no public removal actions, controlled failures, expired attempts and Redis
   assert.equal((await send({...score,mode:"Daily-2000-01-01",total:30})).status,403);
   assert.equal(calls.length,0);
   assert.equal((await send(score)).status,200);
-  assert.deepEqual(calls.map(parts => parts[0]), ["set", "zadd", "zrevrange"]);
+  assert.deepEqual(calls.map(parts => parts[0]), ["set", "eval", "zremrangebyscore", "zrange"]);
   assert.deepEqual(calls[0].slice(2), ["1", "ex", "15", "nx"]);
   const publicList = await GET(new NextRequest("https://local.invalid/api/leaderboard?mode=World"));
   assert.deepEqual(await publicList.json(),{entries:[]});
-  assert.equal(calls[3][1], "william:world-quiz:v2:World");
+  assert.equal(calls[4][1], "william:world-quiz:leaderboard-v2:v2:World");
   server.mock.mockImplementation(() => { throw Error("private upstream details"); });
   const error = await send(score);
   assert.equal(error.status,502);
