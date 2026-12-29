@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { continents, countries, isInContinent } from "../../lib/countries";
-import { makeDailyCookie, readDailyCookie, utcDay } from "../../lib/daily-cookie";
+import { makeDailyCookie, readDailyCookie, readLegacyDailyCookie, utcDay } from "../../lib/daily-cookie";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -95,12 +95,12 @@ export async function POST(request: NextRequest) {
     const browserId=readDailyCookie(cookie, now);
     if(body.action==="daily-start"){
       if(mode!==today)return NextResponse.json({error:"Dagens utfordring har skiftet. Oppdater siden."},{status:400});
-      const id=browserId??randomUUID(),token=randomUUID();
+      const id=browserId??readLegacyDailyCookie(cookie)??randomUUID(),token=randomUUID();
       const key="william:world-quiz:daily-attempt:"+mode+":"+id;
       const eligible=await command(["set",key,token,"ex","172800","nx"])==="OK";
       const response=NextResponse.json({eligible,attemptToken:eligible?token:null});
       const dailyCookie=makeDailyCookie(id,now);
-      response.cookies.set("quiz-browser",dailyCookie.value,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",maxAge:dailyCookie.maxAge,path:"/"});
+      response.cookies.set("quiz-browser",dailyCookie.value,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",expires:dailyCookie.expires,path:"/"});
       return response;
     }
     // Score submissions have no action. Reject unsupported actions before any write.

@@ -15,6 +15,13 @@ export function makeDailyCookie(id: string, now: Date) {
   const nextMidnight = Date.parse(utcDay(now) + "T00:00:00.000Z") + 86_400_000;
   return {
     value: utcDay(now) + "." + id,
+    expires: new Date(nextMidnight),
     maxAge: Math.max(1, Math.ceil((nextMidnight - now.getTime()) / 1000)),
   };
+}
+
+ // A legacy cookie is reused only when the player explicitly starts a daily
+ // challenge, so an existing attempt is not reset during the transition.
+export function readLegacyDailyCookie(value: string | undefined): string | null {
+  return value && uuid.test(value) ? value : null;
 }

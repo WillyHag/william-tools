@@ -55,3 +55,31 @@ test("no public removal actions, controlled failures, expired attempts and Redis
   assert.equal(error.status,502);
   assert.doesNotMatch(await error.text(),/private upstream details/);
 });
+
+test("daily cookie is issued only on daily start and expires at UTC midnight", async t => {
+  const { POST, GET } = load("../app/api/leaderboard/route.ts");
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const command = JSON.parse(init.body);
+    calls.push(command);
+    return Response.json({ result: command[0] === "set" ? "OK" : [] });
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const send = body => POST(new NextRequest("https://local.invalid/api/leaderboard", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }));
+  const list = await GET(new NextRequest("https://local.invalid/api/leaderboard?mode=World"));
+  assert.equal(list.headers.get("set-cookie"), null);
+  const ordinary = await send({ name: "Synthetic", mode: "World", found: 1, total: 197, seconds: 1 });
+  assert.equal(ordinary.status, 200);
+  assert.equal(ordinary.headers.get("set-cookie"), null);
+  const daily = await send({ action: "daily-start", mode: "Daily-" + today });
+  assert.equal(daily.status, 200);
+  const cookie = daily.headers.get("set-cookie");
+  assert.match(cookie, /quiz-browser=/);
+  const expires = cookie.match(/Expires=([^;]+)/i)?.[1];
+  assert.ok(expires);
+  const midnight = Date.parse(today + "T00:00:00Z") + 86400000;
+  assert.equal(Date.parse(expires), midnight);
+  assert.ok(calls.some(command => command[0] === "set" && String(command[1]).includes("daily-attempt:")));
+});

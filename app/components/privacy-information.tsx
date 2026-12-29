@@ -1,18 +1,20 @@
-const controller = "William H. Breivik";
 export default function PrivacyInformation() {
   return <>
-    <p>Behandlingsansvarlig er {controller}. Kontakt <a href="mailto:kontakt@williamhagen.no">kontakt@williamhagen.no</a> ved spørsmål om personvern.</p>
-    <h2>Drift og sikkerhet</h2>
-    <p>Når du ber om en side, behandler driftsleverandøren Vercel tekniske opplysninger som IP-adresse, tidspunkt og forespurt adresse for å levere siden og ivareta sikkerhet og feilsøking. Dette kan omfatte forespørselslogger. Behandlingsgrunnlaget er berettiget interesse i sikker og stabil drift.</p>
-    <h2>Statistikk</h2>
-    <p>Vi bruker tilgjengelige driftsoversikter og samlet søkestatistikk fra Google Search Console for å forstå og forbedre nettstedet og verktøyene. Søketall omfatter blant annet klikk, visninger og søkeord fra Google Søk. Formålet er å forbedre innhold og funksjon. Grunnlaget for eventuell behandling av personopplysninger i driftsstatistikk er berettiget interesse. Vi bruker ingen egen analyseinformasjonskapsel eller nettleser-ID til dette. Google Analytics er ikke aktivert.</p>
-    <h2>Lagring i nettleseren</h2>
-    <p>Budsjett, årsplan og Min økonomi bruker lokal lagring for å bevare opplysninger du velger å lagre, inkludert sikkerhetskopier ved migrering og gjenoppretting. Eksempelmodus bruker øktlagring. Tema, språk og quizframgang kan lagres lokalt. Du kan slette disse opplysningene i nettleserinnstillingene. Sletting kan fjerne lagrede planer.</p>
-    <p>Dagsutfordringen bruker en teknisk informasjonskapsel for å begrense innsending til første forsøk i nettleseren det aktuelle UTC-døgnet. Den utløper ved neste døgnskifte. Ved innsending til topplisten lagres valgt navn, resultat og tidspunkt hos Upstash. Navnet og resultatet kan vises offentlig. Ikke bruk sensitiv informasjon som navn. En kortvarig, avledet verdi fra IP-adressen brukes til å begrense misbruk ved innsending.</p>
-    <p>Resultater på topplisten kan bli liggende til de slettes. Innsending er frivillig og skjer for å publisere resultatet du ber om å føre opp. Kontakt oss for spørsmål eller sletting.</p>
-    <h2>Leverandører og overføringer</h2>
-    <p>Vercel leverer nettsidene. Leverandører kan behandle tekniske opplysninger utenfor EØS. Kontakt oss for informasjon om relevante leverandører og overføringsgrunnlag.</p>
-    <h2>Rettigheter og lagringstid</h2>
-    <p>Tekniske opplysninger beholdes så lenge det er nødvendig for drift og sikkerhet, innenfor leverandørens gjeldende loggperioder. Du kan kontakte oss om innsyn, retting, sletting, begrensning eller protest der vilkårene er oppfylt. Du kan også klage til <a href="https://www.datatilsynet.no/">Datatilsynet</a>.</p>
+    <p>William H. Breivik driver nettstedet personlig og er behandlingsansvarlig. Kontakt <a href="mailto:kontakt@williamhagen.no">kontakt@williamhagen.no</a> om personvern eller sletting.</p>
+    <h2>Hva nettstedet brukes til</h2>
+    <p>Nettstedet inneholder personlig innhold, økonomiverktøy, læringsverktøy og spill. Jeg bruker tilgjengelig driftsstatistikk og samlet søkestatistikk for å forstå og forbedre innholdet og verktøyene.</p>
+    <h2>Drift og søk</h2>
+    <p>Vercel leverer nettsidene og behandler tekniske opplysninger, blant annet IP-adresse og forespørsler, for levering, sikkerhet og feilsøking. Driftsoversiktene kan vise ruter, feil og ytelse. Berettiget interesse i sikker og stabil drift og forbedring er grunnlaget for eventuell behandling av personopplysninger til disse formålene.</p>
+    <p>Google Search Console viser samlet informasjon om hvordan sider vises i Google Søk, som klikk, visninger og tilgjengelige søkeord. Vi legger ikke inn et analyseskript eller en egen analyseinformasjonskapsel for dette.</p>
+    <h2>Lagring på enheten</h2>
+    <p>Budsjett, årsplan og Min økonomi lagrer planer og sikkerhetskopier lokalt i nettleseren. Eksempelmodus bruker øktlagring. Økonomidataene sendes ikke til analyse. Du kan slette dem i nettleseren. Ta gjerne en sikkerhetskopi først.</p>
+    <p>Tema og spillspråk kan huskes lokalt. I Land for land kan du velge «Husk resultatene mine» for å lagre rekorder og øvingsstatistikk på enheten. Valget er av som standard. Du kan slå det av når som helst og slette historikken i spillinnstillingene.</p>
+    <h2>Dagens utfordring og topplisten</h2>
+    <p>Når du starter dagens utfordring, brukes en informasjonskapsel for å kjenne igjen første forsøk i nettleseren samme UTC-døgn. Den utløper ved midnatt UTC og brukes ikke til analyse. Forsøket registreres på serveren i inntil 48 timer.</p>
+    <p>Topplisten er frivillig. Ved innsending lagres valgt navn, spillmodus, resultat og tidspunkt hos Upstash og kan vises offentlig. Ikke bruk sensitive opplysninger i navnet. En kortvarig verdi avledet fra IP-adressen brukes i 15 sekunder for å begrense misbruk. Resultater kan bli liggende til de slettes. Kontakt meg for sletting.</p>
+    <h2>Leverandører</h2>
+    <p>Vercel leverer hosting og Upstash lagrer topplister og forsøksdata. Leverandører kan behandle opplysninger utenfor EØS. Kontakt meg for informasjon om leverandører og grunnlaget for eventuelle overføringer.</p>
+    <h2>Dine rettigheter</h2>
+    <p>Tekniske logger beholdes etter leverandørens gjeldende loggperioder og behovet for drift og sikkerhet. Lokal spillhistorikk beholdes til du sletter den eller nettleserens data. Historikken sendes ikke til topplisten. Du kan be om innsyn, retting, sletting eller begrensning og protestere der vilkårene er oppfylt. Du kan også klage til <a href="https://www.datatilsynet.no/">Datatilsynet</a>.</p>
   </>;
 }
