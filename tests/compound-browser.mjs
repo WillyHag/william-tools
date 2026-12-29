@@ -45,6 +45,10 @@ try {
     assert.equal(response.status(), 200);
     await p.waitForLoadState("networkidle");
     await overview();
+    const unitsFit = await calc.locator(".inputs .box > span").evaluateAll((spans) =>
+      spans.every((span) => span.clientHeight <= Math.ceil(parseFloat(getComputedStyle(span).lineHeight))),
+    );
+    assert.ok(unitsFit, "Enheten skal stå på én linje ved " + width);
     const start = await amount();
     assert.ok(Math.abs(start - 6608488.520699204) < 0.001);
     assert.match(await calc.locator(".mile").innerText(), /9 år og 8 md/);
