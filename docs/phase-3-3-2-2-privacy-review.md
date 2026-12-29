@@ -43,3 +43,15 @@ Du kan be om innsyn, retting eller sletting og utøve andre rettigheter etter pe
 ## Aktivering
 
 Hold NEXT_PUBLIC_ANALYTICS_ENABLED=false i Production og udefinert i Preview/Development. Behold samme målings-ID i Production. Verifiser strømmenes forbedrede måling, test samtykke og nettverk med syntetiske data og avklar avvik før eier eventuelt godkjenner aktivering. Ingen sammenslåing eller aktivering inngår i denne fasen.
+
+## Resultat fra isolert nettlesertest
+
+Playwright/Chromium hentet den ekte Google-taggen. Testen avskjærer samtlige innsamlingsforespørsler før levering til Google. Bare taggfilen hentes fra Google. Ingen produksjonsflagging eller virkelige brukerdata er brukt.
+
+- Ingen tagg eller innsamlingsforespørsler før samtykke eller etter avslag.
+- Første test avdekket rå URL og tittel i første forespørsel. Felles, rensede Google-tagstandarder før initialisering fjernet de syntetiske markørene fra URL, referanse og nyttelast i ny test.
+- Tilbaketrekking og ny lasting ga ingen nye innsamlingsforespørsler i det observerte tidsvinduet. Koden begrenser eksterne tilkoblinger under umiddelbar omlasting for å hindre køede forespørsler.
+- Testen observerte tre page_view-hendelser der to var forventet ved én historikkendring, og én eksplisitt CTA-hendelse. Historikkendringen utløste en ekstra automatisk sidevisning før den manuelle registreringen. Nettstrømmens forbedrede måling vises avslått i Analytics. Den isolerte testen gjenskaper ikke nødvendigvis alle kontoinnstillinger, så avviket må avklares før aktivering. Testen feiler med vilje ved duplikater.
+- Testen bruker en syntetisk side med den faktiske analyseklienten. Full integrasjon med Next.js-ruter, reelle skjemaer og GA4-rapportering er ikke verifisert.
+
+Ved kontrollert manuell verifisering brukes en separat teststrøm eller et uttrykkelig godkjent testoppsett med syntetiske data. I DevTools Network med Preserve log kontrolleres gtag/js og collect, URL, POST og Referer før valg, etter avslag, etter samtykke, ved navigasjon og etter tilbaketrekking. Kontroller antall sidevisninger og hendelser. Ikke aktiver produksjonsflagget for å teste.
