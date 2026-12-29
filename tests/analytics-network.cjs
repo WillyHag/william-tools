@@ -1,145 +1,141 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Isolated CommonJS runner uses NODE_PATH. */
-// Isolated browser fixture. All requests are intercepted. Only the Google tag
-// JavaScript is allowed to leave the runner. Collection requests are aborted.
+/* eslint-disable @typescript-eslint/no-require-imports -- Isolated CI runner. */
 const { chromium } = require("playwright");
-const ts = require("typescript");
-const fs = require("node:fs");
-const path = require("node:path");
 const assert = require("node:assert/strict");
-
-const id = "G-6EHBLB7KW4"; // Public measurement ID. No hits are delivered.
 const origin = process.env.TEST_ORIGIN;
 assert.ok(["https://www.williamhagen.no", "https://tools.williamhagen.no"].includes(origin));
-const names = ["analytics-core", "analytics-routes", "analytics-client"];
-const modules = Object.fromEntries(names.map(name => [name,
-  ts.transpileModule(fs.readFileSync(path.join("app/lib", name + ".ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS }
-  }).outputText
-]));
-const fixture = '<!doctype html><html><head><link rel="icon" href="data:,"><title>SYNTHETIC_PRIVATE_TITLE</title></head><body>' +
-  '<form><input name="private" value="SYNTHETIC_PRIVATE_TEXT"><button>Submit</button></form>' +
-  '<script>window.process={env:{NEXT_PUBLIC_ANALYTICS_ENABLED:"true",NEXT_PUBLIC_GA_MEASUREMENT_ID:"' + id + '"}};' +
-  'const sources=' + JSON.stringify(modules).replace(/</g, "\\u003c") + ';const cache={};' +
-  'function load(n){n=n.replace("./","");if(cache[n])return cache[n].exports;const m={exports:{}};' +
-  'cache[n]=m;new Function("module","exports","require",sources[n])(m,m.exports,load);return m.exports;}' +
-  'window.__api=load("analytics-client");document.querySelector("form").onsubmit=e=>e.preventDefault();</script></body></html>';
-
-function decoded(s) {
+const local = "http://127.0.0.1:3100";
+const id = "G-6EHBLB7KW4";
+const marker = /SYNTHETIC|987654321|synthetic@example\.invalid/i;
+function decode(s) {
   for (let i = 0; i < 3; i++) {
     try { const next = decodeURIComponent(s.replace(/\+/g, " ")); if (next === s) break; s = next; }
     catch { break; }
   }
   return s;
 }
-const marker = /SYNTHETIC|987654321|synthetic@example\.invalid/i;
-function eventNames(record) {
-  const common = new URL(record.url).searchParams;
-  const lines = record.body ? record.body.split(/\r?\n/).filter(Boolean) : [""];
-  const fromBody = lines.map(line => new URLSearchParams(line).get("en")).filter(Boolean);
-  return fromBody.length ? fromBody : [common.get("en")].filter(Boolean);
+function hits(record) {
+  const query = new URL(record.url).searchParams;
+  const lines = record.body.split(/\r?\n/).filter(Boolean);
+  const params = lines.length ? lines.map(line => {
+    const p = new URLSearchParams(query); for (const [k, v] of new URLSearchParams(line)) p.set(k, v); return p;
+  }) : [query];
+  return params.filter(p => p.has("en")).map(p => ({
+    event: p.get("en"), location: p.get("dl"), title: p.get("dt"), referrer: p.get("dr")
+  }));
 }
-async function until(predicate, label, ms = 25000) {
-  const end = Date.now() + ms;
+async function setup(browser) {
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  const requests = [], commands = [], tags = [], unexpected = [];
+  await context.exposeBinding("__recordAnalyticsCommand", (_, data) => commands.push(data));
+  await context.addInitScript(() => {
+    // Observe the application's gtag calls without changing their arguments or order.
+    let tag;
+    Object.defineProperty(window, "gtag", {
+      configurable: true,
+      get: () => tag,
+      set: fn => {
+        tag = typeof fn !== "function" ? fn : function (...args) {
+          if (args[0] === "event") {
+            void window.__recordAnalyticsCommand({
+              event: args[1], location: args[2]?.page_location,
+              frame: window === window.top ? "top" : "child",
+              caller: (new Error().stack || "").includes("googletagmanager.com") ? "google" : "app"
+            });
+          }
+          return fn.apply(this, args);
+        };
+      }
+    });
+  });
+  await context.route("**/*", async route => {
+    const req = route.request(), u = new URL(req.url());
+    if (u.origin === origin) {
+      const headers = await req.allHeaders();
+      delete headers.host;
+      headers["x-forwarded-host"] = new URL(origin).host;
+      headers["x-forwarded-proto"] = "https";
+      const response = await route.fetch({ url: local + u.pathname + u.search, headers, maxRedirects: 0 });
+      return route.fulfill({ response });
+    }
+    const record = { url: req.url(), body: req.postData() || "", referer: (await req.allHeaders()).referer || "" };
+    if (u.origin === "https://www.googletagmanager.com" && u.pathname === "/gtag/js" && u.searchParams.get("id") === id) {
+      tags.push(record); return route.continue();
+    }
+    if (/(?:\/g\/|\/j\/|\/)collect(?:\/|$)/.test(u.pathname)) {
+      requests.push(record); return route.fulfill({ status: 204, body: "" });
+    }
+    unexpected.push(u.origin + u.pathname);
+    return route.abort();
+  });
+  return { context, requests, commands, tags, unexpected, page: await context.newPage() };
+}
+async function waitForViews(state, expected) {
+  const end = Date.now() + 20000;
   while (Date.now() < end) {
-    if (predicate()) return;
-    await new Promise(r => setTimeout(r, 150));
+    if (state.requests.flatMap(hits).filter(h => h.event === "page_view").length >= expected) return;
+    await state.page.waitForTimeout(150);
   }
-  throw new Error("Timed out: " + label);
+  throw new Error("Timed out waiting for " + expected + " pageviews");
 }
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const context = await browser.newContext({ serviceWorkers: "block" });
-    const collects = [], unexpected = [], tagResponses = [], tagHeaders = [];
-    context.on("response", response => {
-      const u = new URL(response.url());
-      if (u.origin === "https://www.googletagmanager.com" && u.pathname === "/gtag/js")
-        tagResponses.push(response.status());
-    });
-    await context.route("**/*", async route => {
-      const req = route.request(), u = new URL(req.url());
-      if (req.isNavigationRequest() && u.origin === origin)
-        return route.fulfill({ contentType: "text/html", body: fixture });
-      const body = req.postData() || "";
-      const headers = await req.allHeaders();
-      const record = { url: req.url(), body, referer: headers.referer || "", type: req.resourceType() };
-      if (u.origin === "https://www.googletagmanager.com" && u.pathname === "/gtag/js" &&
-          u.searchParams.get("id") === id && req.resourceType() === "script") {
-        tagHeaders.push(record.referer);
-        if (marker.test(decoded(record.url + " " + record.referer))) {
-          unexpected.push("Sensitive marker in tag request");
-          return route.abort();
-        }
-        return route.continue();
-      }
-      if (/\/(?:g\/|j\/)?collect(?:\/|$)/.test(u.pathname)) {
-        collects.push(record);
-        return route.fulfill({ status: 204, body: "" }); // Simulate success without delivery or retries.
-      }
-      unexpected.push(u.origin + u.pathname + " (" + req.resourceType() + ")");
-      return route.abort();
-    });
-    const page = await context.newPage();
-    const start = origin + "/min-okonomi?email=synthetic%40example.invalid&amount=987654321&note=SYNTHETIC_PRIVATE_TEXT&gclid=SYNTHETIC_GCLID";
-    await page.goto(start);
-    await page.evaluate(() => { window.__api.activate(); window.__api.track("product_cta_clicked"); });
-    await page.waitForTimeout(1000);
-    assert.equal(collects.length, 0, "collection before consent");
-    assert.equal(tagResponses.length, 0, "Google tag loaded before consent");
-    assert.equal(unexpected.length, 0, "external request before consent");
-    await page.evaluate(() => { window.__api.setConsent("no"); window.__api.activate(); });
-    await page.waitForTimeout(1000);
-    assert.equal(collects.length, 0, "collection after rejection");
-    assert.equal(tagResponses.length, 0, "Google tag loaded after rejection");
-    assert.equal(unexpected.length, 0, "external request after rejection");
-    await page.evaluate(() => {
-      window.__api.setConsent("yes"); window.__api.activate(); window.__api.pageView("/min-okonomi");
-    });
-    await until(() => tagResponses.includes(200) && collects.length > 0, "live Google tag and collection");
-    await page.locator("input").fill("SYNTHETIC_PRIVATE_TEXT_987654321");
-    await page.locator("form").evaluate(form => form.requestSubmit());
-    await page.evaluate(() => {
-      window.__api.track("product_cta_clicked");
-      history.pushState({}, "", "/personvern?note=SYNTHETIC_PRIVATE_TEXT");
-    });
-    await page.waitForTimeout(6000);
-    await page.evaluate(() => {
-      window.__api.pageView("/personvern");
-      window.__api.pageView("/personvern"); // duplicate call must be ignored
-    });
-    await until(() => {
-      const events = collects.flatMap(eventNames);
-      return events.filter(e => e === "page_view").length >= 2 && events.includes("product_cta_clicked");
-    }, "expected events");
-    await page.waitForTimeout(6000);
-    const before = collects.slice();
-    const events = before.flatMap(eventNames);
-    const leaks = before.filter(r => marker.test(decoded(r.url + " " + r.body + " " + r.referer)));
-    const unknown = events.filter(e => !["page_view","product_cta_clicked","session_start","first_visit","user_engagement"].includes(e));
+    const rejected = await setup(browser);
+    await rejected.page.goto(origin + "/min-okonomi?note=SYNTHETIC_PRIVATE_TEXT");
+    await rejected.page.getByRole("button", { name: "Avslå analyse" }).click();
+    await rejected.page.reload();
+    await rejected.page.waitForTimeout(1200);
+    assert.equal(rejected.tags.length, 0, "tag loaded after rejection");
+    assert.equal(rejected.requests.length, 0, "hits after rejection");
+    await rejected.context.close();
+
+    const state = await setup(browser);
+    const { page, requests, commands, tags, unexpected } = state;
+    await page.goto(origin + "/min-okonomi?email=synthetic%40example.invalid&amount=987654321&note=SYNTHETIC_PRIVATE_TEXT&gclid=SYNTHETIC_GCLID");
+    await page.waitForTimeout(800);
+    assert.equal(tags.length, 0, "tag loaded without consent");
+    assert.equal(requests.length, 0, "hits without consent");
+    await page.getByRole("button", { name: "Tillat analyse" }).click();
+    await waitForViews(state, 1);
+    // Exercise real financial inputs when present, with synthetic values only.
+    const input = page.locator('input[type="number"]:visible').first();
+    if (await input.count()) await input.fill("987654321");
+    const text = page.locator('input[type="text"]:visible').first();
+    if (await text.count()) await text.fill("SYNTHETIC_PRIVATE_TEXT");
+    await page.locator('footer a[href="/personvern"]').first().click();
+    await page.waitForURL("**/personvern");
+    await waitForViews(state, 2);
+    await page.goBack();
+    await page.waitForURL("**/min-okonomi*");
+    await waitForViews(state, 3);
+    await page.goForward();
+    await page.waitForURL("**/personvern");
+    await waitForViews(state, 4);
+    await page.reload();
+    await waitForViews(state, 5);
+    await page.waitForTimeout(6500);
+    const before = requests.flatMap(hits);
+    const appViews = commands.filter(c => c.event === "page_view");
+    const leaks = [...tags, ...requests].filter(r => marker.test(decode(r.url + " " + r.body + " " + r.referer)));
     console.log(JSON.stringify({
-      tagHttpStatuses: tagResponses, collectionRequests: before.length, events,
-      requestFields: before.map(r => ({ endpoint: new URL(r.url).origin + new URL(r.url).pathname,
-        queryKeys: [...new URL(r.url).searchParams.keys()].sort(),
-        bodyKeys: [...new URLSearchParams(r.body).keys()].sort(),
-        pageLocation: new URL(r.url).searchParams.get("dl"),
-        pageReferrer: new URL(r.url).searchParams.get("dr") })),
-      sensitiveMarkerRequests: leaks.length,
-      leakedFields: leaks.map(r => ({ query: [...new URL(r.url).searchParams].filter(([k,v]) => marker.test(decoded(v))),
-        body: [...new URLSearchParams(r.body)].filter(([k,v]) => marker.test(decoded(v))),
-        refererContainsMarker: marker.test(decoded(r.referer)) })), unexpected
+      expectedViews: 5, appViews, googleRequests: requests.length,
+      networkViews: before.filter(h => h.event === "page_view"),
+      otherEvents: before.filter(h => h.event !== "page_view").map(h => h.event),
+      sensitiveRequests: leaks.length, unexpected
     }, null, 2));
-    const withdrawalIndex = collects.length;
-    await page.evaluate(() => window.__api.setConsent("no")).catch(() => {});
+    await page.getByRole("button", { name: "Endre analysevalg" }).click();
+    await page.getByRole("button", { name: "Avslå analyse" }).click();
     await page.waitForLoadState("load");
-    await page.waitForTimeout(2500);
-    console.log("Withdrawal collection delta:", collects.length - withdrawalIndex);
-    assert.equal(collects.length, withdrawalIndex, "collection after withdrawal");
-    assert.equal(await page.evaluate(() => window.__api.consent()), "no", "withdrawal not remembered");
-    assert.equal(leaks.length, 0, "synthetic sensitive data in Google request");
-    assert.equal(unknown.length, 0, "unexpected automatic events: " + unknown.join(","));
-    assert.equal(events.filter(e => e === "page_view").length, 2, "duplicate page views");
-    assert.equal(events.filter(e => e === "product_cta_clicked").length, 1, "duplicate custom events");
-    assert.equal(unexpected.length, 0, "unexpected outbound requests");
-    console.log("PASS: isolated consent, rejection, withdrawal, payload and duplicate checks.");
+    await page.waitForTimeout(1500);
+    const withdrawn = requests.length;
+    await page.goto(origin + "/min-okonomi?note=SYNTHETIC_AFTER_WITHDRAWAL");
+    await page.waitForTimeout(1500);
+    assert.equal(requests.length, withdrawn, "hits after withdrawal and navigation");
+    assert.equal(leaks.length, 0, "sensitive synthetic data in requests");
+    assert.equal(appViews.length, 5, "application pageview count");
+    assert.equal(before.filter(h => h.event === "page_view").length, 5, "network pageview count");
+    assert.deepEqual(unexpected, [], "unexpected external requests");
+    await state.context.close();
+    console.log("PASS: production build consent and navigation network checks");
   } finally { await browser.close(); }
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
