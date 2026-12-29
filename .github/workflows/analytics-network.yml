@@ -1,0 +1,26 @@
+name: Isolated Google Analytics verification
+on:
+  pull_request:
+    paths:
+      - 'app/lib/analytics-*.ts'
+      - 'tests/analytics-network.cjs'
+      - '.github/workflows/analytics-network.yml'
+permissions:
+  contents: read
+jobs:
+  network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated test dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/analytics-deps" --no-save playwright@1.55.0 typescript@5.9.3
+          "$RUNNER_TEMP/analytics-deps/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify Google requests with synthetic data
+        env:
+          TEST_ORIGIN: https://tools.williamhagen.no
+        run: NODE_PATH="$RUNNER_TEMP/analytics-deps/node_modules" node tests/analytics-network.cjs
