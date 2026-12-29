@@ -103,7 +103,6 @@ async function until(predicate, label, ms = 25000) {
       history.pushState({}, "", "/personvern?note=SYNTHETIC_PRIVATE_TEXT");
     });
     await page.waitForTimeout(6000);
-    console.log("Events before manual navigation measurement:", JSON.stringify(collects.flatMap(eventNames)));
     await page.evaluate(() => {
       window.__api.pageView("/personvern");
       window.__api.pageView("/personvern"); // duplicate call must be ignored
@@ -129,17 +128,18 @@ async function until(predicate, label, ms = 25000) {
         body: [...new URLSearchParams(r.body)].filter(([k,v]) => marker.test(decoded(v))),
         refererContainsMarker: marker.test(decoded(r.referer)) })), unexpected
     }, null, 2));
+    const withdrawalIndex = collects.length;
+    await page.evaluate(() => window.__api.setConsent("no")).catch(() => {});
+    await page.waitForLoadState("load");
+    await page.waitForTimeout(2500);
+    console.log("Withdrawal collection delta:", collects.length - withdrawalIndex);
+    assert.equal(collects.length, withdrawalIndex, "collection after withdrawal");
+    assert.equal(await page.evaluate(() => window.__api.consent()), "no", "withdrawal not remembered");
     assert.equal(leaks.length, 0, "synthetic sensitive data in Google request");
     assert.equal(unknown.length, 0, "unexpected automatic events: " + unknown.join(","));
     assert.equal(events.filter(e => e === "page_view").length, 2, "duplicate page views");
     assert.equal(events.filter(e => e === "product_cta_clicked").length, 1, "duplicate custom events");
     assert.equal(unexpected.length, 0, "unexpected outbound requests");
-    const withdrawalIndex = collects.length;
-    await page.evaluate(() => window.__api.setConsent("no")).catch(() => {});
-    await page.waitForLoadState("load");
-    await page.waitForTimeout(2500);
-    assert.equal(collects.length, withdrawalIndex, "collection after withdrawal");
-    assert.equal(await page.evaluate(() => window.__api.consent()), "no", "withdrawal not remembered");
     console.log("PASS: isolated consent, rejection, withdrawal, payload and duplicate checks.");
   } finally { await browser.close(); }
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
