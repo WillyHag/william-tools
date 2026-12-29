@@ -44,12 +44,19 @@ Rapporter kan vise sidevisninger, land, enhets- og nettleserkategorier, kilder o
 - 5 min i GA4 når aktivert. Se sidevisninger og budget_created, example_explored, quiz_started og quiz_completed. Beregn grove forholdstall med samme periode og husk at dette er hendelser, ikke personer.
 - 2–5 min i PageSpeed eller tilgjengelige feltdata. Se etter endringer i LCP, INP og CLS. Laboratorietester kan variere og gir ikke reell INP uten brukerinteraksjon.
 
-## Fase 3.3.2.1 – kontroll 29. desember 2026
+## Fase 3.3.2.1 – status 29. desember 2026
 
-- Ingen egnet personlig GA4-egenskap var synlig i den tilkoblede kontovelgeren. En eksisterende konto med en annen virksomhets eiendom ble stående urørt. Ingen ny konto, eiendom eller strøm ble opprettet. Google krever godkjenning av Analytics-vilkår og databehandlingstillegg ved ny konto. Eier må velge riktig konto og godkjenne eventuelle nye vilkår selv.
-- Ingen av de to analysevariablene var oppført i Vercel-prosjektene. De to analysevariablene ble ikke lagt til. Produksjon, preview og utvikling forblir uten aktivering. Når en egnet strøm finnes, kan samme målings-ID brukes i begge prosjekter. Hold aktiveringsflagget av til separat godkjenning.
-- Kildekoden blokkerer skriptet før samtykke og utenfor de to produksjonsvertsnavnene. Avslag lagres lokalt per domene. Tilbaketrekking stopper måling og sletter vertsavgrensede GA-kapsler. Egne hendelser og ruter er avgrenset. Google-genererte nettverksforespørsler er ennå ikke verifisert.
-- Før aktivering må eier bekrefte behandlingsansvarlig og kontaktpunkt, databehandleravtale, overføringsgrunnlag, lagringstid og fullstendig personverninformasjon. Vurder også dokumentasjon av samtykke og separat grunnlag for quizkapselen.
-- Kontrollert nettverkstest krever en isolert nettleser og et separat testoppsett med syntetiske data. Behold produksjonens vertsbegrensning uendret. Fang opp Google-taggen og alle utgående collect-forespørsler, inkludert URL, POST-kropp og referrer, og blokker levering av testhendelser til produksjonsegenskapen. Kontroller før samtykke, etter avslag, etter samtykke, ved ruteendring og etter tilbaketrekking. Bruk syntetiske markører i økonomifelt og URL-parametere. Ingen test er gjennomført mot Google her.
+- Eier opprettet en separat Analytics-konto. Egenskapen heter William Hagen, med Norge som rapporteringstidssone og NOK som valuta. Eksisterende nettstrøm Hjemmesiden peker til https://www.williamhagen.no. Samme målings-ID er klargjort for begge domener. Det ble ikke opprettet en ekstra strøm.
+- Forbedret måling og brukeroppgitte data er slått av. Google-signaler er av, annonsepersonalisering er avslått i alle regioner, og ingen Google Ads-koblinger finnes. Ingen vilkår ble godtatt i denne gjennomgangen.
+- Bruker- og hendelsesdata er satt til to måneder. Tilbakestilling ved ny brukeraktivitet er av. Google opplyser at endringer kan bruke 24 timer på å tre i kraft, og at standardrapporter med samlede data i liten grad påvirkes.
+- Ingen vilkår for kryssdomene-tilknytning er angitt i Google-taggen. Applikasjonen sender ikke User-ID. Google-taggen er konfigurert med signaler og annonsepersonalisering av.
+- Begge Vercel-prosjektene har samme NEXT_PUBLIC_GA_MEASUREMENT_ID og NEXT_PUBLIC_ANALYTICS_ENABLED=false i Production. Ingen av variablene er aktivert i Preview eller Development. Ingen utrulling ble startet.
+- Samtykke- og hendelsestestene består lokalt i begge prosjekter. Google-generert trafikk er fortsatt ikke verifisert. Lokal DNS feilet ved kontakt med Google, og isolert Chromium kunne ikke startes i testmiljøet. Ikke aktiver produksjon før en kontrollert nettverkstest er gjennomført.
 
-Kilder: [Datatilsynet](https://www.datatilsynet.no/personvern-pa-ulike-omrader/internett-og-apper/bruk-av-informasjonskapsler-og-andre-sporingsteknologier/), [Google oppsett](https://support.google.com/analytics/answer/14183469), [Google oppbevaring](https://support.google.com/analytics/answer/7667196).
+### Gjenstående kontroller
+
+1. Eier bekrefter behandlingsansvarlig og kontaktpunkt, databehandleravtale og eventuelt overføringsgrunnlag. Fullfør personvernerklæringen og vurder dokumentasjon av samtykke og quizkapselens grunnlag.
+2. Bruk en isolert nettleser med syntetiske markører og lokal testfixture som etterligner de tillatte vertsnavnene. Behold produksjonskoden og dens vertsbegrensninger uendret. Fang opp og blokker utgående collect-forespørsler før levering til GA4. Kontroller også Google-taggen, URL, POST-kropp og Referer ved avslag, samtykke, ruteendring og tilbaketrekking. Bruk syntetiske verdier i felter og URL-parametere.
+3. Først etter separat godkjenning kan aktiveringsflagget settes til true i Production og en ny produksjonsbygging vurderes.
+
+Se [Datatilsynets samtykkeveiledning](https://www.datatilsynet.no/personvern-pa-ulike-omrader/internett-og-apper/bruk-av-informasjonskapsler-og-andre-sporingsteknologier/), [Googles oppbevaringsveiledning](https://support.google.com/analytics/answer/7667196) og [Googles råd om personopplysninger](https://support.google.com/analytics/answer/6366371).
