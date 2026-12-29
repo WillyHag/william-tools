@@ -280,6 +280,8 @@ html:has(.compound dialog[open]) { overflow: hidden; }
 .compound th, .compound td { border-bottom: 1px solid var(--rule); padding: 10px 12px; }
 .compound th { text-align: left; font-weight: 400; }
 .compound thead th { background: var(--sage); position: sticky; top: 0; font-weight: 700; z-index: 1; }
+.compound thead th:first-child { left: 0; z-index: 2; }
+.compound .simple thead th { overflow-wrap: normal; }
 .compound thead th:not(:first-child) { text-align: right; }
 .compound tbody th { position: sticky; left: 0; background: var(--paper); }
 .compound .overview > .scroll { max-height: none; }

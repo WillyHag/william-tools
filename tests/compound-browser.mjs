@@ -74,6 +74,22 @@ try {
     assert.equal(await plot.locator("polyline").count(), 3);
     await btn("Tabell", calc).click();
     assert.equal(await calc.locator("tbody tr").count(), 31);
+    const readableTable = await calc.locator(".scroll").evaluate((region) => {
+      const heading = region.querySelector("thead th");
+      const left = heading.getBoundingClientRect().left;
+      region.scrollLeft = region.scrollWidth;
+      if (Math.abs(heading.getBoundingClientRect().left - left) > 1) return false;
+      const range = document.createRange();
+      for (const cell of region.querySelectorAll("thead th")) {
+        for (const word of cell.textContent.matchAll(/\S+/g)) {
+          range.setStart(cell.firstChild, word.index);
+          range.setEnd(cell.firstChild, word.index + word[0].length);
+          if (range.getClientRects().length > 1) return false;
+        }
+      }
+      return true;
+    });
+    assert.ok(readableTable, "Hele ord og synlig årskolonne ved " + width);
     await btn("Graf", calc).click();
     await calc.locator(".mile select").selectOption("-1");
     await field("goal").fill("99999999");
