@@ -31,6 +31,11 @@ try {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: "reduce" });
     const page = await context.newPage(), errors = [];
     page.on("pageerror", error => errors.push(error.message));
+    await page.goto(origin);
+    const guide = page.getByRole("link", { name: "Les om Min økonomi" });
+    await guide.waitFor();
+    const arrow = await guide.locator("svg").boundingBox();
+    assert.ok(arrow && arrow.width <= 20 && arrow.height <= 20, "Lenkepilen skal ha vanlig størrelse");
     await page.goto(origin + "/min-okonomi");
     await page.getByRole("button", { name: "Utforsk et eksempel" }).click();
     await page.getByRole("heading", { name: "Min økonomi." }).waitFor();

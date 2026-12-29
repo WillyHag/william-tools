@@ -87,14 +87,14 @@ html {
 .page-heading p { width: min(36%, 39ch); line-height: 1.65; text-wrap: balance; }
 .caption { font-size: .8125rem; color: var(--rust); }
 .catalogue li { border-bottom: var(--divider); }
-.catalogue a {
+.catalogue-entry > a:first-child {
   display: grid;
   grid-template-columns: 9% minmax(0,1fr) auto;
   align-items: center;
   gap: 3%;
   padding: clamp(20px, 2vw, 32px) 1%;
 }
-.catalogue a > svg { width: 100%; max-width: 88px; justify-self: center; }
+.catalogue-entry > a:first-child > svg { width: 100%; max-width: 88px; justify-self: center; }
 .catalogue h2 { margin-block: 2px 7px; }
 .catalogue p { max-width: 63ch; }
 .vis,.skip:not(:focus) {
@@ -269,9 +269,9 @@ button:disabled { cursor: not-allowed; }
   .page-heading { display: block; padding-block: 22px; }
   .page-heading p { width: 100%; margin-top: 14px; font-size: .94rem; }
   .library h1 { font-size: clamp(39px, 11.5vw, 54px); }
-  .catalogue a { grid-template-columns: 54px 1fr; gap: 0 14px; padding: 16px 0 10px; align-items: start; }
-  .catalogue a > svg { margin-top: 6px; }
-  .catalogue .link { grid-column: 2; }
+  .catalogue-entry > a:first-child { grid-template-columns: 54px 1fr; gap: 0 14px; padding: 16px 0 10px; align-items: start; }
+  .catalogue-entry > a:first-child > svg { margin-top: 6px; }
+  .catalogue-entry > a:first-child > .link { grid-column: 2; }
   .catalogue h2 { font-size: clamp(23px,6.4vw,31px); }
   .catalogue p { font-size: var(--small); }
 
@@ -279,7 +279,7 @@ button:disabled { cursor: not-allowed; }
 @media(max-width:370px) {
   .wrap { width: calc(100% - 30px); }
   .mast { gap: 9px; font-size: .8125rem; }
-  .catalogue a { grid-template-columns: 44px 1fr; gap: 0 10px; }
+  .catalogue-entry > a:first-child { grid-template-columns: 44px 1fr; gap: 0 10px; }
   .catalogue h2 { font-size: 22px; }
 }
 @media(prefers-reduced-motion: reduce) {
@@ -346,3 +346,10 @@ input[type="number"] {
 .module-links { margin-block: 28px; }
 .module-links h2 { font: 400 clamp(25px, 3vw, 38px)/1.2 var(--serif); letter-spacing: -.04em; }
 .module-links ul { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 8px; }
+
+@media(max-width:850px) {
+  .catalogue-guide { margin-left: 68px; }
+}
+@media(max-width:370px) {
+  .catalogue-guide { margin-left: 54px; }
+}
