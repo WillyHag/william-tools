@@ -31,7 +31,7 @@
 .game-platform h3 { font-size:25px; letter-spacing:-.035em }
 .game-platform a { color:inherit; text-underline-offset:3px }
 .game-platform :where(button,input,select) { font:inherit; color:inherit }
-.game-platform :where(button,a) { touch-action:manipulation }
+.game-platform :where(button,a) { touch-action:manipulation; transition-property:transform }
 .game-platform button { cursor:pointer }
 .game-platform button:disabled { cursor:default; opacity:.55 }
 .game-platform :where(a,button,input,select,summary):focus-visible { outline:3px solid var(--focus); outline-offset:3px }
@@ -98,7 +98,7 @@
 .gp-text-button { border:0; background:transparent; padding:0; text-decoration:underline; text-underline-offset:3px }
 .gp-note { color:var(--muted); font-size:13px }
 .gp-below-grid { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; padding:2px 0 4px }
-.gp-profile-strip { display:flex; align-items:center; gap:11px; color:var(--ink); text-decoration:none; min-height:52px }
+.game-platform .gp-profile-strip { display:flex; align-items:center; gap:11px; color:var(--ink); text-decoration:none; min-height:52px }
 .gp-profile-strip img { flex:none }
 .gp-profile-strip span { display:grid; gap:2px }
 .gp-profile-strip strong { font-size:15px }

@@ -33,6 +33,8 @@ async function ready(page, route, theme) {
   const toggle = page.getByRole("button", { name:"Bytt til mørk modus" });
   await toggle.waitFor();
   if (theme === "dark") await toggle.click();
+  await page.locator('.game-platform[data-theme="' + theme + '"]').waitFor();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 async function activeNumerix(page) {
   const start = page.getByRole("button", { name:/Start oppgaven/ });
@@ -87,7 +89,8 @@ try {
         const result = await window.axe.run(document, {
           runOnly:{ type:"tag", values:["wcag2a","wcag2aa","wcag21a","wcag21aa"] },
         });
-        return result.violations.map(v => ({ id:v.id, targets:v.nodes.map(n=>n.target) }));
+        return result.violations.map(v => ({ id:v.id, targets:v.nodes.map(n=>n.target),
+          details:v.nodes.map(n=>n.failureSummary) }));
       });
       assert.deepEqual(violations, [], "Tilgjengelighet " + name + " " + theme);
     }
