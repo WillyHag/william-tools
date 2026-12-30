@@ -11,7 +11,7 @@ import WorldMap, { type MapStatus } from "./world-map";
 import { parseStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
 import { HISTORY_SETTING, deleteHistory, readHistory, setHistoryEnabled, writeHistory } from "../lib/quiz-history";
 
-import { findAnswer, elapsedSeconds } from "./quiz-core";
+import { findAnswer, hasCountryContinuation, elapsedSeconds } from "./quiz-core";
 const labels: Record<string, string> = { "Africa": "AFRIKA", "Asia": "ASIA", "Europe": "EUROPA", "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", "Oceania": "OSEANIA" };
 type Split = { id: string; at: number };
 type PaceRound = { splits: Split[]; seconds: number };
@@ -426,7 +426,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
     if (!match) {
       if (explicit && value.trim()) setMessage("Det landet fant jeg ikke. Prøv et annet navn.");
     } else if (registered.current.has(match.id)) {
-      if (!explicit) return;
+      if (!explicit && hasCountryContinuation(activeCountries,value,match.id)) return;
       setMessage(countryName(match) + (displayLanguage === "no" ? " er allerede med!" : " is already in!"));
       setGuess("");
     } else {

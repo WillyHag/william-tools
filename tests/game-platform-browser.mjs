@@ -119,7 +119,8 @@ try {
   await play(p);
   assert.match(await p.locator(".gp-win").innerText(), /0 XP/);
   await p.getByRole("button", { name:/Neste oppgave/ }).click();
-  await start(p);
+  await p.locator(".gp-tile").first().waitFor();
+  assert.equal(await p.getByRole("button",{name:/Start oppgaven/}).count(),0);
   await p.getByRole("button", { name:"Strategitips", exact:true }).click();
   await play(p, true);
   assert.match(await p.locator(".gp-win").innerText(), /10 XP/);
@@ -136,8 +137,9 @@ try {
   await p.keyboard.up("Enter");
   assert.equal(await p.locator(".gp-win").count(),0);
   assert.equal(await p.locator('.gp-tile[aria-pressed="true"]').count(),0);
-  await p.getByRole("button",{name:/Start oppgaven/}).waitFor();
-  assert.equal(await p.locator(".gp-tile").count(),0);
+  await p.locator(".gp-tile").first().waitFor();
+  assert.equal(await p.getByRole("button",{name:/Start oppgaven/}).count(),0);
+  assert.ok(await p.locator(".gp-tile").first().evaluate(el => el === document.activeElement));
   await nav(p).getByRole("link", { name:"Min profil" }).click();
   await p.getByRole("heading",{name:"Numerix-statistikk"}).waitFor();
   assert.deepEqual(await p.locator(".gp-numerix-stats > .gp-stat-totals strong").allTextContents(),["2","1","1","0","2","10","1","1"]);

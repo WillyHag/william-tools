@@ -20,3 +20,14 @@ export function findAnswer(countries: Country[], value: string) {
 export function elapsedSeconds(now: number, startedAt: number, penalties: number) {
   return Math.max(0, Math.floor((now - startedAt) / 1000)) + penalties;
 }
+
+// Keep a shared prefix even when the longer country has also been guessed.
+// Enter explicitly commits the shorter name.
+export function hasCountryContinuation(countries: Country[], value: string, matchedId: string) {
+  const normalized=normalizeAnswer(value);
+  if (!normalized) return false;
+  return countries.some(country=>country.id !== matchedId && names(country).some(name=>{
+    const candidate=normalizeAnswer(name);
+    return candidate.length > normalized.length && candidate.startsWith(normalized);
+  }));
+}

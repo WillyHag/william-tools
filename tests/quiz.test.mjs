@@ -81,3 +81,13 @@ test("Q1: character-by-character recognition registers overlaps immediately and 
   assert.deepEqual(type("Dominican Republic"), ["Dominican Republic"]);
   assert.deepEqual(type("NorgeJapan"), ["Norway", "Japan"]);
 });
+
+test("duplikater beholdes mens et annet land kan fullføres", () => {
+  const { hasCountryContinuation }=loadTypeScript(new URL("../app/verdensquiz/quiz-core.ts",import.meta.url));
+  assert.equal(hasCountryContinuation(countries,"UK","united-kingdom"),true);
+  assert.equal(hasCountryContinuation(countries,"Guinea","guinea"),true);
+  assert.equal(hasCountryContinuation(countries,"Niger","niger"),true);
+  assert.equal(hasCountryContinuation(countries,"Nigeria","nigeria"),false);
+  assert.equal(hasCountryContinuation(countries,"Norway","norway"),false);
+  assert.equal(hasCountryContinuation(countries,"",""),false);
+});

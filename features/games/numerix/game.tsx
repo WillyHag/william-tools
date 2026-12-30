@@ -127,7 +127,14 @@ export default function Numerix({ daily }: { daily: boolean }) {
   }
   function nextPuzzle() {
     const index=choosePracticeIndex(difficulty,indices[difficulty]+1,player.seen ?? player.results.map(r => r.id));
-    setCelebrationId(null); setCopyNotice(""); focusTile(0); advance(difficulty,index,id);
+    const next=practicePuzzle(difficulty,index);
+    setCelebrationId(null); setCopyNotice(""); focusTile(0);
+    advance(difficulty,index,id);
+    if (!boards[next.id]) {
+      const interrupted=(player.active ?? []).includes(next.id) || claimNavigation(next.id);
+      putBoard(next.id,{ ...newBoard(next,player.assisted.includes(next.id)), startedAt:currentTime(), recordEligible:!interrupted });
+      begin(next.id);
+    }
   }
   async function copyResult() {
     const text="Numerix · " + (daily ? "Dagens utfordring" : "Klassisk · " + difficultyLabel(puzzle.difficulty)) +
