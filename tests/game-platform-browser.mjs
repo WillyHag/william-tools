@@ -130,6 +130,7 @@ try {
         assert.equal(await history.locator("li").innerText(),values[0] + " + " + values[1] + " = " + (values[0]+values[1]));
         await p.getByRole("button", { name:"Angre", exact:true }).click();
         assert.equal(await history.locator("li").count(),0);
+        assert.ok(await tiles.first().evaluate(el => el === document.activeElement), "Fokus etter angre ved bredde " + width);
         const focused = async locator => assert.ok(await locator.evaluate(el => el === document.activeElement), "Fokus ved bredde " + width);
         const names = ["Dele", "Gange", "Minus", "Pluss"];
         await p.getByRole("button", { name:names[0], exact:true }).focus();

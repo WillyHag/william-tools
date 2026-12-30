@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { usePlatform } from "../components/platform";
 import { difficulties, difficultyLabel, type Difficulty } from "../config/registry";
 import { bestTime, xpRules } from "../progression/progression";
@@ -38,9 +38,16 @@ export default function Numerix({ daily }: { daily: boolean }) {
   const board = boards[puzzle.id] || newBoard(puzzle, player.assisted.includes(puzzle.id));
   const boardRefs = useRef<Record<string, Board>>({});
   const area = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<number | "win" | null>(null);
   const [now, setNow] = useState(0);
   const id = puzzle.id;
 
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (target === null) return;
+    pendingFocus.current = null;
+    area.current?.querySelector<HTMLElement>(target === "win" ? ".gp-win" : '[data-tile="' + target + '"]')?.focus({ preventScroll: true });
+  }, [board, id]);
   useEffect(() => { boardRefs.current[id] = board; }, [id, board]);
   useEffect(() => {
     const resume = window.setTimeout(() => {
@@ -68,7 +75,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
   }, [id, putBoard]);
 
   function focusTile(index: number | null) {
-    if (index !== null) requestAnimationFrame(() => area.current?.querySelector<HTMLElement>('[data-tile="' + index + '"]')?.focus({ preventScroll: true }));
+    if (index !== null) pendingFocus.current = index;
   }
   function tile(index: number, time: number) {
     const next = selectTile(board, index, puzzle, time);
@@ -80,9 +87,9 @@ export default function Numerix({ daily }: { daily: boolean }) {
       finish({ id, game: "numerix", mode: daily ? "daily" : "practice", difficulty: puzzle.difficulty,
         durationMs: next.elapsed, usedHint, completedAt: new Date().toISOString() });
     }
-    putBoard(id, next);
-    if (next.status === "won") requestAnimationFrame(() => area.current?.querySelector<HTMLElement>(".gp-win")?.focus({ preventScroll: true }));
+    if (next.status === "won") pendingFocus.current = "win";
     else if (next.undo.length > board.undo.length) focusTile(board.selected);
+    putBoard(id, next);
   }
   function operator(op: Operator) {
     if (board.status !== "playing") return;
@@ -92,10 +99,10 @@ export default function Numerix({ daily }: { daily: boolean }) {
     if (board.status === "won") return;
     const restored = undoMove(board, time);
     const index = restored.slots.findIndex((v, i) => v && v.id !== board.slots[i]?.id);
-    putBoard(id, restored); focusTile(index >= 0 ? index : board.selected);
+    focusTile(index >= 0 ? index : board.selected); putBoard(id, restored);
   }
   function restart() {
-    putBoard(id, newBoard(puzzle, board.usedHint || player.assisted.includes(id))); focusTile(0);
+    focusTile(0); putBoard(id, newBoard(puzzle, board.usedHint || player.assisted.includes(id)));
   }
   function hint() {
     assist(id);
@@ -143,7 +150,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
             board.rewardXp === 0 ? "Denne oppgaven er allerede registrert." : "Oppgaven er fullført."}</p>
           <div className="gp-actions">
             {daily ? <Link href="/spill/numerix" className="gp-button" prefetch={false}>Øv videre →</Link> :
-              <button className="gp-button" onClick={() => { advance(difficulty); focusTile(0); }}>Neste oppgave →</button>}
+              <button className="gp-button" onClick={() => { focusTile(0); advance(difficulty); }}>Neste oppgave →</button>}
             <button className="gp-secondary" onClick={showSolution}>Se løsning</button>
             <Link href="/spill/arkade" className="gp-text-link" prefetch={false}>Til Arkade</Link>
           </div>
