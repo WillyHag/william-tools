@@ -6,7 +6,7 @@ export type Snapshot = { slots: (Tile | null)[]; calculation: Calculation };
 export type Board = {
   slots: (Tile | null)[]; selected: number | null; operator: Operator | null;
   undo: Snapshot[]; status: "playing" | "won" | "stuck"; message: string;
-  recordEligible: boolean; rewardXp?: number; reward?: Reward; elapsed: number; startedAt: number | null; usedHint: boolean; solutionShown: boolean; hintLevel: number;
+  recordEligible: boolean; strategyUsed?: boolean; rewardXp?: number; reward?: Reward; elapsed: number; startedAt: number | null; usedHint: boolean; solutionShown: boolean; hintLevel: number;
 };
 export function newBoard(p: Puzzle, usedHint = false): Board {
   return { slots: tiles(p.numbers), selected: null, operator: null, undo: [], status: "playing",

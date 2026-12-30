@@ -1,4 +1,5 @@
 import type { Difficulty } from "../config/registry";
+import { eligible } from "./performance";
 import type { GameCompletion, Player } from "../types";
 
 export const xpRules: Record<Difficulty, number> = { easy: 10, medium: 20, hard: 35, expert: 50 };
@@ -22,7 +23,7 @@ export function markSeen(p: Player, id: string): Player {
 }
 export function complete(p: Player, result: GameCompletion): Player {
   if (p.results.some(r => r.id === result.id)) return p;
-  const usedHint = result.usedHint || p.assisted.includes(result.id);
+  const usedHint = result.usedHint || !!result.solutionRevealed || p.assisted.includes(result.id) || !!p.revealed?.includes(result.id);
   const xp = usedHint ? 0 : xpRules[result.difficulty];
   return { ...p, active:(p.active ?? []).filter(id => id !== result.id), results: [...p.results, { ...result, usedHint, solutionRevealed:p.revealed?.includes(result.id) || result.solutionRevealed || undefined, xp }] };
 }
@@ -37,7 +38,7 @@ export function numerixStats(p: Player) {
 }
 export function bestTime(p: Player, difficulty: Difficulty): number | null {
   const times = p.results.filter(r => r.game === "numerix" && r.mode === "practice" &&
-    r.difficulty === difficulty && !r.usedHint && r.recordEligible !== false).map(r => r.durationMs);
+    r.difficulty === difficulty && eligible(r)).map(r => r.durationMs);
   return times.length ? Math.min(...times) : null;
 }
 

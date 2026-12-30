@@ -12,7 +12,7 @@ export function parsePlayer(raw: string): Player | null {
     if (!p || typeof p !== "object") return null;
     const v = p as Player;
     if (v.version !== 1 || typeof v.name !== "string" || v.name.length > 40 ||
-      !avatars.includes(v.avatar) || !Array.isArray(v.assisted) || v.assisted.length > 10000 ||
+      (![undefined,true,false].includes(v.hideTimer)) || !avatars.includes(v.avatar) || !Array.isArray(v.assisted) || v.assisted.length > 10000 ||
       !v.assisted.every(validId) || (v.active !== undefined && (!Array.isArray(v.active) || v.active.length > 10000 || !v.active.every(validId))) || (v.seen !== undefined && (!Array.isArray(v.seen) || v.seen.length > 512 || !v.seen.every(validId))) ||
       (v.revealed !== undefined && (!Array.isArray(v.revealed) || v.revealed.length > 10000 || !v.revealed.every(id => validId(id) && v.assisted.includes(id)))) ||
       !Array.isArray(v.results) || v.results.length > 10000) return null;
@@ -20,14 +20,14 @@ export function parsePlayer(raw: string): Player | null {
     for (const r of v.results) {
       if (!r || !validId(r.id) || ids.has(r.id) || r.game !== "numerix" ||
         !["daily", "practice"].includes(r.mode) || !Object.hasOwn(xpRules, r.difficulty) ||
-        typeof r.usedHint !== "boolean" || (r.recordEligible !== undefined && typeof r.recordEligible !== "boolean") || (r.solutionRevealed !== undefined && (r.solutionRevealed !== true || !r.usedHint)) ||
+        typeof r.usedHint !== "boolean" || (r.strategyUsed !== undefined && typeof r.strategyUsed !== "boolean") || (r.recordEligible !== undefined && typeof r.recordEligible !== "boolean") || (r.solutionRevealed !== undefined && (r.solutionRevealed !== true || !r.usedHint)) ||
         !Number.isFinite(r.durationMs) || r.durationMs < 0 ||
         typeof r.completedAt !== "string" || !/^\d{4}-\d\d-\d\dT/.test(r.completedAt) ||
         !Number.isFinite(Date.parse(r.completedAt)) || r.xp !== (r.usedHint ? 0 : xpRules[r.difficulty])) return null;
       ids.add(r.id);
     }
     return { version: 1, name: v.name, avatar: v.avatar, results: v.results, assisted: v.assisted,
-      seen:v.seen ?? [], revealed:v.revealed ?? [], active:v.active ?? [] };
+      hideTimer:v.hideTimer, seen:v.seen ?? [], revealed:v.revealed ?? [], active:v.active ?? [] };
   } catch { return null; }
 }
 export function loadPlayer(store: Store): { enabled: boolean; player: Player; warning: string } {
@@ -41,11 +41,12 @@ export function loadPlayer(store: Store): { enabled: boolean; player: Player; wa
   } catch { return { enabled: false, player: freshPlayer(), warning: "Lokal lagring er utilgjengelig. Fremdriften beholdes i økten." }; }
 }
 export function savePlayer(store: Store, player: Player): boolean {
-  try { store.setItem(STORAGE_KEY, JSON.stringify(player)); return true; } catch { return false; }
+  try { if (player.results.length > 10000 || player.assisted.length > 10000 || (player.active?.length ?? 0) > 10000) return false; store.setItem(STORAGE_KEY, JSON.stringify(player)); return true; } catch { return false; }
 }
 export function enableStorage(store: Store, player: Player): boolean {
   try {
     // Never overwrite an unreadable or previously saved profile without explicit deletion.
+    if (player.results.length > 10000 || player.assisted.length > 10000 || (player.active?.length ?? 0) > 10000) return false;
     const old = store.getItem(STORAGE_KEY);
     if (old !== null) return false;
     store.setItem(STORAGE_KEY, JSON.stringify(player));

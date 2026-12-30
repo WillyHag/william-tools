@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { usePlatform } from "../components/platform";
 import { difficulties, difficultyLabel, type Difficulty } from "../config/registry";
+import { eligible, formatTime, streaks } from "../progression/performance";
 import { bestTime, xpRules } from "../progression/progression";
 import { activePracticeIndex, catalogueSize, choosePracticeIndex, dailyPuzzle, practicePuzzle, otherSolutions, readableSteps, solvePuzzle, operators, type Operator } from "./engine";
 import { hintFor } from "./hints";
@@ -86,7 +87,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
       const usedHint = next.usedHint || player.assisted.includes(id);
       next.rewardXp = duplicate || usedHint ? 0 : xpRules[puzzle.difficulty];
       const result = { id, game: "numerix" as const, mode: daily ? "daily" as const : "practice" as const, difficulty: puzzle.difficulty,
-        durationMs: next.elapsed, usedHint, recordEligible:next.recordEligible, completedAt: new Date().toISOString() };
+        durationMs: next.elapsed, usedHint, strategyUsed:next.strategyUsed === true, recordEligible:next.recordEligible, completedAt: new Date().toISOString() };
       next.reward=rewardFor(player,session,result,next.rewardXp);
       finish(result);
     }
@@ -111,7 +112,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
   function hint() {
     const hintLevel=Math.min(3,board.hintLevel+1);
     if (hintLevel > 1) assist(id);
-    putBoard(id, { ...board, usedHint:board.usedHint || hintLevel > 1, hintLevel,
+    putBoard(id, { ...board, strategyUsed:board.strategyUsed || hintLevel === 1, usedHint:board.usedHint || hintLevel > 1, hintLevel,
       message:hintFor(board.slots,puzzle.target,hintLevel,board.undo,board.selected) });
   }
   function showSolution() {
@@ -146,6 +147,9 @@ export default function Numerix({ daily }: { daily: boolean }) {
     }
   }
   const best = bestTime(player, puzzle.difficulty);
+  const sessionRows=session.filter(r=>r.game === "numerix");
+  const currentStreak=streaks(sessionRows).current;
+  const sessionXp=sessionRows.reduce((n,r)=>n+r.xp,0);
   return <section className="gp-section">
     <div className="gp-heading"><div><p className="gp-eyebrow">{daily ? "Dagens utfordring" : "Klassisk modus"}</p>
       <h1>Numerix</h1><p>Bruk alle fire tallene én gang for å treffe måltallet.</p></div>
@@ -156,6 +160,14 @@ export default function Numerix({ daily }: { daily: boolean }) {
       <p className="gp-note">{descriptions[difficulty]}</p></fieldset>}
     <div className="gp-game-grid">
       <div ref={area} className="gp-board" onKeyDown={keys} tabIndex={-1} aria-label="Numerix spillflate">
+        <div className="gp-play-stats" aria-label="Spillstatistikk">
+          <div><span>Tid</span><strong>{player.hideTimer ? "Skjult" : formatTime(board.startedAt === null ? board.elapsed : elapsed(board,Math.max(now,board.startedAt)))}</strong></div>
+          <div><span>Rekord</span><strong>{daily ? "Klassisk" : best === null ? "–" : formatTime(best)}</strong></div>
+          <div><span>På rad</span><strong>{currentStreak}</strong></div>
+          <div><span>Økt-XP</span><strong>+{sessionXp}</strong></div>
+          <button type="button" className="gp-text-button" aria-pressed={!!player.hideTimer}
+            onClick={()=>platform.setPlayer(p=>({...p,hideTimer:!p.hideTimer}))}>{player.hideTimer ? "Vis tid" : "Skjul tid"}</button>
+        </div>
         <div className={"gp-target " + (board.status === "won" ? "won" : "")}>
           <span>Måltall</span><strong>{puzzle.target}</strong><span>{board.status === "won" ? "✓ Truffet" : "Numerix"}</span>
         </div>
@@ -165,6 +177,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
             {daily ? <Link href="/spill/numerix" className="gp-button" prefetch={false}>Spill klassisk →</Link> :
               <button className="gp-button" onClick={nextPuzzle}>Neste oppgave →</button>}
             <button className="gp-secondary" onClick={showSolution}>Se løsning</button>
+            <Link href="/spill/min-profil#numerix-statistikk" className="gp-text-link" prefetch={false}>Se statistikk</Link>
             <button className="gp-text-button" onClick={() => void copyResult()}>Kopier resultat</button>
             <Link href="/spill/arkade" className="gp-text-link" prefetch={false}>Til Arkade</Link>
           </div>
@@ -198,10 +211,10 @@ export default function Numerix({ daily }: { daily: boolean }) {
         <p className="gp-feedback" role="status" key={board.message}>{board.message}</p>
       </div>
       <aside className="gp-panel gp-game-side">
-        <h2>Oppgaven</h2><p>Tid {clock(board.startedAt === null ? board.elapsed : elapsed(board, Math.max(now, board.startedAt)))}</p>
+        <h2>Oppgaven</h2>
         <p>{difficultyLabel(puzzle.difficulty)} · {xpRules[puzzle.difficulty]} XP uten konkrete hint</p>
-        {session.length > 0 && <p className="gp-note">Denne økten · {session.filter(r => !r.usedHint).length} løst uten konkrete hint · {session.reduce((n,r) => n+r.xp,0)} XP</p>}
-        {best !== null && <p>Beste tid i klassisk {clock(best)}</p>}
+        {session.length > 0 && <p className="gp-note">Denne økten · {sessionRows.filter(eligible).length} løst uten konkrete hint · {sessionXp} XP</p>}
+        {best !== null && <p>Beste tid i klassisk {formatTime(best)}</p>}
         <section className="gp-calculations" aria-label="Utregning" aria-live="polite">
           <h2>Utregning</h2>
           {board.undo.length ? <ol>{board.undo.map(({ calculation: c }, index) =>
