@@ -60,13 +60,13 @@ Målingen sammenligner samme lokale produksjonsbygg med utgangspunktet for PR #6
 
 | Rute | Skript før | Skript etter | Endring |
 | --- | ---: | ---: | ---: |
-| /spill | 183 653 | 184 604 | +951 |
+| /spill | 183 653 | 184 603 | +950 |
 | /spill/arkade | 183 653 | 184 605 | +952 |
 | /spill/numerix | 210 836 | 211 148 | +312 |
 | /spill/min-profil | 188 491 | 188 658 | +167 |
 | / | 176 722 | 176 631 | −91 |
 
-Spillrutenes stilark økte fra 13 437 til 13 959 gzip-byte. Forskjellen på forsiden kan skyldes komprimering av byggeskript. Ingen spillstil eller nye skrifter er lagt til på forsiden.
+Spillrutenes stilark økte fra 13 437 til 13 988 gzip-byte. Forskjellen på forsiden kan skyldes komprimering av byggeskript. Ingen spillstil eller nye skrifter er lagt til på forsiden.
 
 Spillomslagene var 3 050 rå byte samlet i utgangspunktet. De godkjente omslagene bruker 4 546 byte SVG og 137 474 byte WebP. Den nye, statiske maskoten bruker 57 428 byte på I dag. Landings-, øre- og feiringssekvensene bruker henholdsvis 71 578, 165 456 og 372 652 byte og hentes ved bruk. Kartillustrasjonen er komprimert fra prototypens store SVG. Lokale skrifter gjenbrukes. Ingen ny animasjonsbibliotek eller tjeneste er lagt til.
 
