@@ -343,6 +343,7 @@
 .geo-quiz .hud [role=timer] { color:var(--rust); font-family:var(--serif); font-size:26px; font-variant-numeric:lining-nums tabular-nums }
 .geo-quiz .round-summary { background:var(--good-bg); border-color:var(--line) }
 .geo-quiz .round-summary h2 { font-family:var(--serif) }
+.geo-result-mark { position:relative; display:inline-flex; margin-right:8px; color:var(--good) }
 .geo-quiz .map-panel { background:var(--water) }
 .geo-history-controls { display:grid; gap:10px; margin-top:16px }
 .geo-history-controls button { justify-self:start }

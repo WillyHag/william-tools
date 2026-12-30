@@ -9,6 +9,7 @@ import type { FormEvent } from "react";
 import { continents, countries, isInContinent } from "../lib/countries";
 import type { GeoRound, GeoObservation, GeoState } from "@/features/games/geography/history";
 import { comparableRounds, GEO_RULES } from "@/features/games/geography/history";
+import { SuccessBurst } from "@/features/games/feedback/success-burst";
 import WorldMap, { type MapStatus } from "./world-map";
 import { parseStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
 import { HISTORY_SETTING, deleteHistory, readHistory, setHistoryEnabled, writeHistory } from "../lib/quiz-history";
@@ -23,6 +24,9 @@ type LeaderboardEntry = { name: string; mode: string; found: number; total: numb
 type ActiveGeoRound = { id:string; startedAt:string; mode:"text"|"map"; scope:string; available:number;
   practice:boolean; observations:GeoObservation[]; incorrect:number; target:string|null; targetAt:number|null; paused:boolean;
   activeMs:number; activeSince:number|null; limitMs:number };
+function observe(g:ActiveGeoRound, observation:Omit<GeoObservation,"utcDate">) {
+  if(g.observations.length<1000) g.observations.push({...observation,utcDate:new Date().toISOString().slice(0,10)});
+}
 export default function WorldQuiz({ initialDaily = false, showArcadeLink = false, integrated=false, platformTheme, onRound, historyControls, previousRounds }: {
   initialDaily?: boolean; showArcadeLink?: boolean; integrated?:boolean; platformTheme?:"light"|"dark"; onRound?:(r:GeoRound)=>void; historyControls?:React.ReactNode; previousRounds?:GeoRound[];
 }) {
@@ -170,7 +174,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
       const g=geoRound.current;
       if(g && g.target!==currentMapTarget.id) {
         g.target=currentMapTarget.id;g.targetAt=performance.now();g.paused=false;
-        if(g.observations.length<1000) g.observations.push({countryId:currentMapTarget.id,kind:"presented"});
+        observe(g,{countryId:currentMapTarget.id,kind:"presented"});
       }
     }
   },[phase,currentMapTarget]);
@@ -275,8 +279,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
   }
   function skipTarget() {
     if (!currentMapTarget || phase !== "running") return;
-    if(geoRound.current && geoRound.current.observations.length<1000)
-      geoRound.current.observations.push({countryId:currentMapTarget.id,kind:"skipped"});
+    if(geoRound.current) observe(geoRound.current,{countryId:currentMapTarget.id,kind:"skipped"});
     resetCombo();
     missedTargets.current.add(currentMapTarget.id);
     setWrongCountryId(null);
@@ -477,7 +480,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
     if (now - startedAt + penalties.current*1000 >= limit * 1000) { completeRound(answers,limit); return; }
     registered.current.add(country.id);
     const g=geoRound.current;
-    if(g && g.observations.length<1000) g.observations.push(isMapMode
+    if(g) observe(g,isMapMode
       ? {countryId:country.id,kind:"identified",...(!g.paused && g.targetAt!==null?{responseMs:Math.round(performance.now()-g.targetAt)}:{})}
       : {countryId:country.id,kind:isPractice?"assisted":"recalled"});
     const nextCombo = lastAnswerAt.current !== null && now - lastAnswerAt.current <= 8000 ? combo + 1 : 1;
@@ -574,7 +577,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
     resetCombo();
     if(geoRound.current) {
       geoRound.current.incorrect++;
-      if(geoRound.current.observations.length<1000) geoRound.current.observations.push({countryId:currentMapTarget.id,kind:"incorrect",selectedId:countryId});
+      observe(geoRound.current,{countryId:currentMapTarget.id,kind:"incorrect",selectedId:countryId});
     }
     missedTargets.current.add(currentMapTarget.id);
     penalties.current+=2;
@@ -656,14 +659,14 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
                 </button>
               </div>
               {confirmDelete ? <div className="mt-2" role="group" aria-label="Bekreft sletting av spillhistorikk">
-                <p className="text-xs">Slette all lagret spillhistorikk på denne enheten? Dette kan ikke angres.</p>
+                <p className="text-xs">{integrated ? "Slette de eldre quizrekordene og øvingsdataene? Detaljert geografihistorikk slettes separat. Dette kan ikke angres." : "Slette all lagret spillhistorikk på denne enheten? Dette kan ikke angres."}</p>
                 <button type="button" className="mr-3 min-h-11 text-xs underline" onClick={() => {
                   const success = deleteHistory();
                   setPaceRound(null); setConfirmDelete(false);
                   setHistoryNotice(success ? "Spillhistorikken er slettet." : "Kunne ikke slette all spillhistorikk.");
                 }}>Ja, slett spillhistorikk</button>
                 <button type="button" className="min-h-11 text-xs underline" onClick={() => setConfirmDelete(false)}>Avbryt</button>
-              </div> : <button type="button" className="min-h-11 text-xs text-muted underline" onClick={() => { setConfirmDelete(true); setHistoryNotice(""); }}>Slett lagret spillhistorikk</button>}
+              </div> : <button type="button" className="min-h-11 text-xs text-muted underline" onClick={() => { setConfirmDelete(true); setHistoryNotice(""); }}>{integrated?"Slett eldre rekorder og øvingsdata":"Slett lagret spillhistorikk"}</button>}
               <p role="status" className="text-xs text-muted">{historyNotice}</p>
             </div>
             {integrated && historyControls}
@@ -728,7 +731,9 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
           ) : (
             <div className="mx-3 grid gap-3 sm:mx-0">
               {phase === "finished" && <section role="status" className="round-summary" tabIndex={-1}>
-                <p className="text-xs uppercase tracking-widest text-rust">{displayRecord ? "Ny personlig rekord!" : answers.length===activeCountries.length ? "Alle land funnet!" : "Runden er over"}</p>
+                <p className="text-xs uppercase tracking-widest text-rust">
+                  {integrated && (displayRecord || answers.length===activeCountries.length) && <span className="geo-result-mark" aria-hidden="true">✓<SuccessBurst tier={displayRecord || selection==="World"?2:1}/></span>}
+                  {displayRecord ? "Ny personlig rekord!" : answers.length===activeCountries.length ? "Alle land funnet!" : "Runden er over"}</p>
                 <h2 className="subhead my-2">{answers.length} av {activeCountries.length} land · {percent}%</h2>
                 <p className="text-sm">Tid {formatDuration(seconds)} · Beste serie {peak} · Tidsstraff {penaltySeconds} sek · {activeCountries.length-answers.length} igjen</p>
                 {integrated && <p className="text-sm">{isPractice ? "Øvingsrunde" : percent===100 ? "Fullført runde" : remaining===0 ? "Tiden er ute" : "Avsluttet runde"} · {penaltySeconds/2} feilvalg</p>}
@@ -780,7 +785,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
         {phase==="finished" && selection==="Daily" && !isPractice && !canSubmit && <p className="mt-4 rounded-lg border border-rule p-4 text-sm">{dailyPending?"Kontrollerer om forsøket teller…":dailyStatus}</p>}
         {phase === "finished" && isPractice && <section className="mt-5 border border-ink bg-panel p-5 sm:p-7"><p className="text-xs tracking-wide text-rust">Øvingsrunde ferdig</p><h2 className="mt-2 text-2xl font-medium">{answers.length === activeCountries.length ? "Nå sitter de!" : `Du lærte ${answers.length} av ${activeCountries.length} land.`}</h2><p className="mt-1 text-sm text-muted">Ta en ny runde når du vil teste hele kartet igjen.</p></section>}
         {phase === "finished" && !isPractice && canSubmit && <section id="resultat" className="relative mt-5 overflow-hidden border border-rule bg-panel p-5 sm:p-7">
-          {percent === 100 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-44 overflow-hidden motion-reduce:hidden">{Array.from({ length: 28 }, (_, index) => <span key={index} className="motion-safe:animate-[confetti-fall_1.35s_ease-out_forwards] absolute top-0 h-2 w-1.5 rounded-sm opacity-0" style={{ left: `${(index * 37) % 97}%`, animationDelay: `${(index % 7) * 35}ms`, backgroundColor: ["#49735a", "#d7754d", "#e6b664", "#849976"][index % 4] }} />)}</div>}
+          {!integrated && percent === 100 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-44 overflow-hidden motion-reduce:hidden">{Array.from({ length: 28 }, (_, index) => <span key={index} className="motion-safe:animate-[confetti-fall_1.35s_ease-out_forwards] absolute top-0 h-2 w-1.5 rounded-sm opacity-0" style={{ left: `${(index * 37) % 97}%`, animationDelay: `${(index % 7) * 35}ms`, backgroundColor: ["#49735a", "#d7754d", "#e6b664", "#849976"][index % 4] }} />)}</div>}
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-4">
             <div><p className="text-xs tracking-wide text-rust">Global toppliste · {isMapMode ? "Finn landet på kartet · 60 sekunder" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><h2 className="subhead mt-2">Sett navnet ditt på kartet.</h2><p className="mt-1 text-xs text-muted">Frivillig deling. Bruk et kallenavn. Ved å velge «Legg til resultat» samtykker du til offentlig visning av kallenavn, spillmodus, resultat og tidspunkt i opptil 12 måneder. Bruk et kallenavn uten personopplysninger. Kontakt eieren for å trekke samtykket tilbake og få resultatet slettet tidligere.</p></div>
             <span className="tabular-nums text-3xl text-rust">{percent}%</span>

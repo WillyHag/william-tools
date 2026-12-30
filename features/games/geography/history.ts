@@ -7,7 +7,7 @@ export type GeoMode = "text" | "map";
 export type GeoState = "complete" | "timeout" | "ended" | "abandoned";
 export type GeoObservation = {
   countryId: string; kind: "presented" | "identified" | "incorrect" | "skipped" | "recalled" | "assisted";
-  selectedId?: string; responseMs?: number;
+  utcDate: string; selectedId?: string; responseMs?: number;
 };
 export type GeoRound = {
   version: 1; rules: string; id: string; mode: GeoMode; scope: string;
@@ -33,6 +33,7 @@ export function validRound(value: unknown): value is GeoRound {
     typeof r.recordEligible!=="boolean" || typeof r.xpEligible!=="boolean" ||
     !Array.isArray(r.observations) || r.observations.length>1000) return false;
   return r.observations.every(o=>o && ids.has(o.countryId) && kinds.has(o.kind) &&
+    typeof o.utcDate==="string" && /^\d{4}-\d\d-\d\d$/.test(o.utcDate) && Number.isFinite(Date.parse(o.utcDate)) &&
     (o.selectedId===undefined || ids.has(o.selectedId)) &&
     (o.responseMs===undefined || int(o.responseMs,86400000)));
 }
