@@ -119,6 +119,19 @@ try {
       assert.equal(response.status(),200,route);
       await p.locator(".game-platform").waitFor();
       await noOverflow(p,width);
+      if (route === "/spill/numerix") {
+        const focused = async locator => assert.ok(await locator.evaluate(el => el === document.activeElement), "Fokus ved bredde " + width);
+        const names = ["Dele", "Gange", "Minus", "Pluss"];
+        await p.getByRole("button", { name:names[0], exact:true }).focus();
+        for (const name of names.slice(1)) {
+          await p.keyboard.press("ArrowLeft");
+          await focused(p.getByRole("button", { name, exact:true }));
+        }
+        await p.keyboard.press("ArrowLeft");
+        await focused(p.getByRole("button", { name:"Pluss", exact:true }));
+        await p.keyboard.press("ArrowRight");
+        await focused(p.getByRole("button", { name:"Minus", exact:true }));
+      }
     }
     if (width === 390) {
       await p.goto(origin + "/spill"); await screenshot(p,"mobil-lys-i-dag");

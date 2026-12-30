@@ -6,6 +6,7 @@ import { difficulties, difficultyLabel, type Difficulty } from "../config/regist
 import { bestTime, xpRules } from "../progression/progression";
 import { dailyPuzzle, practicePuzzle, hintMove, operators, type Operator } from "./engine";
 import { elapsed, newBoard, selectTile, undoMove, type Board } from "./board";
+import { directionalFocus, type Direction } from "./focus-navigation";
 
 const currentTime = () => Date.now();
 const symbols: Record<Operator, string> = { "+": "+", "−": "−", "×": "×", "÷": "÷" };
@@ -20,23 +21,12 @@ function clock(ms: number) {
   const s = Math.floor(ms / 1000);
   return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0");
 }
-function spatialFocus(root: HTMLElement, key: string) {
+function spatialFocus(root: HTMLElement, key: Direction) {
   const current = document.activeElement as HTMLElement | null;
   const controls = Array.from(root.querySelectorAll<HTMLElement>("[data-roam]:not(:disabled)"));
   if (!current || !controls.includes(current)) { controls[0]?.focus(); return; }
-  const a = current.getBoundingClientRect(), ax = a.x+a.width/2, ay = a.y+a.height/2;
-  const horizontal = key === "ArrowLeft" || key === "ArrowRight";
-  const sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
-  let best: HTMLElement | null = null, score = Infinity;
-  for (const el of controls) {
-    if (el === current) continue;
-    const b = el.getBoundingClientRect(), dx = b.x+b.width/2-ax, dy = b.y+b.height/2-ay;
-    const primary = (horizontal ? dx : dy)*sign, cross = Math.abs(horizontal ? dy : dx);
-    if (primary <= 2) continue;
-    const cost = primary + cross*2;
-    if (cost < score) { score = cost; best = el; }
-  }
-  best?.focus({ preventScroll: true });
+  const next = directionalFocus(controls.map(el => el.getBoundingClientRect()), controls.indexOf(current), key);
+  if (next !== null) controls[next].focus({ preventScroll: true });
 }
 export default function Numerix({ daily }: { daily: boolean }) {
   const platform = usePlatform();
@@ -133,7 +123,9 @@ export default function Numerix({ daily }: { daily: boolean }) {
   }
   function keys(e: KeyboardEvent<HTMLDivElement>) {
     if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).matches("input,textarea,select,[contenteditable]")) return;
-    if (e.key.startsWith("Arrow")) { e.preventDefault(); spatialFocus(e.currentTarget, e.key); return; }
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault(); spatialFocus(e.currentTarget, e.key as Direction); return;
+    }
     if (shortcuts[e.key]) { e.preventDefault(); operator(shortcuts[e.key]); }
     else if (e.key === "Backspace") { e.preventDefault(); undo(currentTime()); }
     else if (e.key === "Escape") { e.preventDefault(); putBoard(id, { ...board, selected: null, operator: null, message: "" }); }

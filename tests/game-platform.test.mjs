@@ -9,6 +9,7 @@ const board = require("../features/games/numerix/board.ts");
 const progress = require("../features/games/progression/progression.ts");
 const storage = require("../features/games/storage/player-storage.ts");
 const release = require("../features/games/config/release.ts");
+const { directionalFocus } = require("../features/games/numerix/focus-navigation.ts");
 const bank = JSON.parse(readFileSync(new URL("../features/games/numerix/puzzles.json", import.meta.url)));
 
 function reference(expression) {
@@ -47,6 +48,18 @@ test("deling og like brikker følger reglene", () => {
   const [a,b] = engine.tiles([4,4]);
   assert.notEqual(a.id,b.id); assert.equal(engine.combine(a,b,"+","r").value,8);
   assert.equal(engine.combine(a,a,"+","r"),null);
+});
+test("piltaster følger raden og velger nærmeste kolonne ved vertikal flytting", () => {
+  const rect = (left, top, width, height) => ({ left, right:left+width, top, bottom:top+height });
+  const controls = [0, 100, 200, 300].map(x => rect(x,0,80,44));
+  controls.push(rect(0,58,85,44), rect(95,58,120,44), rect(225,58,60,44));
+  assert.equal(directionalFocus(controls,3,"ArrowLeft"),2);
+  assert.equal(directionalFocus(controls,2,"ArrowLeft"),1);
+  assert.equal(directionalFocus(controls,1,"ArrowLeft"),0);
+  assert.equal(directionalFocus(controls,0,"ArrowLeft"),null);
+  assert.equal(directionalFocus(controls,2,"ArrowDown"),6);
+  assert.equal(directionalFocus(controls,5,"ArrowUp"),1);
+  assert.equal(directionalFocus(controls,6,"ArrowDown"),null);
 });
 test("daglig oppgave er stabil og øving er separat", () => {
   assert.deepEqual(engine.dailyPuzzle("2026-08-11"),engine.dailyPuzzle("2026-08-11"));
