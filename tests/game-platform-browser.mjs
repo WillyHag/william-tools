@@ -43,6 +43,13 @@ async function tabTo(p, locator) {
   }
   throw Error("Fant ikke kontrollen med Tab");
 }
+async function start(p) {
+  const button=p.getByRole("button",{name:/Start oppgaven/});
+  await button.waitFor();
+  assert.equal(await p.locator(".gp-tile,.gp-target").count(),0);
+  await button.click();
+  await p.locator(".gp-tile").first().waitFor();
+}
 async function play(p, keyboard = false) {
   const target = Number(await p.locator(".gp-target strong").innerText());
   const values = await p.locator(".gp-tile").allTextContents();
@@ -83,6 +90,7 @@ try {
   await p.getByRole("heading", { name:"Arkade" }).waitFor();
   await screenshot(p, "desktop-mork-arkade");
   await p.getByRole("link", { name:/Spill Numerix/ }).click();
+  await start(p);
   const initialTiles=p.locator(".gp-tile");
   await initialTiles.first().waitFor();
   const initialValues=(await initialTiles.allTextContents()).map(Number);
@@ -111,6 +119,7 @@ try {
   await play(p);
   assert.match(await p.locator(".gp-win").innerText(), /0 XP/);
   await p.getByRole("button", { name:/Neste oppgave/ }).click();
+  await start(p);
   await p.getByRole("button", { name:"Strategitips", exact:true }).click();
   await play(p, true);
   assert.match(await p.locator(".gp-win").innerText(), /10 XP/);
@@ -127,7 +136,8 @@ try {
   await p.keyboard.up("Enter");
   assert.equal(await p.locator(".gp-win").count(),0);
   assert.equal(await p.locator('.gp-tile[aria-pressed="true"]').count(),0);
-  assert.ok(await p.locator(".gp-tile").first().evaluate(el => el === document.activeElement));
+  await p.getByRole("button",{name:/Start oppgaven/}).waitFor();
+  assert.equal(await p.locator(".gp-tile").count(),0);
   await nav(p).getByRole("link", { name:"Min profil" }).click();
   await p.getByRole("heading",{name:"Numerix-statistikk"}).waitFor();
   assert.deepEqual(await p.locator(".gp-numerix-stats > .gp-stat-totals strong").allTextContents(),["2","1","1","0","2","10","1","1"]);
@@ -154,6 +164,7 @@ try {
       await p.locator(".game-platform").waitFor();
       await noOverflow(p,width);
       if (route === "/spill/numerix") {
+        await start(p);
         assert.equal(await p.getByRole("checkbox", { name:"Spill lyd" }).count(),0);
         const tiles = p.locator(".gp-tile"), values = (await tiles.allTextContents()).map(Number);
         await tiles.nth(0).click();
@@ -221,6 +232,7 @@ try {
   const touch = await browser.newContext({ viewport:{width:390,height:844}, hasTouch:true, isMobile:true });
   const m = await touch.newPage();
   await m.goto(origin + "/spill/numerix?modus=dagens");
+  await m.getByRole("button",{name:/Start oppgaven/}).tap();
   await m.locator(".gp-tile").first().tap();
   assert.equal(await m.locator('.gp-tile[aria-pressed="true"]').count(),1);
   await m.getByRole("button",{name:"Nullstill brett"}).tap();
@@ -243,10 +255,12 @@ try {
   await nav(r).getByRole("link",{name:"Arkade"}).click();
   await r.getByRole("heading",{name:"Arkade",exact:true}).waitFor();
   await r.getByRole("link",{name:/Spill Numerix/}).click();
+  await start(r);
   await r.getByRole("button",{name:"Strategitips",exact:true}).click();
   await r.getByRole("button",{name:"Nullstill brett"}).click();
   const beforeReload=await r.locator(".gp-tile").allTextContents();
   await r.reload();
+  await start(r);
   await r.getByText("Dette avbrutte forsøket kan ikke gi tidsrekord.").waitFor();
   assert.deepEqual(await r.locator(".gp-tile").allTextContents(),beforeReload);
   await play(r);

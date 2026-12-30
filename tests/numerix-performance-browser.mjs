@@ -18,6 +18,12 @@ try {
   assert.ok(await p.getByText(/Ingen kvalifiserte tider/).isVisible());
   assert.equal(await p.locator(".gp-chart svg").count(),0);
   await p.getByRole("link",{name:/Spill Numerix/}).first().click();
+  const start=p.getByRole("button",{name:/Start oppgaven/});
+  await start.waitFor();
+  assert.equal(await p.locator(".gp-tile,.gp-target").count(),0);
+  await p.waitForTimeout(400);
+  assert.ok(await p.getByText("Ikke startet").isVisible());
+  await start.click();
   await p.locator(".gp-tile").first().waitFor();
   await p.getByRole("button",{name:"Skjul tid"}).click();
   assert.equal(await p.getByRole("button",{name:"Vis tid"}).getAttribute("aria-pressed"),"true");
@@ -51,6 +57,24 @@ try {
   await p.getByRole("heading",{name:"Numerix-statistikk"}).waitFor();
   await shot("mobil-profil");
   assert.equal(await p.evaluate(()=>localStorage.getItem("game-platform:profile:v1")),null);
+  const geo=await browser.newContext();
+  await geo.addInitScript(()=>{
+    localStorage.setItem("william-quiz-history-enabled-v1","yes");
+    localStorage.setItem("william-world-quiz-best-v2-World","75");
+    localStorage.setItem("william-world-quiz-best-v2-World-count","150");
+    localStorage.setItem("william-min-okonomi-v1","syntetisk økonomi");
+  });
+  const gp=await geo.newPage();
+  await gp.goto(origin+"/spill/min-profil");
+  await gp.getByText("75 % · 150 land",{exact:true}).waitFor();
+  assert.equal(await gp.evaluate(()=>localStorage.getItem("william-min-okonomi-v1")),"syntetisk økonomi");
+  await gp.evaluate(()=>{
+    localStorage.setItem("william-quiz-history-enabled-v1","no");
+    window.dispatchEvent(new Event("william-tools-storage-change"));
+  });
+  await gp.getByText(/Aktiver «Husk resultatene mine»/).waitFor();
+  assert.equal(await gp.getByText("75 % · 150 land",{exact:true}).count(),0);
+  await geo.close();
   assert.deepEqual(errors,[]);
   await context.close();
   console.log("Godkjent statistikk, isolert demonstrasjon, filtre, tastatur og responsive flater.");

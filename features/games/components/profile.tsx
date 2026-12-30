@@ -6,6 +6,7 @@ import { achievements, avatars, levelFor, totalXp } from "../progression/progres
 import { games } from "../config/registry";
 import { formatDay, formatNumber } from "../i18n/messages";
 
+import { GeographyStatistics } from "./geography-statistics";
 import { NumerixStatistics } from "./numerix-statistics";
 
 const avatarNames = { orbit: "Bane", prism: "Prisme", wave: "Bølge", spark: "Gnist" };
@@ -33,6 +34,7 @@ export function Profile() {
       </div></fieldset>
     </div>}
     <NumerixStatistics player={player}/>
+    <GeographyStatistics/>
     <div className="gp-profile-grid">
       <article className="gp-panel"><h2>Prestasjoner</h2>
         {achievements(player).length ? <ul className="gp-list">{achievements(player).map(a => <li key={a}>{a}</li>)}</ul> :

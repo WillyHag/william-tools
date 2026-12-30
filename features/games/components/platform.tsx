@@ -19,7 +19,7 @@ type PlatformState = {
   difficulty: Difficulty; setDifficulty: (d: Difficulty) => void;
   indices: Record<Difficulty, number>; ready: boolean;
   openPractice: (d: Difficulty, choose: () => { index: number; id: string }) => void;
-  advance: (d: Difficulty, index: number, id: string, previous: string) => void;
+  advance: (d: Difficulty, index: number, previous: string) => void;
   assist: (id: string, revealed?: boolean) => void; finish: (r: GameCompletion) => void;
   session: GameResult[]; begin: (id: string) => void;
   practiceReady: Partial<Record<Difficulty, boolean>>; claimNavigation: (id: string) => boolean;
@@ -109,7 +109,7 @@ export default function GamePlatform({ children, initialDay }: { children: React
   const putBoard = useCallback((id: string, board: Board) => setBoards(prev => ({ ...prev, [id]: board })), []);
   const assist = useCallback((id: string, revealed = false) => setPlayer(p => markAssisted(p, id, revealed)), []);
   const begin = useCallback((id: string) => setPlayer(p => (p.active ?? []).includes(id) ? p :
-    { ...p, active:[...(p.active ?? []),id] }), []);
+    { ...markSeen(p,id), active:[...(p.active ?? []),id] }), []);
   const finish = useCallback((r: GameCompletion) => {
     setPlayer(p => complete(p, r));
     if (!player.results.some(x => x.id === r.id))
@@ -120,10 +120,10 @@ export default function GamePlatform({ children, initialDay }: { children: React
     opened.current.add(d);
     setPracticeReady(p=>({...p,[d]:true}));
     const next=choose();
-    setIndices(p => ({ ...p, [d]:next.index })); setPlayer(p => markSeen(p,next.id));
+    setIndices(p => ({ ...p, [d]:next.index }));
   }, []);
-  const advance = useCallback((d: Difficulty, index: number, id: string, previous: string) => {
-    setIndices(p => ({ ...p, [d]:index })); setPlayer(p => markSeen(p,id));
+  const advance = useCallback((d: Difficulty, index: number, previous: string) => {
+    setIndices(p => ({ ...p, [d]:index }));
     setBoards(p => { const rest={ ...p }; delete rest[previous]; return rest; });
   }, []);
   const value: PlatformState = { player, setPlayer, day, theme,

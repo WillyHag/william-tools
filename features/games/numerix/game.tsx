@@ -64,16 +64,20 @@ export default function Numerix({ daily }: { daily: boolean }) {
     pendingFocus.current = null;
     area.current?.querySelector<HTMLElement>(target === "win" ? ".gp-win" : '[data-tile="' + target + '"]')?.focus({ preventScroll: true });
   }, [board, id]);
-  useLayoutEffect(() => {
-    if (!ready || (!daily && !practiceReady[difficulty]) || boards[id]) return;
-    const interrupted=claimNavigation(id) || (player.active ?? []).includes(id);
-    putBoard(id,{ ...newBoard(puzzle,player.assisted.includes(id)), startedAt:currentTime(), recordEligible:!interrupted });
-    begin(id);
-  }, [ready, daily, practiceReady, difficulty, boards, id, puzzle, player.active, player.assisted, putBoard, begin, claimNavigation]);
+  const started=board.startedAt !== null || board.status === "won";
   useEffect(() => {
+    if (board.startedAt === null) return;
     const timer=window.setInterval(()=>setNow(currentTime()),250);
     return ()=>window.clearInterval(timer);
-  }, []);
+  }, [board.startedAt]);
+
+  function startPuzzle() {
+    if (started || !ready || (!daily && !practiceReady[difficulty])) return;
+    const interrupted=claimNavigation(id) || (player.active ?? []).includes(id);
+    pendingFocus.current=0;
+    putBoard(id,{ ...newBoard(puzzle,player.assisted.includes(id)), startedAt:currentTime(), recordEligible:!interrupted });
+    begin(id);
+  }
 
   function focusTile(index: number | null) {
     if (index !== null) pendingFocus.current = index;
@@ -123,7 +127,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
   }
   function nextPuzzle() {
     const index=choosePracticeIndex(difficulty,indices[difficulty]+1,player.seen ?? player.results.map(r => r.id));
-    setCelebrationId(null); setCopyNotice(""); focusTile(0); advance(difficulty,index,practicePuzzle(difficulty,index).id,id);
+    setCelebrationId(null); setCopyNotice(""); focusTile(0); advance(difficulty,index,id);
   }
   async function copyResult() {
     const text="Numerix · " + (daily ? "Dagens utfordring" : "Klassisk · " + difficultyLabel(puzzle.difficulty)) +
@@ -132,6 +136,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
     catch { setCopyNotice("Kunne ikke kopiere resultatet i denne nettleseren."); }
   }
   function keys(e: KeyboardEvent<HTMLDivElement>) {
+    if (!started) return;
     if (e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); return; }
     if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).matches("input,textarea,select,[contenteditable]")) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
@@ -161,13 +166,20 @@ export default function Numerix({ daily }: { daily: boolean }) {
     <div className="gp-game-grid">
       <div ref={area} className="gp-board" onKeyDown={keys} tabIndex={-1} aria-label="Numerix spillflate">
         <div className="gp-play-stats" aria-label="Spillstatistikk">
-          <div><span>Tid</span><strong>{player.hideTimer ? "Skjult" : formatTime(board.startedAt === null ? board.elapsed : elapsed(board,Math.max(now,board.startedAt)))}</strong></div>
+          <div><span>Tid</span><strong>{!started ? "Ikke startet" : player.hideTimer ? "Skjult" : formatTime(board.startedAt === null ? board.elapsed : elapsed(board,Math.max(now,board.startedAt)))}</strong></div>
           <div><span>Rekord</span><strong>{daily ? "Klassisk" : best === null ? "–" : formatTime(best)}</strong></div>
           <div><span>På rad</span><strong>{currentStreak}</strong></div>
           <div><span>Økt-XP</span><strong>+{sessionXp}</strong></div>
           <button type="button" className="gp-text-button" aria-pressed={!!player.hideTimer}
             onClick={()=>platform.setPlayer(p=>({...p,hideTimer:!p.hideTimer}))}>{player.hideTimer ? "Vis tid" : "Skjul tid"}</button>
         </div>
+        {!started ? <div className="gp-start-panel">
+          <span className="gp-start-art" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M20 12 52 32 20 52Z" fill="currentColor"/></svg></span>
+          <h2>Klar for Numerix?</h2>
+          <p>Tallene og målet vises når du starter. Klokken begynner samtidig.</p>
+          {(player.active ?? []).includes(id) && <p className="gp-note">Dette forsøket har vært åpnet før og kan ikke gi tidsrekord etter gjenåpning.</p>}
+          <button type="button" className="gp-button" onClick={startPuzzle} disabled={!ready || (!daily && !practiceReady[difficulty])}>Start oppgaven →</button>
+        </div> : <>
         <div className={"gp-target " + (board.status === "won" ? "won" : "")}>
           <span>Måltall</span><strong>{puzzle.target}</strong><span>{board.status === "won" ? "✓ Truffet" : "Numerix"}</span>
         </div>
@@ -209,6 +221,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
           <p id="gp-hint-policy" className="gp-note">Strategitips gir full XP. Konkrete hint og vist løsning gir 0 XP og ingen tidsrekord.</p>
         </>}
         <p className="gp-feedback" role="status" key={board.message}>{board.message}</p>
+        </>}
       </div>
       <aside className="gp-panel gp-game-side">
         <h2>Oppgaven</h2>
@@ -217,7 +230,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
         {best !== null && <p>Beste tid i klassisk {formatTime(best)}</p>}
         <section className="gp-calculations" aria-label="Utregning" aria-live="polite">
           <h2>Utregning</h2>
-          {board.undo.length ? <ol>{board.undo.map(({ calculation: c }, index) =>
+          {!started ? <p>Utregningen vises når du har startet og kombinert brikker.</p> : board.undo.length ? <ol>{board.undo.map(({ calculation: c }, index) =>
             <li key={index}>{numberLabel(c.left)} {c.operator} {numberLabel(c.right)} = <strong>{c.result}</strong></li>)}</ol> :
             <p>Regnestykkene vises her når du kombinerer brikker.</p>}
         </section>

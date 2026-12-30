@@ -267,3 +267,8 @@
 }
 .gp-chart-dots { fill:var(--accent) }
 .game-platform :where(select,input[type="range"]):focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+.gp-start-panel { display:grid; justify-items:center; text-align:center; gap:12px; padding:clamp(20px,5vw,48px) 12px; }
+.gp-start-panel p { max-width:34rem; color:var(--muted) }
+.gp-start-art { display:grid; place-items:center; width:68px; height:68px; border:2px solid var(--accent); border-radius:20px; background:var(--surface2); color:var(--accent); box-shadow:0 4px 0 var(--shadow) }
+.gp-start-art svg { width:32px; height:32px }
+.gp-geography-stats { margin:20px 0; display:grid; gap:12px }
