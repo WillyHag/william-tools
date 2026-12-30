@@ -8,5 +8,5 @@ export const brand = {
   socialImage: "/game-platform/social.png",
   description: "Daglige utfordringer og spill med tall og geografi.",
   publicBaseUrl: "https://tools.williamhagen.no/spill",
-  tokens: { identity: "modern-arcade" },
+  tokens: { identity: "nordic-editorial" },
 } as const;

@@ -6,7 +6,7 @@ export function SuccessBurst({ tier }: { tier: Reward["tier"] }) {
   return <span className={"gp-burst tier-" + tier} aria-hidden="true">
     {Array.from({length:count},(_,i)=><i key={i} style={{
       "--angle": (i*360/count) + "deg", "--distance": (35+(i%3)*13)*(tier === 3 ? 1.4 : 1) + "px",
-      "--turn": (i*37) + "deg", "--particle": ["#a888ee","#f2bd55","#ef8871","#63bfa5"][i%4]
+      "--turn": (i*37) + "deg", "--particle": ["#b78d43","#c8a05a","#b26448","#7d9575"][i%4]
     } as React.CSSProperties}/>)}
   </span>;
 }

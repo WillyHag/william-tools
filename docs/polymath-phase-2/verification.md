@@ -1,5 +1,9 @@
 # Teknisk kontroll
 
+## Fase 2.1E
+
+Nordic Editorial er kontrollert ved 320, 390, 430, 768, 1024 og 1440 px i lyst og mørkt tema. Nettlesertesten kontrollerer også redusert bevegelse og Axe-regler for WCAG 2 A/AA og 2.1 A/AA. Se [design, bilder og målinger](nordic-editorial.md). Spillmotoren og lagringsformatene er uendret.
+
 ## Fase 2.1A
 
 Katalogens 4 000 oppgaver er kontrollert med en uavhengig heltallsløser. TypeScript, ESLint, enhetstester, produksjonsbygg og lokal nettlesertest er kjørt. Nettlesertesten dekker blant annet tastatur, hint, navigasjon og seks skjermbredder. Én eksisterende Redis-test kan hoppes over når Redis ikke er konfigurert.

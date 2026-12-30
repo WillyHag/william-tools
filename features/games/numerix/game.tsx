@@ -173,12 +173,12 @@ export default function Numerix({ daily }: { daily: boolean }) {
     <div className="gp-game-grid">
       <div ref={area} className="gp-board" onKeyDown={keys} tabIndex={-1} aria-label="Numerix spillflate">
         <div className="gp-play-stats" aria-label="Spillstatistikk">
-          <div><span>Tid</span><strong>{!started ? "Ikke startet" : player.hideTimer ? "Skjult" : formatTime(board.startedAt === null ? board.elapsed : elapsed(board,Math.max(now,board.startedAt)))}</strong></div>
+          {!started && <div><span>Tid</span><strong>Ikke startet</strong></div>}
           <div><span>Rekord</span><strong>{daily ? "Klassisk" : best === null ? "–" : formatTime(best)}</strong></div>
           <div><span>På rad</span><strong>{currentStreak}</strong></div>
           <div><span>Økt-XP</span><strong>+{sessionXp}</strong></div>
-          <button type="button" className="gp-text-button" aria-pressed={!!player.hideTimer}
-            onClick={()=>platform.setPlayer(p=>({...p,hideTimer:!p.hideTimer}))}>{player.hideTimer ? "Vis tid" : "Skjul tid"}</button>
+          {!started && <button type="button" className="gp-text-button" aria-pressed={!!player.hideTimer}
+            onClick={()=>platform.setPlayer(p=>({...p,hideTimer:!p.hideTimer}))}>{player.hideTimer ? "Vis tid" : "Skjul tid"}</button>}
         </div>
         {!started ? <div className="gp-start-panel">
           <span className="gp-start-art" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M20 12 52 32 20 52Z" fill="currentColor"/></svg></span>
@@ -188,7 +188,11 @@ export default function Numerix({ daily }: { daily: boolean }) {
           <button type="button" className="gp-button" onClick={startPuzzle} disabled={!ready || (!daily && !practiceReady[difficulty])}>Start oppgaven →</button>
         </div> : <>
         <div className={"gp-target " + (board.status === "won" ? "won" : "")}>
-          <span>Måltall</span><strong>{puzzle.target}</strong><span>{board.status === "won" ? "✓ Truffet" : "Numerix"}</span>
+          <div><span>Måltall</span><strong>{puzzle.target}</strong></div>
+          <div className="gp-target-time"><span>Tid</span><b>{player.hideTimer ? "Skjult" : formatTime(board.startedAt === null ? board.elapsed : elapsed(board,Math.max(now,board.startedAt)))}</b>
+            <button type="button" className="gp-text-button" aria-pressed={!!player.hideTimer}
+              onClick={()=>platform.setPlayer(p=>({...p,hideTimer:!p.hideTimer}))}>{player.hideTimer ? "Vis tid" : "Skjul tid"}</button></div>
+          {board.status === "won" && <span>✓ Truffet</span>}
         </div>
         {board.status === "won" ? <div className="gp-win" role="status" tabIndex={-1}>
           {board.reward && <RewardPanel reward={board.reward} seed={id} durationMs={board.elapsed} assisted={board.usedHint} celebrate={celebrationId === id}/>}
@@ -230,22 +234,24 @@ export default function Numerix({ daily }: { daily: boolean }) {
         <p className="gp-feedback" role="status" key={board.message}>{board.message}</p>
         </>}
       </div>
-      <aside className="gp-panel gp-game-side">
-        <h2>Oppgaven</h2>
-        <p>{difficultyLabel(puzzle.difficulty)} · {xpRules[puzzle.difficulty]} XP uten konkrete hint</p>
-        {session.length > 0 && <p className="gp-note">Denne økten · {sessionRows.filter(eligible).length} løst uten konkrete hint · {sessionXp} XP</p>}
-        {best !== null && <p>Beste tid i klassisk {formatTime(best)}</p>}
-        <section className="gp-calculations" aria-label="Utregning" aria-live="polite">
+      <aside className="gp-game-side">
+        <section className="gp-panel gp-calculations" aria-label="Utregning" aria-live="polite">
           <h2>Utregning</h2>
           {!started ? <p>Utregningen vises når du har startet og kombinert brikker.</p> : board.undo.length ? <ol>{board.undo.map(({ calculation: c }, index) =>
             <li key={index}>{numberLabel(c.left)} {c.operator} {numberLabel(c.right)} = <strong>{c.result}</strong></li>)}</ol> :
             <p>Regnestykkene vises her når du kombinerer brikker.</p>}
         </section>
-        <details><summary>Tastatur og regler</summary>
-          <p>Piltaster flytter fokus. Enter eller mellomrom velger. +, −, *, / velger regnetegn. Backspace angrer, R starter på nytt og Escape avbryter valget.</p>
-          <p>Deling må gi et helt tall. Negative mellomresultater er tillatt. Strategitips gir full XP. Konkrete hint og løsning gir 0 XP og ingen tidsrekord.</p>
-          <p><Link href="/numerix-feiring" prefetch={false}>Se eksempler på feiringer</Link></p>
-        </details>
+        <section className="gp-panel">
+          <h2>Oppgaven</h2>
+          <p>{difficultyLabel(puzzle.difficulty)} · {xpRules[puzzle.difficulty]} XP uten konkrete hint</p>
+          {session.length > 0 && <p className="gp-note">Denne økten · {sessionRows.filter(eligible).length} løst uten konkrete hint · {sessionXp} XP</p>}
+          {best !== null && <p>Beste tid i klassisk {formatTime(best)}</p>}
+          <details><summary>Tastatur og regler</summary>
+            <p>Piltaster flytter fokus. Enter eller mellomrom velger. +, −, *, / velger regnetegn. Backspace angrer, R starter på nytt og Escape avbryter valget.</p>
+            <p>Deling må gi et helt tall. Negative mellomresultater er tillatt. Strategitips gir full XP. Konkrete hint og løsning gir 0 XP og ingen tidsrekord.</p>
+            <p><Link href="/numerix-feiring" prefetch={false}>Se eksempler på feiringer</Link></p>
+          </details>
+        </section>
       </aside>
     </div>
   </section>;

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePlatform } from "./platform";
+import { Mascot } from "./mascot";
 import { achievements, avatars, levelFor, totalXp } from "../progression/progression";
 import { games } from "../config/registry";
 import { formatDay, formatNumber } from "../i18n/messages";
@@ -25,7 +26,7 @@ export function Profile() {
       <h2>{player.name || "Ny spiller"}</h2><p>Nivå {level.level} · {formatNumber(xp)} XP</p>
       <div className="gp-progress-track"><i style={{ width: Math.min(100, (xp-level.from)/(level.to-level.from)*100) + "%" }} /></div>
       <p className="gp-note">{formatNumber(level.to-xp)} XP til neste nivå</p>
-    </div><button className="gp-secondary" onClick={() => setEditing(!editing)}>{editing ? "Lukk redigering" : "Rediger profil"}</button></div>
+    </div>{!player.results.length && <div className="gp-profile-mascot"><Mascot motion="ear" /><small>Elefanten venter på første oppgave.</small></div>}<button className="gp-secondary" onClick={() => setEditing(!editing)}>{editing ? "Lukk redigering" : "Rediger profil"}</button></div>
     {editing && <div className="gp-panel"><label htmlFor="gp-name">Visningsnavn (valgfritt)</label>
       <input id="gp-name" value={player.name} maxLength={40} onChange={e => setPlayer(p => ({ ...p, name: e.target.value }))} />
       <fieldset><legend>Velg avatar</legend><div className="gp-avatar-options">

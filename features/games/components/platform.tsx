@@ -135,12 +135,10 @@ export default function GamePlatform({ children, initialDay }: { children: React
       <a className="gp-skip" href="#innhold">Hopp til spillinnhold</a>
       <header className="gp-header"><div className="gp-header-inner">
         <Link href="/spill" prefetch={false} className="gp-brand">
-          {/* Local original symbol from the approved prototype. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={brand.logo} alt="" width="35" height="35" />{brand.shortName}
+          {brand.shortName}<b aria-hidden="true">.</b>
         </Link>
         <nav className="gp-nav" aria-label="Spillnavigasjon">
-          {nav.map(([href, label]) => <Link key={href} href={href} prefetch={false} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
+          {nav.map(([href, label]) => <Link key={href} href={href} prefetch={false} aria-current={path === href || (href === "/spill/arkade" && path.startsWith("/spill/numerix")) ? "page" : undefined}>{label}</Link>)}
         </nav>
         <div className="gp-header-tools">
           <Link href="/spill/min-profil" prefetch={false} className="gp-level" aria-label={"Nivå " + levelFor(totalXp(player)).level}>

@@ -1,6 +1,7 @@
 "use client";
 import type { Reward } from "../progression/rewards";
 import { SuccessBurst } from "./success-burst";
+import { Mascot } from "../components/mascot";
 import { LevelCelebration } from "./level-celebration";
 import { formatTime } from "../progression/performance";
 import { levelFor } from "../progression/progression";
@@ -23,6 +24,7 @@ export function RewardPanel({ reward:r, seed, durationMs, assisted = false, cele
   const progress=fraction(r.before,old.from,old.to);
   return <div className={"gp-reward tier-" + r.tier}>
     {celebrate && r.tier === 3 && <LevelCelebration from={r.levelBefore} to={r.levelAfter}/>}
+    {celebrate && r.tier === 2 && <div className="gp-reward-mascot"><Mascot motion="celebrate" automatic decorative /></div>}
     <div className="gp-reward-title"><span className="gp-reward-icon" aria-hidden="true">✓{celebrate && <SuccessBurst tier={r.tier}/>}</span>
       <h2>{successMessage(seed,r)}</h2>{r.xp > 0 && <b className="gp-xp">+{r.xp} XP</b>}</div>
     <p>{formatTime(durationMs)}

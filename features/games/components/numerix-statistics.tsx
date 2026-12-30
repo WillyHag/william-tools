@@ -5,6 +5,7 @@ import type { Player } from "../types";
 import { difficulties, difficultyLabel, type Difficulty } from "../config/registry";
 import { comparable, decimal, eligible, formatTime, improvement, numerixPerformance, performanceSummary, type Mode } from "../progression/performance";
 import { PerformanceChart } from "./performance-chart";
+import { bestTime } from "../progression/progression";
 
 export function NumerixStatistics({ player }: { player: Player }) {
   const [difficulty,setDifficulty]=useState<Difficulty>("easy");
@@ -28,6 +29,11 @@ export function NumerixStatistics({ player }: { player: Player }) {
     </div>
     <p className="gp-note">Strategitips inngår i oppgaver uten konkret hjelp. Eldre resultater kan mangle opplysning om strategitips. Rekker teller kvalifiserte fullføringer i rekkefølge og nullstilles ved konkret hjelp eller avbrudd.</p>
     <p className="gp-note">Målt tid for fullførte, uavbrutte forsøk · {stats.rows.some(r=>r.recordEligible !== false) ? formatTime(stats.measuredMs) : "Ingen målinger ennå"}</p>
+    <section className="gp-panel gp-records"><h3>Personlige rekorder</h3>
+      <ul className="gp-list">{difficulties.map(d=><li key={d}><span>{difficultyLabel(d)}</span>
+        <strong>{bestTime(player,d) === null ? "Ingen rekord" : formatTime(bestTime(player,d))}</strong></li>)}</ul>
+      <p className="gp-note">Klassisk · uten konkrete hint og avbrudd</p>
+    </section>
     <div className="gp-panel gp-performance-panel">
       <h3>Utvikling over tid</h3>
       <div className="gp-chart-filters">

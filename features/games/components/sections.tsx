@@ -1,30 +1,55 @@
 "use client";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { games, type GameDefinition } from "../config/registry";
-import { dailyId, numerixDailyId } from "../config/daily";
-import { brand } from "../config/brand";
+import { numerixDailyId } from "../config/daily";
 import { formatDay, formatNumber, t } from "../i18n/messages";
-import { levelFor, totalXp } from "../progression/progression";
+import { bestTime, levelFor, totalXp } from "../progression/progression";
+import { formatTime } from "../progression/performance";
+import { readStored, subscribeStored } from "@/app/lib/browser-store";
+import { HISTORY_SETTING, readHistory } from "@/app/lib/quiz-history";
 import { usePlatform } from "./platform";
+import { Mascot } from "./mascot";
+
+type GeoDaily = "unknown" | "played" | "complete";
+const serverGeo = (): GeoDaily => "unknown";
+function useGeoDaily(day: string): GeoDaily {
+  return useSyncExternalStore(subscribeStored, () => {
+    if (readStored(HISTORY_SETTING) !== "yes") return "unknown";
+    const key = "william-world-quiz-best-v2-Daily-" + day;
+    const score = readHistory(key), count = readHistory(key + "-count");
+    if (score !== null && Number(score) === 100) return "complete";
+    return Number(score) > 0 || Number(count) > 0 ? "played" : "unknown";
+  }, serverGeo);
+}
 
 function Art({ game }: { game: GameDefinition }) {
   return <div className={"gp-art " + game.style}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={game.artwork} alt="" width="440" height="236" />
+    <img src={game.artwork} alt="" width="600" height="258" />
   </div>;
 }
-function GameCard({ game, daily = false }: { game: GameDefinition; daily?: boolean }) {
+function GameCard({ game, daily = false, geo = "unknown" }: {
+  game: GameDefinition; daily?: boolean; geo?: GeoDaily;
+}) {
   const { player, day } = usePlatform();
-  const done = daily && player.results.some(r => r.id === (game.id === "numerix" ? numerixDailyId(day) : dailyId(game.id, day)));
+  const done = daily && (game.id === "numerix"
+    ? player.results.some(r => r.id === numerixDailyId(day))
+    : geo === "complete");
+  const best = game.id === "numerix" ? bestTime(player, "easy") : null;
   return <article className="gp-card">
     <Art game={game} />
     <div className="gp-card-body">
-      <div className="gp-card-meta"><span>{game.category}</span><span>{game.status === "external" ? "Åpnes i eget spill" : done ? "Fullført" : daily ? "Åpen" : "Klassisk"}</span></div>
+      <div className="gp-card-meta"><span>{game.category}</span>
+        {daily && <span className="gp-card-status">{done ? "Fullført" :
+          game.id === "land-for-land" && geo === "played" ? "Runde registrert" : "Klar til spill"}</span>}
+      </div>
       <h2>{game.name}</h2><p>{game.description}</p>
-      {game.status === "external" && <p className="gp-note">{daily ? "Åpner dagens utfordring i Land for land." : "Åpner det eksisterende geografispillet."} Resultater vises på spillsiden.</p>}
+      {!daily && best !== null && <p className="gp-note">Beste tid, lett · {formatTime(best)}</p>}
       <div className="gp-actions">
         <Link className="gp-button" href={daily ? game.dailyHref : game.href} prefetch={false}>
-          {game.status === "external" ? daily ? "Dagens utfordring i Land for land" : "Åpne Land for land" : done ? "Spill dagens igjen" : "Spill " + game.name} <span aria-hidden="true">→</span>
+          {game.status === "external" ? daily ? "Dagens utfordring i Land for land" : "Åpne Land for land" :
+            done ? "Spill dagens igjen" : "Spill " + game.name} <span aria-hidden="true">→</span>
         </Link>
         {!daily && <Link className="gp-text-link" href={game.dailyHref} prefetch={false}>Dagens utfordring</Link>}
       </div>
@@ -33,32 +58,42 @@ function GameCard({ game, daily = false }: { game: GameDefinition; daily?: boole
 }
 export function Today() {
   const { player, day } = usePlatform();
+  const geo = useGeoDaily(day);
   const xp = totalXp(player), level = levelFor(xp);
-  const done = player.results.some(r => r.id === numerixDailyId(day));
-  return <section className="gp-section">
-    <div className="gp-heading"><div><p className="gp-eyebrow">{formatDay(day)}</p><h1>Dagens utfordringer</h1>
-      <p>To korte spill. Velg hvor du vil begynne.</p></div>
-      <div className="gp-daily-summary" aria-live="polite">
-        <strong>{done ? "1 av 1 fullført" : "0 av 1 fullført"}</strong>
-        <span className="gp-note">Land for land følger egen fremdrift.</span>
+  const numDone = player.results.some(r => r.id === numerixDailyId(day));
+  const complete = numDone && geo === "complete";
+  const count = Number(numDone) + Number(geo !== "unknown");
+  return <section className="gp-section gp-today">
+    <div className="gp-editorial-intro">
+      <div><p className="gp-eyebrow">{formatDay(day)}</p>
+        <h1>Dagens <em>utfordringer</em></h1>
+        <p>{player.name ? "Velkommen tilbake, " + player.name + ". Velg hvor du vil begynne." :
+          "En ny dag. Velg hvor du vil begynne."}</p>
       </div>
+      <Mascot key={complete ? "fullført" : "start"} automatic={complete} />
     </div>
-    {done && <div className="gp-daily-summary"><strong>✓ Dagens Numerix er fullført.</strong>
-      <span>Du kan spille klassisk i Arkade.</span></div>}
-    <div className="gp-card-grid">{games.map(g => <GameCard key={g.id} game={g} daily />)}</div>
-    <div className="gp-below-grid"><Link href="/spill/min-profil" prefetch={false} className="gp-profile-strip">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={"/game-platform/avatar-" + player.avatar + ".svg"} alt="" width="48" height="48" />
-      <span><strong>{player.name || "Din spillerprofil"} · Nivå {level.level}</strong>
-        <i className="gp-progress-track"><b style={{width:Math.min(100,(xp-level.from)/(level.to-level.from)*100)+"%"}} /></i>
-        <small>{formatNumber(xp)} / {formatNumber(level.to)} XP</small></span><span aria-hidden="true">→</span>
-    </Link>
-    <div className="gp-section-end"><p>Vil du spille mer?</p><Link href="/spill/arkade" prefetch={false} className="gp-text-link">Utforsk Arkade →</Link></div></div>
+    {complete && <div className="gp-daily-summary"><strong>Dagens utfordringer er fullført.</strong><span>Godt spilt.</span></div>}
+    <div className="gp-section-rule"><h2>Spill i dag</h2>
+      <div className="gp-daily-meter" aria-live="polite"><i aria-hidden="true" style={{ "--progress": count * 50 + "%" } as React.CSSProperties}/>
+        <span><strong>{count} av 2 registrert</strong><small>Geografi følger valgfri historikk</small></span></div>
+    </div>
+    <div className="gp-card-grid">{games.map(g => <GameCard key={g.id} game={g} daily geo={geo} />)}</div>
+    <div className="gp-below-grid">
+      <Link href="/spill/min-profil" prefetch={false} className="gp-profile-strip">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={"/game-platform/avatar-" + player.avatar + ".svg"} alt="" width="44" height="44" />
+        <span><strong>{player.name || "Din spillerprofil"} · Nivå {level.level}</strong>
+          <i className="gp-progress-track"><b style={{width:Math.min(100,(xp-level.from)/(level.to-level.from)*100)+"%"}}/></i>
+          <small>{formatNumber(xp)} / {formatNumber(level.to)} XP</small></span>
+      </Link>
+      <div className="gp-section-end"><Link href="/spill/arkade" prefetch={false} className="gp-text-link">Utforsk Arkade →</Link></div>
+    </div>
   </section>;
 }
 export function Arcade() {
-  return <section className="gp-section"><div className="gp-heading"><div><p className="gp-eyebrow">{brand.name}</p>
-    <h1>{t.arcade}</h1><p>Velg et spill og spill klassisk så mye du vil.</p></div></div>
+  return <section className="gp-section">
+    <div className="gp-heading"><div><p className="gp-eyebrow">Spillbibliotek</p>
+      <h1>{t.arcade}</h1><p>Velg et spill og spill klassisk så mye du vil.</p></div></div>
     <div className="gp-card-grid">{games.map(g => <GameCard key={g.id} game={g} />)}</div>
   </section>;
 }
