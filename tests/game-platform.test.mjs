@@ -10,7 +10,7 @@ const progress = require("../features/games/progression/progression.ts");
 const storage = require("../features/games/storage/player-storage.ts");
 const release = require("../features/games/config/release.ts");
 const { directionalFocus } = require("../features/games/numerix/focus-navigation.ts");
-const bank = JSON.parse(readFileSync(new URL("../features/games/numerix/puzzles.json", import.meta.url)));
+const legacy = JSON.parse(readFileSync(new URL("../features/games/numerix/legacy-daily.json", import.meta.url)));
 
 function reference(expression) {
   const tokens = expression.match(/\d+|[()+−×÷]/g);
@@ -29,16 +29,14 @@ function reference(expression) {
   const value = term(); assert.equal(i, tokens.length);
   return { value, numbers: numbers.sort((a,b) => a-b) };
 }
-test("alle 96 oppgaver har uavhengig kontrollert heltallsløsning med de fire brikkene", () => {
-  for (const [difficulty, puzzles] of Object.entries(bank)) {
-    assert.equal(puzzles.length, 24, difficulty);
-    puzzles.forEach((p, i) => {
+test("tidligere dagsoppgaver beholder gyldige referanseløsninger", () => {
+    assert.equal(legacy.length, 24);
+    legacy.forEach((p, i) => {
       const result = reference(p.solution);
-      assert.equal(result.value, p.target, difficulty + ":" + i);
+      assert.equal(result.value, p.target, String(i));
       assert.deepEqual(result.numbers, [...p.numbers].sort((a,b) => a-b));
       assert.ok(engine.hintMove(engine.tiles(p.numbers), p.target));
     });
-  }
 });
 test("deling og like brikker følger reglene", () => {
   assert.equal(engine.calculate(8,4,"÷"), 2);

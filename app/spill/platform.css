@@ -108,6 +108,10 @@
 .gp-calculations { border-top:1px solid var(--line); padding-top:12px; display:grid; gap:8px }
 .gp-calculations ol { margin:0; padding-left:23px; display:grid; gap:7px; font-variant-numeric:tabular-nums }
 .gp-calculations li { overflow-wrap:anywhere }
+.gp-alternatives { border-top:1px solid currentColor; padding-top:10px; display:grid; gap:8px }
+.gp-alternatives summary { cursor:pointer; font-weight:750; min-height:36px }
+.gp-alternatives h3 { font-size:1rem; margin:8px 0 3px }
+.gp-alternatives ol { padding-left:22px; margin:0; font-variant-numeric:tabular-nums }
 .gp-game-side summary { cursor:pointer; font-weight:750; min-height:36px }
 .gp-footer { border-top:1px solid var(--line); max-width:1190px; margin:auto; padding:15px clamp(16px,4vw,52px) 24px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:13px }
 .gp-footer nav { display:flex; gap:14px; flex-wrap:wrap }

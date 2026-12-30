@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { games, type GameDefinition } from "../config/registry";
-import { dailyId } from "../config/daily";
+import { dailyId, numerixDailyId } from "../config/daily";
 import { brand } from "../config/brand";
 import { formatDay, formatNumber, t } from "../i18n/messages";
 import { levelFor, totalXp } from "../progression/progression";
@@ -15,7 +15,7 @@ function Art({ game }: { game: GameDefinition }) {
 }
 function GameCard({ game, daily = false }: { game: GameDefinition; daily?: boolean }) {
   const { player, day } = usePlatform();
-  const done = daily && player.results.some(r => r.id === dailyId(game.id, day));
+  const done = daily && player.results.some(r => r.id === (game.id === "numerix" ? numerixDailyId(day) : dailyId(game.id, day)));
   return <article className="gp-card">
     <Art game={game} />
     <div className="gp-card-body">
@@ -34,7 +34,7 @@ function GameCard({ game, daily = false }: { game: GameDefinition; daily?: boole
 export function Today() {
   const { player, day } = usePlatform();
   const xp = totalXp(player), level = levelFor(xp);
-  const done = player.results.some(r => r.id === dailyId("numerix", day));
+  const done = player.results.some(r => r.id === numerixDailyId(day));
   return <section className="gp-section">
     <div className="gp-heading"><div><p className="gp-eyebrow">{formatDay(day)}</p><h1>Dagens utfordringer</h1>
       <p>To korte spill. Velg hvor du vil begynne.</p></div>

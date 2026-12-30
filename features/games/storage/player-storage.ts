@@ -4,7 +4,8 @@ import type { Player } from "../types";
 export const STORAGE_KEY = "game-platform:profile:v1";
 export const CONSENT_KEY = "game-platform:consent:v1";
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-const validId = (v: unknown): v is string => typeof v === "string" && /^numerix:(daily:v1:\d{4}-\d\d-\d\d|practice:v1:(easy|medium|hard|expert):\d{1,3})$/.test(v);
+const validId = (v: unknown): v is string => typeof v === "string" &&
+  /^numerix:(daily:v[12]:\d{4}-\d\d-\d\d|practice:v1:(easy|medium|hard|expert):\d{1,3}|practice:v2:(easy|medium|hard|expert):\d{1,2}-\d{1,2}-\d{1,2}-\d{1,2}:\d{1,3})$/.test(v);
 export function parsePlayer(raw: string): Player | null {
   try {
     const p: unknown = JSON.parse(raw);
@@ -12,17 +13,21 @@ export function parsePlayer(raw: string): Player | null {
     const v = p as Player;
     if (v.version !== 1 || typeof v.name !== "string" || v.name.length > 40 ||
       !avatars.includes(v.avatar) || !Array.isArray(v.assisted) || v.assisted.length > 10000 ||
-      !v.assisted.every(validId) || !Array.isArray(v.results) || v.results.length > 10000) return null;
+      !v.assisted.every(validId) || (v.seen !== undefined && (!Array.isArray(v.seen) || v.seen.length > 512 || !v.seen.every(validId))) ||
+      (v.revealed !== undefined && (!Array.isArray(v.revealed) || v.revealed.length > 10000 || !v.revealed.every(id => validId(id) && v.assisted.includes(id)))) ||
+      !Array.isArray(v.results) || v.results.length > 10000) return null;
     const ids = new Set<string>();
     for (const r of v.results) {
       if (!r || !validId(r.id) || ids.has(r.id) || r.game !== "numerix" ||
         !["daily", "practice"].includes(r.mode) || !Object.hasOwn(xpRules, r.difficulty) ||
-        typeof r.usedHint !== "boolean" || !Number.isFinite(r.durationMs) || r.durationMs < 0 ||
+        typeof r.usedHint !== "boolean" || (r.solutionRevealed !== undefined && (r.solutionRevealed !== true || !r.usedHint)) ||
+        !Number.isFinite(r.durationMs) || r.durationMs < 0 ||
         typeof r.completedAt !== "string" || !/^\d{4}-\d\d-\d\dT/.test(r.completedAt) ||
         !Number.isFinite(Date.parse(r.completedAt)) || r.xp !== (r.usedHint ? 0 : xpRules[r.difficulty])) return null;
       ids.add(r.id);
     }
-    return { version: 1, name: v.name, avatar: v.avatar, results: v.results, assisted: v.assisted };
+    return { version: 1, name: v.name, avatar: v.avatar, results: v.results, assisted: v.assisted,
+      seen:v.seen ?? [], revealed:v.revealed ?? [] };
   } catch { return null; }
 }
 export function loadPlayer(store: Store): { enabled: boolean; player: Player; warning: string } {

@@ -3,7 +3,7 @@ import type { GameCompletion, Player } from "../types";
 
 export const xpRules: Record<Difficulty, number> = { easy: 10, medium: 20, hard: 35, expert: 50 };
 export const avatars = ["orbit", "prism", "wave", "spark"] as const;
-export const freshPlayer = (): Player => ({ version: 1, name: "", avatar: "orbit", results: [], assisted: [] });
+export const freshPlayer = (): Player => ({ version: 1, name: "", avatar: "orbit", results: [], assisted: [], seen: [], revealed: [] });
 export function levelFor(xp: number) {
   let level = 1;
   const threshold = (n: number) => 25 * (n - 1) * n;
@@ -11,14 +11,29 @@ export function levelFor(xp: number) {
   return { level, from: threshold(level), to: threshold(level + 1) };
 }
 export const totalXp = (p: Player) => p.results.reduce((sum, r) => sum + r.xp, 0);
-export function markAssisted(p: Player, id: string): Player {
-  return p.assisted.includes(id) ? p : { ...p, assisted: [...p.assisted, id] };
+export function markAssisted(p: Player, id: string, revealed = false): Player {
+  const assisted=p.assisted.includes(id) ? p.assisted : [...p.assisted,id];
+  const reveals=revealed && !p.revealed?.includes(id) ? [...(p.revealed ?? []),id] : p.revealed;
+  return assisted === p.assisted && reveals === p.revealed ? p : { ...p, assisted, revealed:reveals };
+}
+export function markSeen(p: Player, id: string): Player {
+  const seen=p.seen ?? [];
+  return { ...p, seen:[...seen.filter(x => x !== id),id].slice(-512) };
 }
 export function complete(p: Player, result: GameCompletion): Player {
   if (p.results.some(r => r.id === result.id)) return p;
   const usedHint = result.usedHint || p.assisted.includes(result.id);
   const xp = usedHint ? 0 : xpRules[result.difficulty];
-  return { ...p, results: [...p.results, { ...result, usedHint, xp }] };
+  return { ...p, results: [...p.results, { ...result, usedHint, solutionRevealed:p.revealed?.includes(result.id) || result.solutionRevealed || undefined, xp }] };
+}
+export function numerixStats(p: Player) {
+  const results=p.results.filter(r => r.game === "numerix"), clean=results.filter(r => !r.usedHint);
+  let streak=0;
+  for (let i=results.length-1;i>=0 && !results[i].usedHint;i--) streak++;
+  return { total:results.length, independent:clean.length, assisted:results.length-clean.length,
+    revealed:results.filter(r => r.solutionRevealed).length, streak, xp:results.reduce((n,r) => n+r.xp,0),
+    daily:results.filter(r => r.mode === "daily").length, practice:results.filter(r => r.mode === "practice").length,
+    averageMs:clean.length ? Math.round(clean.reduce((n,r) => n+r.durationMs,0)/clean.length) : null };
 }
 export function bestTime(p: Player, difficulty: Difficulty): number | null {
   const times = p.results.filter(r => r.game === "numerix" && r.mode === "practice" &&

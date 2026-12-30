@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { usePlatform } from "../components/platform";
 import { difficulties, difficultyLabel, type Difficulty } from "../config/registry";
 import { bestTime, xpRules } from "../progression/progression";
-import { dailyPuzzle, practicePuzzle, hintMove, operators, type Operator } from "./engine";
+import { choosePracticeIndex, dailyPuzzle, practicePuzzle, otherSolutions, readableSteps, solvePuzzle, operators, type Operator } from "./engine";
+import { hintFor } from "./hints";
 import { elapsed, newBoard, selectTile, undoMove, type Board } from "./board";
 import { directionalFocus, type Direction } from "./focus-navigation";
 
@@ -33,14 +34,25 @@ function spatialFocus(root: HTMLElement, key: Direction) {
 }
 export default function Numerix({ daily }: { daily: boolean }) {
   const platform = usePlatform();
-  const { day, difficulty, setDifficulty, indices, advance, boards, putBoard, player, assist, finish } = platform;
-  const puzzle = daily ? dailyPuzzle(day) : practicePuzzle(difficulty, indices[difficulty]);
+  const { day, difficulty, setDifficulty, indices, advance, openPractice, ready, boards, putBoard, player, assist, finish } = platform;
+  const puzzle = useMemo(() => daily ? dailyPuzzle(day) : practicePuzzle(difficulty, indices[difficulty]), [daily, day, difficulty, indices]);
   const board = boards[puzzle.id] || newBoard(puzzle, player.assisted.includes(puzzle.id));
   const boardRefs = useRef<Record<string, Board>>({});
   const area = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<number | "win" | null>(null);
   const [now, setNow] = useState(0);
+  const [copyNotice, setCopyNotice] = useState("");
   const id = puzzle.id;
+  const alternatives = useMemo(() => board.status === "won" ? otherSolutions(puzzle,board.slots.find(Boolean)?.shape?.key) : [],
+    [board.status, board.slots, puzzle]);
+
+  useLayoutEffect(() => {
+    if (daily || !ready) return;
+    openPractice(difficulty, () => {
+      const index=choosePracticeIndex(difficulty,0,player.seen ?? player.results.map(r => r.id));
+      return { index, id:practicePuzzle(difficulty,index).id };
+    });
+  }, [daily, ready, difficulty, openPractice, player.seen, player.results]);
 
   useLayoutEffect(() => {
     const target = pendingFocus.current;
@@ -106,15 +118,25 @@ export default function Numerix({ daily }: { daily: boolean }) {
   }
   function hint() {
     assist(id);
-    const move = hintMove(board.slots.filter((v): v is NonNullable<typeof v> => v !== null), puzzle.target);
-    const a = move && board.slots.find(t => t?.id === move.a), b = move && board.slots.find(t => t?.id === move.b);
-    putBoard(id, { ...board, usedHint: true, message: a && b && move ?
-      "Prøv " + a.value + " " + move.op + " " + b.value + "." : "Ingen vei til målet herfra. Angre et trekk eller start på nytt." });
+    const hintLevel=Math.min(3,board.hintLevel+1);
+    putBoard(id, { ...board, usedHint:true, hintLevel,
+      message:hintFor(board.slots,puzzle.target,hintLevel,board.undo,board.selected) });
   }
   function showSolution() {
-    if (board.status !== "won") assist(id);
+    if (board.status !== "won") assist(id,true);
+    const solution=solvePuzzle(puzzle);
     putBoard(id, { ...board, usedHint: board.usedHint || board.status !== "won",
-      solutionShown: true, message: "En løsning er " + puzzle.solution + " = " + puzzle.target + "." });
+      solutionShown: true, message: solution ? "En løsning er " + solution.expression + " = " + puzzle.target + "." : "Ingen løsning funnet." });
+  }
+  function nextPuzzle() {
+    const index=choosePracticeIndex(difficulty,indices[difficulty]+1,player.seen ?? player.results.map(r => r.id));
+    setCopyNotice(""); focusTile(0); advance(difficulty,index,practicePuzzle(difficulty,index).id,id);
+  }
+  async function copyResult() {
+    const text="Numerix · " + (daily ? "Dagens utfordring" : "Øving · " + difficultyLabel(puzzle.difficulty)) +
+      "\nLøst på " + clock(board.elapsed) + "\n" + (board.usedHint ? "Med hjelp" : "Uten hint") + "\n" + board.undo.length + " av 3 trekk";
+    try { await navigator.clipboard.writeText(text); setCopyNotice("Resultatet er kopiert."); }
+    catch { setCopyNotice("Kunne ikke kopiere resultatet i denne nettleseren."); }
   }
   function keys(e: KeyboardEvent<HTMLDivElement>) {
     if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).matches("input,textarea,select,[contenteditable]")) return;
@@ -125,8 +147,9 @@ export default function Numerix({ daily }: { daily: boolean }) {
     else if (e.key === "Backspace") { e.preventDefault(); undo(currentTime()); }
     else if (e.key === "Escape") { e.preventDefault(); putBoard(id, { ...board, selected: null, operator: null, message: "" }); }
     else if (e.key.toLowerCase() === "r") { e.preventDefault(); restart(); }
-    else if (e.key === "Enter" && board.status === "won" && !daily && e.target === e.currentTarget) {
-      e.preventDefault(); advance(difficulty);
+    else if (e.key === "Enter" && board.status === "won" && !daily &&
+      (e.target === e.currentTarget || e.target === area.current?.querySelector(".gp-win"))) {
+      e.preventDefault(); nextPuzzle();
     }
   }
   const best = bestTime(player, puzzle.difficulty);
@@ -150,10 +173,19 @@ export default function Numerix({ daily }: { daily: boolean }) {
             board.rewardXp === 0 ? "Denne oppgaven er allerede registrert." : "Oppgaven er fullført."}</p>
           <div className="gp-actions">
             {daily ? <Link href="/spill/numerix" className="gp-button" prefetch={false}>Øv videre →</Link> :
-              <button className="gp-button" onClick={() => { focusTile(0); advance(difficulty); }}>Neste oppgave →</button>}
+              <button className="gp-button" onClick={nextPuzzle}>Neste oppgave →</button>}
             <button className="gp-secondary" onClick={showSolution}>Se løsning</button>
+            <button className="gp-text-button" onClick={() => void copyResult()}>Kopier resultat</button>
             <Link href="/spill/arkade" className="gp-text-link" prefetch={false}>Til Arkade</Link>
           </div>
+          {copyNotice && <p role="status">{copyNotice}</p>}
+          {alternatives.length > 0 && <details className="gp-alternatives"><summary>Andre løsninger</summary>
+            <h3>Din løsning</h3><ol>{board.undo.map(({ calculation:c },i) =>
+              <li key={i}>{numberLabel(c.left)} {c.operator} {numberLabel(c.right)} = {c.result}</li>)}</ol>
+            {alternatives.map((s,i) => <div key={s.key}><h3>Alternativ {i+1}</h3><ol>
+              {readableSteps(puzzle.numbers,s).map((line,j) => <li key={j}>{line}</li>)}
+            </ol></div>)}
+          </details>}
         </div> : <>
           <p className="gp-board-instruction">{board.selected === null ? "Velg en tallbrikke." :
             board.operator === null ? "Velg et regnetegn." : "Velg neste tall."}</p>
@@ -167,9 +199,10 @@ export default function Numerix({ daily }: { daily: boolean }) {
           <div className="gp-actions">
             <button data-roam className="gp-secondary" onClick={() => undo(currentTime())} disabled={!board.undo.length}>Angre</button>
             <button data-roam className="gp-secondary" onClick={restart}>Start på nytt</button>
-            <button data-roam className="gp-secondary" onClick={hint}>Hint</button>
-            <button data-roam className="gp-text-button" onClick={showSolution}>Se løsning</button>
+            <button data-roam className="gp-secondary" onClick={hint} aria-describedby="gp-hint-policy">Hint</button>
+            <button data-roam className="gp-text-button" onClick={showSolution} aria-describedby="gp-hint-policy">Se løsning</button>
           </div>
+          <p id="gp-hint-policy" className="gp-note">Hint eller vist løsning gir 0 XP og ingen tidsrekord.</p>
         </>}
         <p className="gp-feedback" role="status">{board.message}</p>
       </div>

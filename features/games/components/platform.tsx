@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { brand } from "../config/brand";
 import { utcDay } from "../config/daily";
 import { t } from "../i18n/messages";
 import type { Difficulty } from "../config/registry";
 import type { GameCompletion, Player } from "../types";
-import { complete, freshPlayer, levelFor, markAssisted, totalXp } from "../progression/progression";
+import { complete, freshPlayer, levelFor, markAssisted, markSeen, totalXp } from "../progression/progression";
 import { deleteStorage, enableStorage, loadPlayer, savePlayer } from "../storage/player-storage";
 import type { Board } from "../numerix/board";
 
@@ -17,8 +17,10 @@ type PlatformState = {
   persistent: boolean; storageNotice: string; enable: () => void; disable: () => void; reset: () => void;
   boards: Record<string, Board>; putBoard: (id: string, board: Board) => void;
   difficulty: Difficulty; setDifficulty: (d: Difficulty) => void;
-  indices: Record<Difficulty, number>; advance: (d: Difficulty) => void;
-  assist: (id: string) => void; finish: (r: GameCompletion) => void;
+  indices: Record<Difficulty, number>; ready: boolean;
+  openPractice: (d: Difficulty, choose: () => { index: number; id: string }) => void;
+  advance: (d: Difficulty, index: number, id: string, previous: string) => void;
+  assist: (id: string, revealed?: boolean) => void; finish: (r: GameCompletion) => void;
 };
 const Context = createContext<PlatformState | null>(null);
 export function usePlatform(): PlatformState {
@@ -38,6 +40,7 @@ export default function GamePlatform({ children, initialDay }: { children: React
   const [boards, setBoards] = useState<Record<string, Board>>({});
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [indices, setIndices] = useState({ easy: 0, medium: 0, hard: 0, expert: 0 });
+  const opened = useRef(new Set<Difficulty>());
 
   useEffect(() => {
     // Browser storage is available only after hydration.
@@ -83,17 +86,26 @@ export default function GamePlatform({ children, initialDay }: { children: React
     try {
       if (!deleteStorage(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
     } catch { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
-    setPersistent(false); setPlayer(freshPlayer()); setBoards({});
+    setPersistent(false); setPlayer(freshPlayer()); setBoards({}); opened.current.clear();
     setIndices({ easy: 0, medium: 0, hard: 0, expert: 0 }); setDifficulty("easy");
     setStorageNotice("Spillprofilen og den lokale kopien er nullstilt.");
   }
   const putBoard = useCallback((id: string, board: Board) => setBoards(prev => ({ ...prev, [id]: board })), []);
-  const assist = useCallback((id: string) => setPlayer(p => markAssisted(p, id)), []);
+  const assist = useCallback((id: string, revealed = false) => setPlayer(p => markAssisted(p, id, revealed)), []);
   const finish = useCallback((r: GameCompletion) => setPlayer(p => complete(p, r)), []);
-  const advance = useCallback((d: Difficulty) => setIndices(p => ({ ...p, [d]: p[d] + 1 })), []);
+  const openPractice = useCallback((d: Difficulty, choose: () => { index: number; id: string }) => {
+    if (opened.current.has(d)) return;
+    opened.current.add(d);
+    const next=choose();
+    setIndices(p => ({ ...p, [d]:next.index })); setPlayer(p => markSeen(p,next.id));
+  }, []);
+  const advance = useCallback((d: Difficulty, index: number, id: string, previous: string) => {
+    setIndices(p => ({ ...p, [d]:index })); setPlayer(p => markSeen(p,id));
+    setBoards(p => { const rest={ ...p }; delete rest[previous]; return rest; });
+  }, []);
   const value: PlatformState = { player, setPlayer, day, theme,
     toggleTheme: () => setTheme(t => t === "light" ? "dark" : "light"), persistent, storageNotice,
-    enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, advance, assist, finish };
+    enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready, openPractice, advance, assist, finish };
   const nav = [["/spill", t.today], ["/spill/arkade", t.arcade], ["/spill/min-profil", t.profile]];
   return <Context.Provider value={value}>
     <div className="game-platform" data-theme={theme}>

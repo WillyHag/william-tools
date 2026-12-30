@@ -5,11 +5,11 @@ export type Snapshot = { slots: (Tile | null)[]; calculation: Calculation };
 export type Board = {
   slots: (Tile | null)[]; selected: number | null; operator: Operator | null;
   undo: Snapshot[]; status: "playing" | "won" | "stuck"; message: string;
-  rewardXp?: number; elapsed: number; startedAt: number | null; usedHint: boolean; solutionShown: boolean;
+  rewardXp?: number; elapsed: number; startedAt: number | null; usedHint: boolean; solutionShown: boolean; hintLevel: number;
 };
 export function newBoard(p: Puzzle, usedHint = false): Board {
   return { slots: tiles(p.numbers), selected: null, operator: null, undo: [], status: "playing",
-    message: "", elapsed: 0, startedAt: null, usedHint, solutionShown: false };
+    message: "", elapsed: 0, startedAt: null, usedHint, solutionShown: false, hintLevel: 0 };
 }
 export function elapsed(b: Board, now: number): number { return b.elapsed + (b.startedAt === null ? 0 : Math.max(0, now - b.startedAt)); }
 export function selectTile(b: Board, index: number, p: Puzzle, now: number): Board {
@@ -25,7 +25,7 @@ export function selectTile(b: Board, index: number, p: Puzzle, now: number): Boa
   slots[b.selected] = result; slots[index] = null;
   const finished = slots.filter(Boolean).length === 1;
   const status = finished ? result.value === p.target ? "won" : "stuck" : "playing";
-  return { ...b, slots, selected: null, operator: null, undo: [...b.undo, { slots: b.slots,
+  return { ...b, slots, selected: null, operator: null, hintLevel:0, undo: [...b.undo, { slots: b.slots,
     calculation: { left: first.value, operator: b.operator, right: tile.value, result: result.value } }],
     status, message: status === "stuck" ? "Målet ble ikke truffet. Angre eller start på nytt." : "",
     elapsed: status === "playing" ? b.elapsed : elapsed(b, now),
@@ -34,5 +34,5 @@ export function selectTile(b: Board, index: number, p: Puzzle, now: number): Boa
 export function undoMove(b: Board, now: number): Board {
   const last = b.undo.at(-1);
   return last ? { ...b, slots: last.slots, undo: b.undo.slice(0,-1), selected: null, operator: null,
-    status: "playing", elapsed: elapsed(b, now), startedAt: now, message: "Siste trekk er angret." } : { ...b, selected: null, operator: null };
+    status: "playing", hintLevel:0, elapsed: elapsed(b, now), startedAt: now, message: "Siste trekk er angret." } : { ...b, selected: null, operator: null };
 }

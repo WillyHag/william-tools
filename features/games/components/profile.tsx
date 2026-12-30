@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePlatform } from "./platform";
-import { achievements, avatars, bestTime, levelFor, totalXp } from "../progression/progression";
+import { achievements, avatars, bestTime, levelFor, numerixStats, totalXp } from "../progression/progression";
 import { difficultyLabel, difficulties, games } from "../config/registry";
 import { formatDay, formatNumber } from "../i18n/messages";
 
@@ -14,6 +14,7 @@ function Avatar({ id }: { id: typeof avatars[number] }) {
 export function Profile() {
   const { player, setPlayer, persistent, enable, disable, reset, storageNotice } = usePlatform();
   const xp = totalXp(player), level = levelFor(xp);
+  const stats = numerixStats(player);
   const [editing, setEditing] = useState(false);
   return <section className="gp-section">
     <div className="gp-heading"><div><p className="gp-eyebrow">Spillerprofil</p><h1>Min profil</h1>
@@ -35,8 +36,12 @@ export function Profile() {
         {achievements(player).length ? <ul className="gp-list">{achievements(player).map(a => <li key={a}>{a}</li>)}</ul> :
           <p>Prestasjoner vises når du har fullført oppgaver.</p>}
       </article>
-      <article className="gp-panel"><h2>Spillstatistikk</h2><p>{player.results.length} fullførte Numerix-oppgaver</p>
-        <p>{player.results.filter(r => r.usedHint).length} med hint eller løsning</p>
+      <article className="gp-panel"><h2>Spillstatistikk</h2><p>{stats.total} fullførte Numerix-oppgaver</p>
+        <p>{stats.independent} uten hint · {stats.assisted} med hjelp</p>
+        <p>{stats.daily} dagsoppgaver · {stats.practice} øvingsoppgaver</p>
+        <p>{stats.revealed} med vist løsning · {stats.streak} uten hint på rad</p>
+        <p>{stats.xp} Numerix-XP</p>
+        <p>Gjennomsnitt uten hint {stats.averageMs === null ? "–" : (stats.averageMs/1000).toFixed(1).replace(".",",") + " s"}</p>
         <p>Land for land har egen historikk på spillsiden.</p>
         <Link href={games.find(g => g.id === "land-for-land")!.href} prefetch={false} className="gp-text-link">Åpne Land for land →</Link>
       </article>

@@ -90,13 +90,27 @@ try {
   assert.equal(await p.locator('.gp-tile[aria-pressed="true"]').count(),1);
   await p.keyboard.press("ArrowRight");
   await p.getByRole("button", { name:"Hint", exact:true }).click();
+  assert.match(await p.locator(".gp-feedback").innerText(),/Se etter/);
+  await p.getByRole("button", { name:"Hint", exact:true }).click();
+  assert.match(await p.locator(".gp-feedback").innerText(),/Se nærmere/);
+  await p.getByRole("button", { name:"Hint", exact:true }).click();
+  assert.match(await p.locator(".gp-feedback").innerText(),/Prøv/);
   await p.getByRole("button", { name:"Start på nytt" }).click();
   await play(p);
   assert.match(await p.locator(".gp-win").innerText(), /0 XP/);
   await p.getByRole("button", { name:/Neste oppgave/ }).click();
   await play(p, true);
   assert.match(await p.locator(".gp-win").innerText(), /10 XP/);
+  const alternatives=p.getByText("Andre løsninger", { exact:true });
+  if (await alternatives.count()) {
+    await alternatives.click();
+    await p.getByRole("heading", { name:"Din løsning" }).waitFor();
+  }
   await screenshot(p, "desktop-mork-numerix-fullfort");
+  await p.locator(".gp-win").focus();
+  await p.keyboard.press("Enter");
+  assert.equal(await p.locator(".gp-win").count(),0);
+  assert.ok(await p.locator(".gp-tile").first().evaluate(el => el === document.activeElement));
   await nav(p).getByRole("link", { name:"Min profil" }).click();
   await p.getByRole("button", { name:"Lagre fremdrift på denne enheten" }).click();
   await p.getByRole("button", { name:"Rediger profil" }).click();

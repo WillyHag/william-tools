@@ -1,56 +1,82 @@
-import bank from "./puzzles.json";
+import catalogue from "./catalogue.json";
+import legacyDaily from "./legacy-daily.json";
 import type { Difficulty } from "../config/registry";
-import { dailyId, stableHash } from "../config/daily";
+import { NUMERIX_DAILY_V2_START, numerixDailyId, stableHash } from "../config/daily";
+import { calculate, type Operator } from "./arithmetic";
+import { combineShape, solveOne, solutions, tiles, type Tile, type Solution } from "./solver";
+import { canonical } from "./difficulty";
+export { calculate, operators, type Operator } from "./arithmetic";
+export { tiles, type Tile } from "./solver";
 
-export type Operator = "+" | "−" | "×" | "÷";
-export type Tile = { id: string; value: number; expression: string };
-export type Puzzle = { id: string; numbers: number[]; target: number; solution: string; difficulty: Difficulty };
-export const operators: readonly Operator[] = ["+", "−", "×", "÷"];
-
-export function calculate(a: number, b: number, op: Operator): number | null {
-  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) return null;
-  if (op === "÷" && (b === 0 || a % b !== 0)) return null;
-  const n = op === "+" ? a + b : op === "−" ? a - b : op === "×" ? a * b : a / b;
-  return Number.isSafeInteger(n) ? n : null;
+export type Puzzle = { id: string; numbers: number[]; target: number; difficulty: Difficulty };
+type Row = number[];
+// Frozen daily mapping. A later catalogue must use a new version and future UTC cutoff.
+const DAILY_V2_SIZE = 1000;
+export const DAILY_V2_START = NUMERIX_DAILY_V2_START;
+export function catalogueSize(difficulty: Difficulty): number { return catalogue[difficulty].length; }
+function practiceId(difficulty: Difficulty, row: number[]): string {
+  return "numerix:practice:v2:" + difficulty + ":" + canonical(row.slice(0,4),row[4]);
 }
-export function tiles(numbers: number[]): Tile[] {
-  return numbers.map((value, i) => ({ id: "n" + i, value, expression: String(value) }));
+// Scan at most one catalogue cycle. When all entries are recent, pick the oldest.
+export function choosePracticeIndex(difficulty: Difficulty, start: number, recent: readonly string[]): number {
+  const rows: Row[] = catalogue[difficulty], seen = new Map(recent.map((id,i) => [id,i]));
+  let oldest = 0, oldestAge = Infinity;
+  for (let offset=0;offset<rows.length;offset++) {
+    const i=((start+offset)%rows.length+rows.length)%rows.length;
+    const age=seen.get(practiceId(difficulty,rows[i]));
+    if (age === undefined) return i;
+    if (age < oldestAge) { oldestAge=age; oldest=i; }
+  }
+  return oldest;
+}
+export function practicePuzzle(difficulty: Difficulty, index: number): Puzzle {
+  const rows: Row[] = catalogue[difficulty], i = ((index % rows.length) + rows.length) % rows.length;
+  const row = rows[i], values = row.slice(0,4), target = row[4], key = canonical(values,target);
+  // Stable ordering gives equal-valued tiles independent IDs without always sorting the board.
+  let seed = stableHash(key);
+  for (let j=values.length-1;j>0;j--) {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    const k=seed % (j+1); [values[j],values[k]]=[values[k],values[j]];
+  }
+  return { id:practiceId(difficulty,row), numbers:values, target, difficulty };
+}
+export function dailyPuzzle(day: string): Puzzle {
+  if (day < DAILY_V2_START) {
+    const row = legacyDaily[stableHash(day) % legacyDaily.length];
+    return { id:numerixDailyId(day), numbers:[...row.numbers], target:row.target, difficulty:"easy" };
+  }
+  const days = Math.floor((Date.parse(day + "T00:00:00Z") - Date.parse(DAILY_V2_START + "T00:00:00Z")) / 86400000);
+  const p=practicePuzzle("easy", (days * 337) % DAILY_V2_SIZE);
+  return { ...p, id:numerixDailyId(day) };
 }
 export function combine(a: Tile, b: Tile, op: Operator, id: string): Tile | null {
   if (a.id === b.id) return null;
-  const value = calculate(a.value, b.value, op);
-  return value === null ? null : { id, value, expression: "(" + a.expression + " " + op + " " + b.expression + ")" };
+  const value=calculate(a.value,b.value,op);
+  return value === null ? null : { id, value, expression:"(" + a.expression + " " + op + " " + b.expression + ")",
+    shape:combineShape(a.shape ?? { key:"n" + a.value }, b.shape ?? { key:"n" + b.value }, op) };
 }
-export function practicePuzzle(difficulty: Difficulty, index: number): Puzzle {
-  const list = bank[difficulty], i = ((index % list.length) + list.length) % list.length;
-  return { ...list[i], id: "numerix:practice:v1:" + difficulty + ":" + i, difficulty };
-}
-export function dailyPuzzle(day: string): Puzzle {
-  const i = stableHash(day) % bank.easy.length;
-  return { ...bank.easy[i], id: dailyId("numerix", day), difficulty: "easy" };
-}
-
-// Search the actual remaining tiles so a hint is valid even after an earlier move.
 export function hintMove(current: Tile[], target: number): { a: string; b: string; op: Operator } | null {
-  const visited = new Set<string>();
-  function search(ts: Tile[], first: { a: string; b: string; op: Operator } | null, depth: number):
-    { a: string; b: string; op: Operator } | null {
-    if (ts.length === 1) return ts[0].value === target ? first : null;
-    const key = ts.map(t => t.value).sort((a,b) => a-b).join(",");
-    if (visited.has(key)) return null;
-    visited.add(key);
-    for (let i=0;i<ts.length;i++) for (let j=0;j<ts.length;j++) {
-      if (i === j) continue;
-      for (const op of operators) {
-        if ((op === "+" || op === "×") && j < i) continue;
-        const next = combine(ts[i], ts[j], op, "h" + depth);
-        if (!next) continue;
-        const move = first || { a: ts[i].id, b: ts[j].id, op };
-        const found = search([...ts.filter((_, k) => k !== i && k !== j), next], move, depth+1);
-        if (found) return found;
-      }
-    }
-    return null;
+  const step=solveOne(current,target)?.steps[0];
+  return step ? { a:step.a, b:step.b, op:step.op } : null;
+}
+export function solvePuzzle(p: Puzzle): Solution | null {
+  return solutions(tiles(p.numbers),p.target)[0] ?? null;
+}
+export function otherSolutions(p: Puzzle, ownKey?: string): Solution[] {
+  const all=solutions(tiles(p.numbers),p.target).filter(s => s.clean && s.key !== ownKey);
+  const selected: Solution[] = [], openings = new Set<string>();
+  for (const s of all) {
+    if (s.openings.every(o => openings.has(o))) continue;
+    selected.push(s); s.openings.forEach(o => openings.add(o));
+    if (selected.length === 3) return selected;
   }
-  return search(current, null, 0);
+  return [...selected,...all.filter(s => !selected.includes(s))].slice(0,3);
+}
+export function readableSteps(numbers: readonly number[], solution: Solution): string[] {
+  const values = new Map(tiles(numbers).map(t => [t.id,t.value]));
+  return solution.steps.map((s,i) => {
+    const a=values.get(s.a)!, b=values.get(s.b)!;
+    values.set("s" + i,s.value);
+    return a + " " + s.op + " " + b + " = " + s.value;
+  });
 }
