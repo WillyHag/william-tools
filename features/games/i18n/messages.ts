@@ -1,7 +1,7 @@
 export const messages = {
   nb: {
     today: "I dag", arcade: "Arkade", profile: "Min profil", play: "Spill",
-    daily: "Dagens utfordring", practice: "Fri øving", completed: "Fullført",
+    daily: "Dagens utfordring", practice: "Klassisk", completed: "Fullført",
     num: "Numerix", geo: "Land for land", level: "Nivå", xp: "XP",
     easy: "Lett", medium: "Middels", hard: "Vanskelig", expert: "Ekspert",
     numDescription: "Kombiner fire tall og treff måltallet.",

@@ -26,3 +26,9 @@ test("milepæler og rekord krever uavhengige resultater",()=>{
     assert.equal(rewardFor(p,s,result,20).streak,1);
   }
 });
+
+test("avbrutt forsøk kan ikke gi tidsrekord",()=>{
+  const p=freshPlayer();
+  p.results=[{...result,id:"old",durationMs:20700,xp:20}];
+  assert.equal(rewardFor(p,[],{...result,recordEligible:false},20).recordDelta,null);
+});

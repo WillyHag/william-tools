@@ -7,7 +7,7 @@ export type Reward = { tier: 0 | 1 | 2 | 3; xp: number; before: number; after: n
 export function rewardFor(player: Player, session: GameResult[], result: Omit<GameResult, "xp">, xp: number): Reward {
   const before=totalXp(player), after=before+xp, previous=levelFor(before), next=levelFor(after);
   const best=bestTime(player,result.difficulty);
-  const recordDelta=xp > 0 && result.mode === "practice" && best !== null && result.durationMs < best ? best-result.durationMs : null;
+  const recordDelta=xp > 0 && result.recordEligible !== false && result.mode === "practice" && best !== null && result.durationMs < best ? best-result.durationMs : null;
   let streak=0;
   for (let i=session.length-1;i>=0 && !session[i].usedHint;i--) streak++;
   streak=xp > 0 ? streak+1 : 0;

@@ -19,7 +19,7 @@ function GameCard({ game, daily = false }: { game: GameDefinition; daily?: boole
   return <article className="gp-card">
     <Art game={game} />
     <div className="gp-card-body">
-      <div className="gp-card-meta"><span>{game.category}</span><span>{game.status === "external" ? "Åpnes i eget spill" : done ? "Fullført" : daily ? "Åpen" : "Fri øving"}</span></div>
+      <div className="gp-card-meta"><span>{game.category}</span><span>{game.status === "external" ? "Åpnes i eget spill" : done ? "Fullført" : daily ? "Åpen" : "Klassisk"}</span></div>
       <h2>{game.name}</h2><p>{game.description}</p>
       {game.status === "external" && <p className="gp-note">{daily ? "Åpner dagens utfordring i Land for land." : "Åpner det eksisterende geografispillet."} Resultater vises på spillsiden.</p>}
       <div className="gp-actions">
@@ -44,7 +44,7 @@ export function Today() {
       </div>
     </div>
     {done && <div className="gp-daily-summary"><strong>✓ Dagens Numerix er fullført.</strong>
-      <span>Du kan øve videre i Arkade.</span></div>}
+      <span>Du kan spille klassisk i Arkade.</span></div>}
     <div className="gp-card-grid">{games.map(g => <GameCard key={g.id} game={g} daily />)}</div>
     <div className="gp-below-grid"><Link href="/spill/min-profil" prefetch={false} className="gp-profile-strip">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -58,7 +58,7 @@ export function Today() {
 }
 export function Arcade() {
   return <section className="gp-section"><div className="gp-heading"><div><p className="gp-eyebrow">{brand.name}</p>
-    <h1>{t.arcade}</h1><p>Velg et spill og øv så mye du vil.</p></div></div>
+    <h1>{t.arcade}</h1><p>Velg et spill og spill klassisk så mye du vil.</p></div></div>
     <div className="gp-card-grid">{games.map(g => <GameCard key={g.id} game={g} />)}</div>
   </section>;
 }

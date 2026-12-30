@@ -21,7 +21,8 @@ type PlatformState = {
   openPractice: (d: Difficulty, choose: () => { index: number; id: string }) => void;
   advance: (d: Difficulty, index: number, id: string, previous: string) => void;
   assist: (id: string, revealed?: boolean) => void; finish: (r: GameCompletion) => void;
-  session: GameResult[];
+  session: GameResult[]; begin: (id: string) => void;
+  practiceReady: Partial<Record<Difficulty, boolean>>; claimNavigation: (id: string) => boolean;
 };
 const Context = createContext<PlatformState | null>(null);
 export function usePlatform(): PlatformState {
@@ -43,6 +44,19 @@ export default function GamePlatform({ children, initialDay }: { children: React
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [indices, setIndices] = useState({ easy: 0, medium: 0, hard: 0, expert: 0 });
   const opened = useRef(new Set<Difficulty>());
+  const initialPath = useRef(path);
+  const navigationClaimed = useRef<{ id:string; interrupted:boolean } | null>(null);
+  const claimNavigation = useCallback((id: string) => {
+    if (navigationClaimed.current) return navigationClaimed.current.id === id && navigationClaimed.current.interrupted;
+    const nav=performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    let sameOrigin=false;
+    try { sameOrigin=Boolean(document.referrer) && new URL(document.referrer).origin === location.origin; } catch { /* No usable referrer. */ }
+    const interrupted=initialPath.current === "/spill/numerix" &&
+      (nav?.type === "reload" || nav?.type === "back_forward" || sameOrigin);
+    navigationClaimed.current={ id, interrupted };
+    return interrupted;
+  }, []);
+  const [practiceReady,setPracticeReady]=useState<Partial<Record<Difficulty, boolean>>>({});
 
   useEffect(() => {
     // Browser storage is available only after hydration.
@@ -88,12 +102,14 @@ export default function GamePlatform({ children, initialDay }: { children: React
     try {
       if (!deleteStorage(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
     } catch { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
-    setPersistent(false); setPlayer(freshPlayer()); setBoards({}); setSession([]); opened.current.clear();
+    setPersistent(false); setPlayer(freshPlayer()); setBoards({}); setSession([]); opened.current.clear(); setPracticeReady({});
     setIndices({ easy: 0, medium: 0, hard: 0, expert: 0 }); setDifficulty("easy");
     setStorageNotice("Spillprofilen og den lokale kopien er nullstilt.");
   }
   const putBoard = useCallback((id: string, board: Board) => setBoards(prev => ({ ...prev, [id]: board })), []);
   const assist = useCallback((id: string, revealed = false) => setPlayer(p => markAssisted(p, id, revealed)), []);
+  const begin = useCallback((id: string) => setPlayer(p => (p.active ?? []).includes(id) ? p :
+    { ...p, active:[...(p.active ?? []),id] }), []);
   const finish = useCallback((r: GameCompletion) => {
     setPlayer(p => complete(p, r));
     if (!player.results.some(x => x.id === r.id))
@@ -102,6 +118,7 @@ export default function GamePlatform({ children, initialDay }: { children: React
   const openPractice = useCallback((d: Difficulty, choose: () => { index: number; id: string }) => {
     if (opened.current.has(d)) return;
     opened.current.add(d);
+    setPracticeReady(p=>({...p,[d]:true}));
     const next=choose();
     setIndices(p => ({ ...p, [d]:next.index })); setPlayer(p => markSeen(p,next.id));
   }, []);
@@ -111,7 +128,7 @@ export default function GamePlatform({ children, initialDay }: { children: React
   }, []);
   const value: PlatformState = { player, setPlayer, day, theme,
     toggleTheme: () => setTheme(t => t === "light" ? "dark" : "light"), persistent, storageNotice,
-    enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready, openPractice, advance, assist, finish, session };
+    enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready, openPractice, advance, assist, finish, session, begin, practiceReady, claimNavigation };
   const nav = [["/spill", t.today], ["/spill/arkade", t.arcade], ["/spill/min-profil", t.profile]];
   return <Context.Provider value={value}>
     <div className="game-platform" data-theme={theme}>

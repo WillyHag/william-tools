@@ -37,15 +37,15 @@ export function Profile() {
           <p>Prestasjoner vises når du har fullført oppgaver.</p>}
       </article>
       <article className="gp-panel"><h2>Spillstatistikk</h2><p>{stats.total} fullførte Numerix-oppgaver</p>
-        <p>{stats.independent} uten hint · {stats.assisted} med hjelp</p>
-        <p>{stats.daily} dagsoppgaver · {stats.practice} øvingsoppgaver</p>
-        <p>{stats.revealed} med vist løsning · {stats.streak} uten hint på rad</p>
+        <p>{stats.independent} uten konkrete hint · {stats.assisted} med konkrete hint</p>
+        <p>{stats.daily} dagsoppgaver · {stats.practice} klassiske oppgaver</p>
+        <p>{stats.revealed} med vist løsning · {stats.streak} uten konkrete hint på rad</p>
         <p>{stats.xp} Numerix-XP</p>
-        <p>Gjennomsnitt uten hint {stats.averageMs === null ? "–" : (stats.averageMs/1000).toFixed(1).replace(".",",") + " s"}</p>
+        <p>Gjennomsnitt uten konkrete hint {stats.averageMs === null ? "–" : (stats.averageMs/1000).toFixed(1).replace(".",",") + " s"}</p>
         <p>Land for land har egen historikk på spillsiden.</p>
         <Link href={games.find(g => g.id === "land-for-land")!.href} prefetch={false} className="gp-text-link">Åpne Land for land →</Link>
       </article>
-      <article className="gp-panel"><h2>Personlige tider</h2><p className="gp-note">Beste tid i øving uten hint.</p>
+      <article className="gp-panel"><h2>Personlige tider</h2><p className="gp-note">Beste tid i klassisk modus uten konkrete hint.</p>
         <ul className="gp-list">{difficulties.map(d => {
           const ms = bestTime(player, d);
           return <li key={d}><span>{difficultyLabel(d)}</span><strong>{ms === null ? "Ingen tid ennå" : (ms/1000).toFixed(1).replace(".", ",") + " s"}</strong></li>;
@@ -53,7 +53,7 @@ export function Profile() {
       </article>
       <article className="gp-panel"><h2>Dagens og nylig spill</h2>
         {player.results.length ? <ul className="gp-list">{player.results.slice(-5).reverse().map(r =>
-          <li key={r.id}><span>{r.mode === "daily" ? "Dagens Numerix" : "Numerix · øving"}</span>
+          <li key={r.id}><span>{r.mode === "daily" ? "Dagens Numerix" : "Numerix · klassisk"}</span>
             <small>{formatDay(r.completedAt.slice(0,10))}</small></li>)}</ul> :
           <p>Ingen fullførte oppgaver ennå.</p>}
         <Link href="/spill/numerix" prefetch={false} className="gp-text-link">Spill Numerix →</Link>

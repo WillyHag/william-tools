@@ -124,3 +124,44 @@ test("produksjon er stengt også ved en senere sammenslåing", () => {
   assert.equal(release.gamePreviewEnabled({NODE_ENV:"production",VERCEL_ENV:"preview"}),true);
   assert.equal(release.gamePreviewEnabled({NODE_ENV:"development"}),true);
 });
+
+test("nullstilling og angre bevarer tid, hjelp og rekordvilkår", () => {
+  const p = { id:"numerix:practice:v1:easy:0", numbers:[8,4,6,3], target:18, difficulty:"easy" };
+  let b = { ...board.newBoard(p,true), startedAt:100, hintLevel:2, recordEligible:false };
+  b = board.selectTile(b,0,p,200);
+  b = board.selectTile({ ...b, operator:"÷" },1,p,300);
+  b = board.undoMove(b,500);
+  assert.equal(board.elapsed(b,700),600);
+  b = board.resetBoard(b,p);
+  assert.equal(board.elapsed(b,1000),900);
+  assert.equal(b.usedHint,true); assert.equal(b.hintLevel,2); assert.equal(b.recordEligible,false);
+  assert.deepEqual(b.slots.map(t=>t.value),p.numbers);
+});
+test("strategitips røper ingen tall eller regnetegn", () => {
+  const { hintFor } = require("../features/games/numerix/hints.ts");
+  const tip=hintFor(engine.tiles([8,4,6,3]),18,1,[],null);
+  assert.doesNotMatch(tip,/[0-9+−×÷]/);
+  const p=progress.complete(progress.freshPlayer(),result);
+  assert.equal(progress.totalXp(p),10); assert.equal(progress.bestTime(p,"easy"),1234);
+  const interrupted=progress.complete(progress.freshPlayer(),{...result,recordEligible:false});
+  assert.equal(progress.totalXp(interrupted),10); assert.equal(progress.bestTime(interrupted,"easy"),null);
+  assert.equal(progress.complete(interrupted,result),interrupted);
+});
+
+test("aktiv klassisk oppgave kan finnes igjen uten å bytte vanskelighetsgrad", () => {
+  const p=engine.practicePuzzle("medium",7);
+  assert.equal(engine.activePracticeIndex("medium",[p.id]),7);
+  assert.equal(engine.activePracticeIndex("easy",[p.id]),null);
+});
+
+test("tiden går også mens et feilslått brett venter på angre eller nullstilling", () => {
+  const p={ id:"test", numbers:[1,2,3,4], target:99, difficulty:"easy" };
+  let b={...board.newBoard(p),startedAt:100};
+  for(const [a,c,t] of [[0,1,200],[0,2,300],[0,3,400]]) {
+    b=board.selectTile(b,a,p,t);
+    b=board.selectTile({...b,operator:"+"},c,p,t);
+  }
+  assert.equal(b.status,"stuck");
+  assert.equal(board.elapsed(b,900),800);
+  assert.equal(board.elapsed(board.resetBoard(b,p),1000),900);
+});

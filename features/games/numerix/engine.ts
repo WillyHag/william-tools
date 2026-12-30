@@ -17,6 +17,15 @@ export function catalogueSize(difficulty: Difficulty): number { return catalogue
 function practiceId(difficulty: Difficulty, row: number[]): string {
   return "numerix:practice:v2:" + difficulty + ":" + canonical(row.slice(0,4),row[4]);
 }
+// A saved active puzzle can be reopened without making it record-eligible.
+export function activePracticeIndex(difficulty: Difficulty, active: readonly string[]): number | null {
+  for (let j=active.length-1;j>=0;j--) {
+    if (!active[j].startsWith("numerix:practice:v2:" + difficulty + ":")) continue;
+    const index=catalogue[difficulty].findIndex(row=>practiceId(difficulty,row) === active[j]);
+    if (index >= 0) return index;
+  }
+  return null;
+}
 // Scan at most one catalogue cycle. When all entries are recent, pick the oldest.
 export function choosePracticeIndex(difficulty: Difficulty, start: number, recent: readonly string[]): number {
   const rows: Row[] = catalogue[difficulty], seen = new Map(recent.map((id,i) => [id,i]));

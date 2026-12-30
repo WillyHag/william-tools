@@ -4,9 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { usePlatform } from "../components/platform";
 import { difficulties, difficultyLabel, type Difficulty } from "../config/registry";
 import { bestTime, xpRules } from "../progression/progression";
-import { choosePracticeIndex, dailyPuzzle, practicePuzzle, otherSolutions, readableSteps, solvePuzzle, operators, type Operator } from "./engine";
+import { activePracticeIndex, catalogueSize, choosePracticeIndex, dailyPuzzle, practicePuzzle, otherSolutions, readableSteps, solvePuzzle, operators, type Operator } from "./engine";
 import { hintFor } from "./hints";
-import { elapsed, newBoard, selectTile, undoMove, type Board } from "./board";
+import { elapsed, newBoard, resetBoard, selectTile, undoMove } from "./board";
 import { directionalFocus, type Direction } from "./focus-navigation";
 import { rewardFor } from "../progression/rewards";
 import { RewardPanel } from "../feedback/reward-panel";
@@ -36,10 +36,10 @@ function spatialFocus(root: HTMLElement, key: Direction) {
 }
 export default function Numerix({ daily }: { daily: boolean }) {
   const platform = usePlatform();
-  const { day, difficulty, setDifficulty, indices, advance, openPractice, ready, boards, putBoard, player, assist, finish, session } = platform;
+  const { day, difficulty, setDifficulty, indices, advance, openPractice, ready, boards, putBoard, player, assist, finish, session, begin, practiceReady, claimNavigation } = platform;
   const puzzle = useMemo(() => daily ? dailyPuzzle(day) : practicePuzzle(difficulty, indices[difficulty]), [daily, day, difficulty, indices]);
   const board = boards[puzzle.id] || newBoard(puzzle, player.assisted.includes(puzzle.id));
-  const boardRefs = useRef<Record<string, Board>>({});
+  const [celebrationId,setCelebrationId] = useState<string | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<number | "win" | null>(null);
   const [now, setNow] = useState(0);
@@ -51,10 +51,11 @@ export default function Numerix({ daily }: { daily: boolean }) {
   useLayoutEffect(() => {
     if (daily || !ready) return;
     openPractice(difficulty, () => {
-      const index=choosePracticeIndex(difficulty,0,player.seen ?? player.results.map(r => r.id));
+      const index=activePracticeIndex(difficulty,player.active ?? []) ??
+        choosePracticeIndex(difficulty,Math.floor(Math.random()*catalogueSize(difficulty)),player.seen ?? player.results.map(r => r.id));
       return { index, id:practicePuzzle(difficulty,index).id };
     });
-  }, [daily, ready, difficulty, openPractice, player.seen, player.results]);
+  }, [daily, ready, difficulty, openPractice, player.seen, player.results, player.active]);
 
   useLayoutEffect(() => {
     const target = pendingFocus.current;
@@ -62,31 +63,16 @@ export default function Numerix({ daily }: { daily: boolean }) {
     pendingFocus.current = null;
     area.current?.querySelector<HTMLElement>(target === "win" ? ".gp-win" : '[data-tile="' + target + '"]')?.focus({ preventScroll: true });
   }, [board, id]);
-  useEffect(() => { boardRefs.current[id] = board; }, [id, board]);
+  useLayoutEffect(() => {
+    if (!ready || (!daily && !practiceReady[difficulty]) || boards[id]) return;
+    const interrupted=claimNavigation(id) || (player.active ?? []).includes(id);
+    putBoard(id,{ ...newBoard(puzzle,player.assisted.includes(id)), startedAt:currentTime(), recordEligible:!interrupted });
+    begin(id);
+  }, [ready, daily, practiceReady, difficulty, boards, id, puzzle, player.active, player.assisted, putBoard, begin, claimNavigation]);
   useEffect(() => {
-    const resume = window.setTimeout(() => {
-      const previous = boardRefs.current[id];
-      if (previous && previous.startedAt === null && previous.status === "playing" &&
-        (previous.elapsed > 0 || previous.undo.length > 0 || previous.selected !== null)) {
-        putBoard(id, { ...previous, startedAt: currentTime() });
-      }
-    }, 0);
-    const pause = () => {
-      const b = boardRefs.current[id];
-      if (b.startedAt !== null) putBoard(id, { ...b, elapsed: elapsed(b, currentTime()), startedAt: null });
-    };
-    const visibility = () => {
-      if (document.hidden) pause();
-      else {
-        const b = boardRefs.current[id];
-        if (b.startedAt === null && b.status === "playing" && (b.elapsed > 0 || b.undo.length || b.selected !== null))
-          putBoard(id, { ...b, startedAt: currentTime() });
-      }
-    };
-    document.addEventListener("visibilitychange", visibility);
-    const timer = window.setInterval(() => setNow(currentTime()), 250);
-    return () => { window.clearTimeout(resume); pause(); document.removeEventListener("visibilitychange", visibility); window.clearInterval(timer); };
-  }, [id, putBoard]);
+    const timer=window.setInterval(()=>setNow(currentTime()),250);
+    return ()=>window.clearInterval(timer);
+  }, []);
 
   function focusTile(index: number | null) {
     if (index !== null) pendingFocus.current = index;
@@ -95,11 +81,12 @@ export default function Numerix({ daily }: { daily: boolean }) {
     const next = selectTile(board, index, puzzle, time);
     if (next === board) return;
     if (next.status === "won" && board.status !== "won") {
+      setCelebrationId(id);
       const duplicate = player.results.some(r => r.id === id);
       const usedHint = next.usedHint || player.assisted.includes(id);
       next.rewardXp = duplicate || usedHint ? 0 : xpRules[puzzle.difficulty];
       const result = { id, game: "numerix" as const, mode: daily ? "daily" as const : "practice" as const, difficulty: puzzle.difficulty,
-        durationMs: next.elapsed, usedHint, completedAt: new Date().toISOString() };
+        durationMs: next.elapsed, usedHint, recordEligible:next.recordEligible, completedAt: new Date().toISOString() };
       next.reward=rewardFor(player,session,result,next.rewardXp);
       finish(result);
     }
@@ -118,12 +105,13 @@ export default function Numerix({ daily }: { daily: boolean }) {
     focusTile(index >= 0 ? index : board.selected); putBoard(id, restored);
   }
   function restart() {
-    focusTile(0); putBoard(id, newBoard(puzzle, board.usedHint || player.assisted.includes(id)));
+    if (board.status === "won") return;
+    focusTile(0); putBoard(id, resetBoard(board,puzzle));
   }
   function hint() {
-    assist(id);
     const hintLevel=Math.min(3,board.hintLevel+1);
-    putBoard(id, { ...board, usedHint:true, hintLevel,
+    if (hintLevel > 1) assist(id);
+    putBoard(id, { ...board, usedHint:board.usedHint || hintLevel > 1, hintLevel,
       message:hintFor(board.slots,puzzle.target,hintLevel,board.undo,board.selected) });
   }
   function showSolution() {
@@ -134,11 +122,11 @@ export default function Numerix({ daily }: { daily: boolean }) {
   }
   function nextPuzzle() {
     const index=choosePracticeIndex(difficulty,indices[difficulty]+1,player.seen ?? player.results.map(r => r.id));
-    setCopyNotice(""); focusTile(0); advance(difficulty,index,practicePuzzle(difficulty,index).id,id);
+    setCelebrationId(null); setCopyNotice(""); focusTile(0); advance(difficulty,index,practicePuzzle(difficulty,index).id,id);
   }
   async function copyResult() {
-    const text="Numerix · " + (daily ? "Dagens utfordring" : "Øving · " + difficultyLabel(puzzle.difficulty)) +
-      "\nLøst på " + clock(board.elapsed) + "\n" + (board.usedHint ? "Med hjelp" : "Uten hint") + "\n" + board.undo.length + " av 3 trekk";
+    const text="Numerix · " + (daily ? "Dagens utfordring" : "Klassisk · " + difficultyLabel(puzzle.difficulty)) +
+      "\nLøst på " + clock(board.elapsed) + "\n" + (board.usedHint ? "Med konkrete hint" : "Uten konkrete hint") + "\n" + board.undo.length + " av 3 trekk";
     try { await navigator.clipboard.writeText(text); setCopyNotice("Resultatet er kopiert."); }
     catch { setCopyNotice("Kunne ikke kopiere resultatet i denne nettleseren."); }
   }
@@ -159,7 +147,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
   }
   const best = bestTime(player, puzzle.difficulty);
   return <section className="gp-section">
-    <div className="gp-heading"><div><p className="gp-eyebrow">{daily ? "Dagens utfordring" : "Fri øving"}</p>
+    <div className="gp-heading"><div><p className="gp-eyebrow">{daily ? "Dagens utfordring" : "Klassisk modus"}</p>
       <h1>Numerix</h1><p>Bruk alle fire tallene én gang for å treffe måltallet.</p></div>
       <Link href="/spill/arkade" className="gp-text-link" prefetch={false}>← Til Arkade</Link></div>
     {!daily && <fieldset className="gp-difficulties"><legend>Vanskelighetsgrad</legend>
@@ -172,9 +160,9 @@ export default function Numerix({ daily }: { daily: boolean }) {
           <span>Måltall</span><strong>{puzzle.target}</strong><span>{board.status === "won" ? "✓ Truffet" : "Numerix"}</span>
         </div>
         {board.status === "won" ? <div className="gp-win" role="status" tabIndex={-1}>
-          {board.reward && <RewardPanel reward={board.reward} seed={id} durationMs={board.elapsed} assisted={board.usedHint}/>}
+          {board.reward && <RewardPanel reward={board.reward} seed={id} durationMs={board.elapsed} assisted={board.usedHint} celebrate={celebrationId === id}/>}
           <div className="gp-actions">
-            {daily ? <Link href="/spill/numerix" className="gp-button" prefetch={false}>Øv videre →</Link> :
+            {daily ? <Link href="/spill/numerix" className="gp-button" prefetch={false}>Spill klassisk →</Link> :
               <button className="gp-button" onClick={nextPuzzle}>Neste oppgave →</button>}
             <button className="gp-secondary" onClick={showSolution}>Se løsning</button>
             <button className="gp-text-button" onClick={() => void copyResult()}>Kopier resultat</button>
@@ -200,19 +188,20 @@ export default function Numerix({ daily }: { daily: boolean }) {
               aria-pressed={board.operator === op} onClick={() => operator(op)}>{symbols[op]}</button>)}</div>
           <div className="gp-actions">
             <button data-roam className="gp-secondary" onClick={() => undo(currentTime())} disabled={!board.undo.length}>Angre</button>
-            <button data-roam className="gp-secondary" onClick={restart}>Start på nytt</button>
-            <button data-roam className="gp-secondary" onClick={hint} aria-describedby="gp-hint-policy">Hint</button>
+            <button data-roam className="gp-secondary" onClick={restart}>Nullstill brett</button>
+            <button data-roam className="gp-secondary" onClick={hint} aria-describedby="gp-hint-policy">{board.hintLevel === 0 ? "Strategitips" : board.hintLevel === 1 ? "Neste hint · 0 XP" : board.hintLevel === 2 ? "Konkret trekk · 0 XP" : "Konkret trekk · 0 XP"}</button>
             <button data-roam className="gp-text-button" onClick={showSolution} aria-describedby="gp-hint-policy">Se løsning</button>
           </div>
-          <p id="gp-hint-policy" className="gp-note">Hint eller vist løsning gir 0 XP og ingen tidsrekord.</p>
+          {!board.recordEligible && <p className="gp-note">Dette avbrutte forsøket kan ikke gi tidsrekord.</p>}
+          <p id="gp-hint-policy" className="gp-note">Strategitips gir full XP. Konkrete hint og vist løsning gir 0 XP og ingen tidsrekord.</p>
         </>}
         <p className="gp-feedback" role="status" key={board.message}>{board.message}</p>
       </div>
       <aside className="gp-panel gp-game-side">
         <h2>Oppgaven</h2><p>Tid {clock(board.startedAt === null ? board.elapsed : elapsed(board, Math.max(now, board.startedAt)))}</p>
-        <p>{difficultyLabel(puzzle.difficulty)} · {xpRules[puzzle.difficulty]} XP uten hint</p>
-        {session.length > 0 && <p className="gp-note">Denne økten · {session.filter(r => !r.usedHint).length} løst uten hint · {session.reduce((n,r) => n+r.xp,0)} XP</p>}
-        {best !== null && <p>Beste øvingstid {clock(best)}</p>}
+        <p>{difficultyLabel(puzzle.difficulty)} · {xpRules[puzzle.difficulty]} XP uten konkrete hint</p>
+        {session.length > 0 && <p className="gp-note">Denne økten · {session.filter(r => !r.usedHint).length} løst uten konkrete hint · {session.reduce((n,r) => n+r.xp,0)} XP</p>}
+        {best !== null && <p>Beste tid i klassisk {clock(best)}</p>}
         <section className="gp-calculations" aria-label="Utregning" aria-live="polite">
           <h2>Utregning</h2>
           {board.undo.length ? <ol>{board.undo.map(({ calculation: c }, index) =>
@@ -221,7 +210,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
         </section>
         <details><summary>Tastatur og regler</summary>
           <p>Piltaster flytter fokus. Enter eller mellomrom velger. +, −, *, / velger regnetegn. Backspace angrer, R starter på nytt og Escape avbryter valget.</p>
-          <p>Deling må gi et helt tall. Negative mellomresultater er tillatt. Hint eller løsning gir 0 XP og ingen tidsrekord.</p>
+          <p>Deling må gi et helt tall. Negative mellomresultater er tillatt. Strategitips gir full XP. Konkrete hint og løsning gir 0 XP og ingen tidsrekord.</p>
           <p><Link href="/numerix-feiring" prefetch={false}>Se eksempler på feiringer</Link></p>
         </details>
       </aside>

@@ -1,10 +1,10 @@
 import type { Difficulty, GameId, GameMode } from "./config/registry";
 export type GameResult = {
   id: string; game: GameId; mode: GameMode; difficulty: Difficulty;
-  durationMs: number; usedHint: boolean; solutionRevealed?: boolean; completedAt: string; xp: number;
+  durationMs: number; usedHint: boolean; recordEligible?: boolean; solutionRevealed?: boolean; completedAt: string; xp: number;
 };
 export type Player = {
   version: 1; name: string; avatar: "orbit" | "prism" | "wave" | "spark";
-  results: GameResult[]; assisted: string[]; seen?: string[]; revealed?: string[];
+  results: GameResult[]; assisted: string[]; seen?: string[]; revealed?: string[]; active?: string[];
 };
 export type GameCompletion = Omit<GameResult, "xp">;
