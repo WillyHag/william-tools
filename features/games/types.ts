@@ -1,0 +1,10 @@
+import type { Difficulty, GameId, GameMode } from "./config/registry";
+export type GameResult = {
+  id: string; game: GameId; mode: GameMode; difficulty: Difficulty;
+  durationMs: number; usedHint: boolean; completedAt: string; xp: number;
+};
+export type Player = {
+  version: 1; name: string; avatar: "orbit" | "prism" | "wave" | "spark";
+  results: GameResult[]; assisted: string[];
+};
+export type GameCompletion = Omit<GameResult, "xp">;

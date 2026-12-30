@@ -1,0 +1,32 @@
+# Kontroll av fase 2.0
+
+## Teknisk kontroll
+
+- TypeScript, ESLint og produksjonsbygg er kontrollert lokalt.
+- Enhetstestene kontrollerer blant annet 96 referanseløsninger, daglige ID-er, XP, hint, duplikater, lagring og publiseringssperren. Én eksisterende Redis-test hoppes over uten Redis-konfigurasjon.
+- Nettlesertesten dekker rutene, tilbake/fram, bevart brett, tastatur, berøring, hint etter omstart, tema, lagring og sletting med syntetiske økonomi- og geografidata. Seks bredder fra 320 til 1440 piksler er kontrollert.
+- Produksjonsrutene er kontrollert som stengt lokalt. Forhåndsvisningen har ingen indeksering. Tilgangen til selve Vercel-forhåndsvisningen avhenger av eksisterende beskyttelse.
+
+## Måling av innledende skript
+
+Summen av gzip-komprimerte skript i den lokale produksjonsbyggingen, i byte. HTML, CSS og bilder er utelatt. Samme metode ble brukt på hovedgrenen og denne grenen.
+
+| Rute | Hovedgren | Fase 2.0 | Endring |
+| --- | ---: | ---: | ---: |
+| `/` | 175 585 | 175 961 | +376 |
+| `/rentes-rente` | 183 142 | 183 441 | +299 |
+| `/verdensquiz` | 195 879 | 196 282 | +403 |
+| `/spill` | — | 184 774 | — |
+| `/spill/numerix` | — | 189 307 | — |
+
+## Skjermbilder
+
+| Visning | Bilder |
+| --- | --- |
+| Sammenligning med fase 1.2 | [1440 px](screenshots/referanse-1440.png), [390 px](screenshots/referanse-390.png) |
+| I dag | [Lys, desktop](screenshots/desktop-lys-i-dag.png), [mørk, desktop](screenshots/desktop-mork-i-dag.png), [lys, mobil](screenshots/mobil-lys-i-dag.png), [mørk, mobil](screenshots/mobil-mork-i-dag.png) |
+| Arkade | [Desktop](screenshots/desktop-mork-arkade.png), [mobil](screenshots/mobil-mork-arkade.png) |
+| Profil | [Desktop](screenshots/desktop-mork-profil.png) |
+| Numerix | [Aktivt brett](screenshots/mobil-mork-numerix.png), [fullført](screenshots/desktop-mork-numerix-fullfort.png) |
+
+Testene viser teknisk funksjon, og kan ikke fastslå om oppgavene er morsomme eller riktig balansert. Det krever menneskelig spilltesting. Se [grunnlagsbeskrivelsen](foundation.md) for visuelle avvik og videre arbeid.

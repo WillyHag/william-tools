@@ -1,0 +1,127 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { brand } from "../config/brand";
+import { utcDay } from "../config/daily";
+import { t } from "../i18n/messages";
+import type { Difficulty } from "../config/registry";
+import type { GameCompletion, Player } from "../types";
+import { complete, freshPlayer, levelFor, markAssisted, totalXp } from "../progression/progression";
+import { deleteStorage, enableStorage, loadPlayer, savePlayer } from "../storage/player-storage";
+import type { Board } from "../numerix/board";
+
+type PlatformState = {
+  player: Player; setPlayer: React.Dispatch<React.SetStateAction<Player>>;
+  day: string; theme: "light" | "dark"; toggleTheme: () => void;
+  persistent: boolean; storageNotice: string; enable: () => void; disable: () => void; reset: () => void;
+  boards: Record<string, Board>; putBoard: (id: string, board: Board) => void;
+  difficulty: Difficulty; setDifficulty: (d: Difficulty) => void;
+  indices: Record<Difficulty, number>; advance: (d: Difficulty) => void;
+  assist: (id: string) => void; finish: (r: GameCompletion) => void;
+};
+const Context = createContext<PlatformState | null>(null);
+export function usePlatform(): PlatformState {
+  const value = useContext(Context);
+  if (!value) throw new Error("Spillflaten mangler.");
+  return value;
+}
+
+export default function GamePlatform({ children, initialDay }: { children: React.ReactNode; initialDay: string }) {
+  const path = usePathname();
+  const [player, setPlayer] = useState<Player>(freshPlayer);
+  const [day, setDay] = useState(initialDay);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [persistent, setPersistent] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [storageNotice, setStorageNotice] = useState("");
+  const [boards, setBoards] = useState<Record<string, Board>>({});
+  const [difficulty, setDifficulty] = useState<Difficulty>("easy");
+  const [indices, setIndices] = useState({ easy: 0, medium: 0, hard: 0, expert: 0 });
+
+  useEffect(() => {
+    // Browser storage is available only after hydration.
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const loaded = loadPlayer(window.localStorage);
+        setPlayer(loaded.player); setPersistent(loaded.enabled); setStorageNotice(loaded.warning);
+      } catch { setStorageNotice("Lokal lagring er utilgjengelig. Fremdriften beholdes i økten."); }
+      setReady(true);
+    });
+    const timer = window.setInterval(() => setDay(utcDay()), 30_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+  useEffect(() => {
+    if (!ready || !persistent) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        if (!savePlayer(window.localStorage, player)) setStorageNotice("Kunne ikke lagre fremdriften. Den beholdes i økten.");
+      } catch { setStorageNotice("Lokal lagring er utilgjengelig."); }
+    });
+    return () => { active = false; };
+  }, [player, persistent, ready]);
+
+  function enable() {
+    try {
+      if (!enableStorage(window.localStorage, player)) {
+        setStorageNotice("Kunne ikke aktivere lagring. En tidligere kopi kan finnes. Slett lokal kopi før du prøver igjen."); return;
+      }
+      setPersistent(true); setStorageNotice("Fremdriften lagres på denne enheten.");
+    } catch { setStorageNotice("Lokal lagring er utilgjengelig."); }
+  }
+  function disable() {
+    try {
+      if (!deleteStorage(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
+      setPersistent(false); setStorageNotice("Lokal kopi er slettet. Øktens fremdrift beholdes.");
+    } catch { setStorageNotice("Kunne ikke slette den lokale kopien."); }
+  }
+  function reset() {
+    try {
+      if (!deleteStorage(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
+    } catch { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
+    setPersistent(false); setPlayer(freshPlayer()); setBoards({});
+    setIndices({ easy: 0, medium: 0, hard: 0, expert: 0 }); setDifficulty("easy");
+    setStorageNotice("Spillprofilen og den lokale kopien er nullstilt.");
+  }
+  const putBoard = useCallback((id: string, board: Board) => setBoards(prev => ({ ...prev, [id]: board })), []);
+  const assist = useCallback((id: string) => setPlayer(p => markAssisted(p, id)), []);
+  const finish = useCallback((r: GameCompletion) => setPlayer(p => complete(p, r)), []);
+  const advance = useCallback((d: Difficulty) => setIndices(p => ({ ...p, [d]: p[d] + 1 })), []);
+  const value: PlatformState = { player, setPlayer, day, theme,
+    toggleTheme: () => setTheme(t => t === "light" ? "dark" : "light"), persistent, storageNotice,
+    enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, advance, assist, finish };
+  const nav = [["/spill", t.today], ["/spill/arkade", t.arcade], ["/spill/min-profil", t.profile]];
+  return <Context.Provider value={value}>
+    <div className="game-platform" data-theme={theme}>
+      <a className="gp-skip" href="#innhold">Hopp til spillinnhold</a>
+      <header className="gp-header"><div className="gp-header-inner">
+        <Link href="/spill" prefetch={false} className="gp-brand">
+          {/* Local original symbol from the approved prototype. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={brand.logo} alt="" width="35" height="35" />{brand.shortName}
+        </Link>
+        <nav className="gp-nav" aria-label="Spillnavigasjon">
+          {nav.map(([href, label]) => <Link key={href} href={href} prefetch={false} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
+        </nav>
+        <div className="gp-header-tools">
+          <Link href="/spill/min-profil" prefetch={false} className="gp-level" aria-label={"Nivå " + levelFor(totalXp(player)).level}>
+            Nivå {levelFor(totalXp(player)).level}
+          </Link>
+          <button type="button" className="gp-icon-button" onClick={value.toggleTheme}
+            aria-label={theme === "light" ? "Bytt til mørk modus" : "Bytt til lys modus"} title="Bytt tema">
+            {theme === "light" ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg> :
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M20 4l-3 3M7 17l-3 3"/></svg>}
+          </button>
+        </div>
+      </div></header>
+      <div className="gp-content">{children}</div>
+      <footer className="gp-footer"><span>{brand.name} · {brand.tagline}</span>
+        <nav aria-label="Andre sider"><Link href="/" prefetch={false}>Alle verktøy</Link><Link href="/personvern" prefetch={false}>Personvern</Link></nav>
+      </footer>
+    </div>
+  </Context.Provider>;
+}

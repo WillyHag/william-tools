@@ -1,0 +1,53 @@
+import { avatars, freshPlayer, xpRules } from "../progression/progression";
+import type { Player } from "../types";
+
+export const STORAGE_KEY = "game-platform:profile:v1";
+export const CONSENT_KEY = "game-platform:consent:v1";
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const validId = (v: unknown): v is string => typeof v === "string" && /^numerix:(daily:v1:\d{4}-\d\d-\d\d|practice:v1:(easy|medium|hard|expert):\d{1,3})$/.test(v);
+export function parsePlayer(raw: string): Player | null {
+  try {
+    const p: unknown = JSON.parse(raw);
+    if (!p || typeof p !== "object") return null;
+    const v = p as Player;
+    if (v.version !== 1 || typeof v.name !== "string" || v.name.length > 40 ||
+      !avatars.includes(v.avatar) || !Array.isArray(v.assisted) || v.assisted.length > 10000 ||
+      !v.assisted.every(validId) || !Array.isArray(v.results) || v.results.length > 10000) return null;
+    const ids = new Set<string>();
+    for (const r of v.results) {
+      if (!r || !validId(r.id) || ids.has(r.id) || r.game !== "numerix" ||
+        !["daily", "practice"].includes(r.mode) || !Object.hasOwn(xpRules, r.difficulty) ||
+        typeof r.usedHint !== "boolean" || !Number.isFinite(r.durationMs) || r.durationMs < 0 ||
+        typeof r.completedAt !== "string" || !/^\d{4}-\d\d-\d\dT/.test(r.completedAt) ||
+        !Number.isFinite(Date.parse(r.completedAt)) || r.xp !== (r.usedHint ? 0 : xpRules[r.difficulty])) return null;
+      ids.add(r.id);
+    }
+    return { version: 1, name: v.name, avatar: v.avatar, results: v.results, assisted: v.assisted };
+  } catch { return null; }
+}
+export function loadPlayer(store: Store): { enabled: boolean; player: Player; warning: string } {
+  try {
+    if (store.getItem(CONSENT_KEY) !== "yes") return { enabled: false, player: freshPlayer(), warning: "" };
+    const raw = store.getItem(STORAGE_KEY);
+    if (raw === null) return { enabled: true, player: freshPlayer(), warning: "" };
+    const player = parsePlayer(raw);
+    return player ? { enabled: true, player, warning: "" } :
+      { enabled: false, player: freshPlayer(), warning: "Lagret spillprofil kunne ikke leses. Den er bevart. Nullstill lokal kopi for å lagre på nytt." };
+  } catch { return { enabled: false, player: freshPlayer(), warning: "Lokal lagring er utilgjengelig. Fremdriften beholdes i økten." }; }
+}
+export function savePlayer(store: Store, player: Player): boolean {
+  try { store.setItem(STORAGE_KEY, JSON.stringify(player)); return true; } catch { return false; }
+}
+export function enableStorage(store: Store, player: Player): boolean {
+  try {
+    // Never overwrite an unreadable or previously saved profile without explicit deletion.
+    const old = store.getItem(STORAGE_KEY);
+    if (old !== null) return false;
+    store.setItem(STORAGE_KEY, JSON.stringify(player));
+    store.setItem(CONSENT_KEY, "yes");
+    return true;
+  } catch { return false; }
+}
+export function deleteStorage(store: Store): boolean {
+  try { store.removeItem(CONSENT_KEY); store.removeItem(STORAGE_KEY); return true; } catch { return false; }
+}

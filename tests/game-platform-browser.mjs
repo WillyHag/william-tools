@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || "playwright");
+const origin = process.env.TEST_ORIGIN || "http://localhost:3180";
+if (!["localhost", "127.0.0.1"].includes(new URL(origin).hostname)) throw Error("Bare lokal testing er tillatt.");
+const shots = process.env.CAPTURE_DIR;
+if (shots) await mkdir(shots, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
+  headless: true, args: ["--no-sandbox"] });
+const nav = p => p.getByRole("navigation", { name: "Spillnavigasjon" });
+const errors = [];
+const sentinels = { "william-min-okonomi-v1": "syntetisk økonomi", "budget-v2": "syntetisk budsjett",
+  "william-world-quiz-best-v2-World": "syntetisk geografi" };
+async function screenshot(p, name) {
+  if (shots) await p.screenshot({ path: path.join(shots, name + ".png"), fullPage: !name.includes("i-dag") });
+}
+async function noOverflow(p, width) {
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Bredde " + width);
+}
+function solve(values, target) {
+  function search(ts, moves) {
+    if (ts.length === 1) return ts[0].v === target ? moves : null;
+    for (const a of ts) for (const b of ts) {
+      if (a.i === b.i) continue;
+      for (const op of ["+", "−", "×", "÷"]) {
+        if (op === "÷" && (!b.v || a.v % b.v)) continue;
+        const v = op === "+" ? a.v+b.v : op === "−" ? a.v-b.v : op === "×" ? a.v*b.v : a.v/b.v;
+        const answer = search([...ts.filter(t => t.i !== a.i && t.i !== b.i), { i:a.i, v }],
+          [...moves, { a:a.i, b:b.i, op }]);
+        if (answer) return answer;
+      }
+    }
+    return null;
+  }
+  return search(values.map((v,i) => ({v,i})), []);
+}
+async function tabTo(p, locator) {
+  for (let i=0;i<35;i++) {
+    if (await locator.evaluate(el => el === document.activeElement)) return;
+    await p.keyboard.press("Tab");
+  }
+  throw Error("Fant ikke kontrollen med Tab");
+}
+async function play(p, keyboard = false) {
+  const target = Number(await p.locator(".gp-target strong").innerText());
+  const values = await p.locator(".gp-tile").allTextContents();
+  const moves = solve(values.map(Number), target);
+  assert.ok(moves);
+  const ops = { "+":"Pluss", "−":"Minus", "×":"Gange", "÷":"Dele" };
+  for (const m of moves) {
+    if (keyboard) {
+      const a = p.locator('[data-tile="' + m.a + '"]');
+      if (m === moves[0]) await a.focus(); else await tabTo(p,a);
+      await p.keyboard.press("Enter");
+      await p.keyboard.press({"+":"Shift+Equal","−":"Minus","×":"x","÷":"Slash"}[m.op]);
+      await tabTo(p,p.locator('[data-tile="' + m.b + '"]'));
+      await p.keyboard.press("Enter");
+    } else {
+      await p.locator('[data-tile="' + m.a + '"]').click();
+      await p.getByRole("button", { name: ops[m.op], exact:true }).click();
+      await p.locator('[data-tile="' + m.b + '"]').click();
+    }
+  }
+  await p.locator(".gp-win").waitFor();
+}
+try {
+  const context = await browser.newContext({ viewport: { width:1440,height:900 }, reducedMotion:"reduce", locale:"nb-NO" });
+  await context.route("**/api/**", route => route.fulfill({ json: { entries: [] } }));
+  await context.addInitScript(values => {
+    for (const [key,value] of Object.entries(values)) if (localStorage.getItem(key) === null) localStorage.setItem(key,value);
+  }, sentinels);
+  const p = await context.newPage();
+  p.on("pageerror", e => errors.push(e.message));
+  await p.goto(origin + "/spill");
+  await p.getByRole("heading", { name:"Dagens utfordringer" }).waitFor();
+  assert.match(await p.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
+  await screenshot(p, "desktop-lys-i-dag");
+  await p.getByRole("button", { name:"Bytt til mørk modus" }).click();
+  await screenshot(p, "desktop-mork-i-dag");
+  await nav(p).getByRole("link", { name:"Arkade" }).click();
+  await p.getByRole("heading", { name:"Arkade" }).waitFor();
+  await screenshot(p, "desktop-mork-arkade");
+  await p.getByRole("link", { name:/Spill Numerix/ }).click();
+  await p.locator(".gp-tile").first().click();
+  await nav(p).getByRole("link", { name:"Min profil" }).click();
+  await p.getByRole("heading", { name:"Min profil" }).waitFor();
+  await p.goBack();
+  assert.equal(await p.locator('.gp-tile[aria-pressed="true"]').count(),1);
+  await p.keyboard.press("ArrowRight");
+  await p.getByRole("button", { name:"Hint", exact:true }).click();
+  await p.getByRole("button", { name:"Start på nytt" }).click();
+  await play(p);
+  assert.match(await p.locator(".gp-win").innerText(), /0 XP/);
+  await p.getByRole("button", { name:/Neste oppgave/ }).click();
+  await play(p, true);
+  assert.match(await p.locator(".gp-win").innerText(), /10 XP/);
+  await screenshot(p, "desktop-mork-numerix-fullfort");
+  await nav(p).getByRole("link", { name:"Min profil" }).click();
+  await p.getByRole("button", { name:"Lagre fremdrift på denne enheten" }).click();
+  await p.getByRole("button", { name:"Rediger profil" }).click();
+  await p.getByLabel("Visningsnavn (valgfritt)").fill("Testspiller");
+  await p.getByRole("button", { name:"Prisme" }).click();
+  await p.reload();
+  await p.getByRole("heading", { name:"Testspiller" }).waitFor();
+  await p.getByRole("button", { name:"Bytt til mørk modus" }).click();
+  await screenshot(p, "desktop-mork-profil");
+  await p.getByRole("button", { name:"Slå av og slett lokal kopi" }).click();
+  p.once("dialog", dialog => dialog.accept());
+  await p.getByRole("button", { name:"Nullstill spillprofil" }).click();
+  const data = await p.evaluate(keys => Object.fromEntries(keys.map(k => [k,localStorage.getItem(k)])), Object.keys(sentinels));
+  assert.deepEqual(data,sentinels);
+  await p.getByRole("button", { name:"Bytt til lys modus" }).click();
+  for (const width of [320,390,430,768,1024,1440]) {
+    await p.setViewportSize({ width, height:844 });
+    for (const route of ["/spill","/spill/arkade","/spill/min-profil","/spill/numerix","/spill/numerix?modus=dagens"]) {
+      const response = await p.goto(origin + route);
+      assert.equal(response.status(),200,route);
+      await p.locator(".game-platform").waitFor();
+      await noOverflow(p,width);
+    }
+    if (width === 390) {
+      await p.goto(origin + "/spill"); await screenshot(p,"mobil-lys-i-dag");
+      await p.getByRole("button",{name:"Bytt til mørk modus"}).click();
+      await screenshot(p,"mobil-mork-i-dag");
+      await nav(p).getByRole("link",{name:"Arkade"}).click(); await screenshot(p,"mobil-mork-arkade");
+      await p.getByRole("link",{name:/Spill Numerix/}).click(); await screenshot(p,"mobil-mork-numerix");
+    }
+  }
+  await p.goto(origin + "/rentes-rente");
+  assert.equal(await p.locator(".game-platform").count(),0);
+  await p.goto(origin + "/verdensquiz");
+  assert.equal(await p.locator(".game-platform").count(),0);
+  assert.deepEqual(errors,[]);
+  await context.close();
+  const touch = await browser.newContext({ viewport:{width:390,height:844}, hasTouch:true, isMobile:true });
+  const m = await touch.newPage();
+  await m.goto(origin + "/spill/numerix?modus=dagens");
+  await m.locator(".gp-tile").first().tap();
+  assert.equal(await m.locator('.gp-tile[aria-pressed="true"]').count(),1);
+  await m.getByRole("button",{name:"Start på nytt"}).tap();
+  assert.equal(await m.locator('.gp-tile[aria-pressed="true"]').count(),0);
+  await touch.close();
+  const broken = await browser.newContext();
+  await broken.addInitScript(() => {
+    localStorage.setItem("game-platform:consent:v1","yes");
+    localStorage.setItem("game-platform:profile:v1","{broken");
+  });
+  const q = await broken.newPage();
+  await q.goto(origin + "/spill/min-profil");
+  await q.getByText(/Lagret spillprofil kunne ikke leses/).waitFor();
+  assert.equal(await q.evaluate(() => localStorage.getItem("game-platform:profile:v1")),"{broken");
+  await broken.close();
+  console.log("Godkjent lokal nettleserkontroll av ruter, historikk, hint/XP, lagring og seks bredder.");
+} finally { await browser.close(); }

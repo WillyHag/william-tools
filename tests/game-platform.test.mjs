@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+const require = createRequire(import.meta.url);
+require("./game-platform-loader.cjs");
+const engine = require("../features/games/numerix/engine.ts");
+const board = require("../features/games/numerix/board.ts");
+const progress = require("../features/games/progression/progression.ts");
+const storage = require("../features/games/storage/player-storage.ts");
+const release = require("../features/games/config/release.ts");
+const bank = JSON.parse(readFileSync(new URL("../features/games/numerix/puzzles.json", import.meta.url)));
+
+function reference(expression) {
+  const tokens = expression.match(/\d+|[()+−×÷]/g);
+  assert.equal(tokens.join(""), expression.replace(/\s/g, ""));
+  let i = 0; const numbers = [];
+  function term() {
+    if (/^\d+$/.test(tokens[i])) { const n = Number(tokens[i++]); numbers.push(n); return n; }
+    assert.equal(tokens[i++], "(");
+    const a = term(), op = tokens[i++], b = term();
+    assert.equal(tokens[i++], ")");
+    if (op === "+") return a+b;
+    if (op === "−") return a-b;
+    if (op === "×") return a*b;
+    assert.equal(op, "÷"); assert.notEqual(b, 0); assert.equal(a%b, 0); return a/b;
+  }
+  const value = term(); assert.equal(i, tokens.length);
+  return { value, numbers: numbers.sort((a,b) => a-b) };
+}
+test("alle 96 oppgaver har uavhengig kontrollert heltallsløsning med de fire brikkene", () => {
+  for (const [difficulty, puzzles] of Object.entries(bank)) {
+    assert.equal(puzzles.length, 24, difficulty);
+    puzzles.forEach((p, i) => {
+      const result = reference(p.solution);
+      assert.equal(result.value, p.target, difficulty + ":" + i);
+      assert.deepEqual(result.numbers, [...p.numbers].sort((a,b) => a-b));
+      assert.ok(engine.hintMove(engine.tiles(p.numbers), p.target));
+    });
+  }
+});
+test("deling og like brikker følger reglene", () => {
+  assert.equal(engine.calculate(8,4,"÷"), 2);
+  assert.equal(engine.calculate(7,2,"÷"), null);
+  assert.equal(engine.calculate(2,0,"÷"), null);
+  assert.equal(engine.calculate(2,5,"−"), -3);
+  const [a,b] = engine.tiles([4,4]);
+  assert.notEqual(a.id,b.id); assert.equal(engine.combine(a,b,"+","r").value,8);
+  assert.equal(engine.combine(a,a,"+","r"),null);
+});
+test("daglig oppgave er stabil og øving er separat", () => {
+  assert.deepEqual(engine.dailyPuzzle("2026-08-11"),engine.dailyPuzzle("2026-08-11"));
+  assert.notEqual(engine.dailyPuzzle("2026-08-11").id,engine.dailyPuzzle("2026-08-12").id);
+  assert.notEqual(engine.dailyPuzzle("2026-08-11").id,engine.practicePuzzle("easy",0).id);
+});
+test("angre og omstart bevarer hintgrunnlag", () => {
+  const p = { id:"numerix:practice:v1:easy:0", numbers:[8,4,6,3], target:18, difficulty:"easy" };
+  let b = board.newBoard(p,true);
+  b = board.selectTile(b,0,p,100);
+  b = { ...b, operator:"÷" };
+  b = board.selectTile(b,1,p,200);
+  assert.equal(b.slots[0].value,2); assert.equal(b.slots[1],null);
+  b = board.undoMove(b,300); assert.equal(b.slots[0].value,8); assert.equal(b.usedHint,true);
+  assert.equal(board.newBoard(p,b.usedHint).usedHint,true);
+});
+const result = { id:"numerix:practice:v1:easy:0", game:"numerix", mode:"practice", difficulty:"easy",
+  durationMs:1234, usedHint:false, completedAt:"2026-08-11T12:00:00.000Z" };
+test("XP, hint, duplikater og tidsrekorder", () => {
+  let p = progress.freshPlayer();
+  p = progress.markAssisted(p,result.id);
+  p = progress.complete(p,result);
+  assert.equal(progress.totalXp(p),0); assert.equal(progress.bestTime(p,"easy"),null);
+  assert.equal(progress.complete(p,result),p);
+  p = progress.complete(p,{...result,id:"numerix:practice:v1:easy:1",durationMs:2000});
+  assert.equal(progress.totalXp(p),10); assert.equal(progress.bestTime(p,"easy"),2000);
+  p = progress.complete(p,{...result,id:"numerix:practice:v1:hard:0",difficulty:"hard"});
+  assert.equal(progress.totalXp(p),45);
+});
+function fakeStore(initial) {
+  const data = new Map(Object.entries(initial)), touched = [];
+  return { data, touched,
+    getItem(k) { touched.push(k); return data.get(k) ?? null; },
+    setItem(k,v) { touched.push(k); data.set(k,v); },
+    removeItem(k) { touched.push(k); data.delete(k); },
+    clear() { throw Error("Global sletting er forbudt"); },
+  };
+}
+test("lokal lagring og sletting berører aldri økonomi eller geografihistorikk", () => {
+  const unrelated = {"finance:synthetic":"private-test", "william-world-quiz-best-v1":"42"};
+  const s = fakeStore(unrelated);
+  assert.equal(storage.loadPlayer(s).enabled,false);
+  const p = progress.complete(progress.freshPlayer(),result);
+  assert.ok(storage.enableStorage(s,p)); assert.ok(storage.savePlayer(s,p));
+  assert.equal(storage.loadPlayer(s).player.results.length,1);
+  assert.ok(storage.deleteStorage(s));
+  for (const [k,v] of Object.entries(unrelated)) assert.equal(s.data.get(k),v);
+  assert.ok(s.touched.every(k => [storage.STORAGE_KEY,storage.CONSENT_KEY].includes(k)));
+});
+test("ødelagt eller utilgjengelig lagring overskrives ikke", () => {
+  const s = fakeStore({[storage.CONSENT_KEY]:"yes",[storage.STORAGE_KEY]:"{broken"});
+  const state = storage.loadPlayer(s);
+  assert.equal(state.enabled,false); assert.ok(state.warning);
+  assert.equal(storage.enableStorage(s,state.player),false);
+  assert.equal(s.data.get(storage.STORAGE_KEY),"{broken");
+  assert.equal(storage.loadPlayer({getItem(){throw Error("blocked");}}).enabled,false);
+  assert.equal(storage.parsePlayer('{"version":2}'),null);
+});
+test("produksjon er stengt også ved en senere sammenslåing", () => {
+  assert.equal(release.gamePreviewEnabled({NODE_ENV:"production",VERCEL_ENV:"production"}),false);
+  assert.equal(release.gamePreviewEnabled({NODE_ENV:"production"}),false);
+  assert.equal(release.gamePreviewEnabled({NODE_ENV:"production",VERCEL_ENV:"preview"}),true);
+  assert.equal(release.gamePreviewEnabled({NODE_ENV:"development"}),true);
+});
