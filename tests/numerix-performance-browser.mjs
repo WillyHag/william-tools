@@ -33,7 +33,12 @@ try {
   await shot("mobil-numerix");
   for(const width of [320,390,430,768,1440]) {
     await p.setViewportSize({width,height:900});
-    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Bredde "+width);
+    // Vent til media queries og layout er oppdatert etter størrelsesendringen.
+    const layout=await p.evaluate(async()=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      return {scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+    });
+    assert.ok(layout.scrollWidth<=layout.viewport,"Bredde "+width+" "+JSON.stringify(layout));
   }
   await p.goto(origin+"/numerix-statistikk-demo");
   await p.getByRole("heading",{name:"Eksempel på spillerhistorikk"}).waitFor();
