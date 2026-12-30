@@ -21,12 +21,12 @@ function GameCard({ game, daily = false }: { game: GameDefinition; daily?: boole
     <div className="gp-card-body">
       <div className="gp-card-meta"><span>{game.category}</span><span>{game.status === "external" ? "Åpnes i eget spill" : done ? "Fullført" : daily ? "Åpen" : "Fri øving"}</span></div>
       <h2>{game.name}</h2><p>{game.description}</p>
-      {game.status === "external" && <p className="gp-note">Åpner det eksisterende geografispillet. Velg dagens utfordring der. Resultater vises på spillsiden.</p>}
+      {game.status === "external" && <p className="gp-note">{daily ? "Åpner dagens utfordring i Land for land." : "Åpner det eksisterende geografispillet."} Resultater vises på spillsiden.</p>}
       <div className="gp-actions">
         <Link className="gp-button" href={daily ? game.dailyHref : game.href} prefetch={false}>
-          {game.status === "external" ? "Åpne Land for land" : done ? "Spill dagens igjen" : "Spill " + game.name} <span aria-hidden="true">→</span>
+          {game.status === "external" ? daily ? "Dagens utfordring i Land for land" : "Åpne Land for land" : done ? "Spill dagens igjen" : "Spill " + game.name} <span aria-hidden="true">→</span>
         </Link>
-        {!daily && game.status === "playable" && <Link className="gp-text-link" href={game.dailyHref} prefetch={false}>Dagens utfordring</Link>}
+        {!daily && <Link className="gp-text-link" href={game.dailyHref} prefetch={false}>Dagens utfordring</Link>}
       </div>
     </div>
   </article>;

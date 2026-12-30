@@ -1,6 +1,7 @@
 import { combine, tiles, type Operator, type Puzzle, type Tile } from "./engine";
 
-export type Snapshot = { slots: (Tile | null)[] };
+export type Calculation = { left: number; operator: Operator; right: number; result: number };
+export type Snapshot = { slots: (Tile | null)[]; calculation: Calculation };
 export type Board = {
   slots: (Tile | null)[]; selected: number | null; operator: Operator | null;
   undo: Snapshot[]; status: "playing" | "won" | "stuck"; message: string;
@@ -24,7 +25,8 @@ export function selectTile(b: Board, index: number, p: Puzzle, now: number): Boa
   slots[b.selected] = result; slots[index] = null;
   const finished = slots.filter(Boolean).length === 1;
   const status = finished ? result.value === p.target ? "won" : "stuck" : "playing";
-  return { ...b, slots, selected: null, operator: null, undo: [...b.undo, { slots: b.slots }],
+  return { ...b, slots, selected: null, operator: null, undo: [...b.undo, { slots: b.slots,
+    calculation: { left: first.value, operator: b.operator, right: tile.value, result: result.value } }],
     status, message: status === "stuck" ? "Målet ble ikke truffet. Angre eller start på nytt." : "",
     elapsed: status === "playing" ? b.elapsed : elapsed(b, now),
     startedAt: status === "playing" ? b.startedAt ?? now : null };

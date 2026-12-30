@@ -73,7 +73,9 @@ test("angre og omstart bevarer hintgrunnlag", () => {
   b = { ...b, operator:"÷" };
   b = board.selectTile(b,1,p,200);
   assert.equal(b.slots[0].value,2); assert.equal(b.slots[1],null);
+  assert.deepEqual(b.undo[0].calculation,{left:8,operator:"÷",right:4,result:2});
   b = board.undoMove(b,300); assert.equal(b.slots[0].value,8); assert.equal(b.usedHint,true);
+  assert.equal(b.undo.length,0);
   assert.equal(board.newBoard(p,b.usedHint).usedHint,true);
 });
 const result = { id:"numerix:practice:v1:easy:0", game:"numerix", mode:"practice", difficulty:"easy",

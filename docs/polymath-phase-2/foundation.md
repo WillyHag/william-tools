@@ -2,7 +2,7 @@
 
 ## Omfang
 
-Fasen etablerer en lokal og Vercel-forhåndsvisbar spillflate. Polymath er arbeidsnavn. Ingen offentlig lansering, nye tjenester eller endringer i økonomiverktøyene og Land for land inngår.
+Fasen etablerer en lokal og Vercel-forhåndsvisbar spillflate. Polymath er arbeidsnavn. Ingen offentlig lansering, nye tjenester eller endringer i økonomiverktøyene inngår. Land for land har fått lenkevalg for dagens utfordring og retur til Arkade i forhåndsvisningen. Spillreglene er uendret.
 
 ## Struktur
 
@@ -43,7 +43,7 @@ Den første spillbare integrasjonen bruker en kontrollert bank med 24 oppgaver p
 
 ## Land for land i fase 2.2
 
-Åpne eksisterende /verdensquiz og la spilleren velge dagens utfordring der. En senere integrasjon kan tilby en liten, eksplisitt og samtykkestyrt resultatkontrakt fra det eksisterende spillet. Bevar kart, landdata, toppliste, personvern og historikk i det eksisterende spillet. Unngå lesing av dets lagringsnøkler fra spillplattformen.
+Lenken for dagens utfordring åpner eksisterende /verdensquiz med dagens modus valgt. Spilleren starter selv runden. Ved inngang fra spillflaten vises en lenke tilbake til Arkade i forhåndsvisningen. Siden leser lenkevalgene på serveren og rendres derfor per forespørsel. En senere integrasjon kan tilby en liten, eksplisitt og samtykkestyrt resultatkontrakt fra det eksisterende spillet. Bevar kart, landdata, toppliste, personvern og historikk i det eksisterende spillet. Unngå lesing av dets lagringsnøkler fra spillplattformen.
 
 ## Selvstendig drift
 

@@ -21,6 +21,9 @@ function clock(ms: number) {
   const s = Math.floor(ms / 1000);
   return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0");
 }
+function numberLabel(value: number) {
+  return value < 0 ? "(−" + Math.abs(value) + ")" : String(value);
+}
 function spatialFocus(root: HTMLElement, key: Direction) {
   const current = document.activeElement as HTMLElement | null;
   const controls = Array.from(root.querySelectorAll<HTMLElement>("[data-roam]:not(:disabled)"));
@@ -36,8 +39,6 @@ export default function Numerix({ daily }: { daily: boolean }) {
   const boardRefs = useRef<Record<string, Board>>({});
   const area = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(0);
-  const [sound, setSound] = useState(false);
-  const audio = useRef<AudioContext | null>(null);
   const id = puzzle.id;
 
   useEffect(() => { boardRefs.current[id] = board; }, [id, board]);
@@ -66,19 +67,6 @@ export default function Numerix({ daily }: { daily: boolean }) {
     return () => { window.clearTimeout(resume); pause(); document.removeEventListener("visibilitychange", visibility); window.clearInterval(timer); };
   }, [id, putBoard]);
 
-  function cue(win = false) {
-    if (!sound) return;
-    try {
-      const ctx = audio.current || new AudioContext(); audio.current = ctx;
-      if (ctx.state === "suspended") void ctx.resume();
-      (win ? [523, 659, 784] : [392]).forEach((hz, i) => {
-        const start = ctx.currentTime+i*.065, osc = ctx.createOscillator(), gain = ctx.createGain();
-        osc.frequency.value = hz; gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(.025, start+.01); gain.gain.exponentialRampToValueAtTime(.001,start+.1);
-        osc.connect(gain); gain.connect(ctx.destination); osc.start(start); osc.stop(start+.11);
-      });
-    } catch { /* Sound is optional. */ }
-  }
   function focusTile(index: number | null) {
     if (index !== null) requestAnimationFrame(() => area.current?.querySelector<HTMLElement>('[data-tile="' + index + '"]')?.focus({ preventScroll: true }));
   }
@@ -92,13 +80,13 @@ export default function Numerix({ daily }: { daily: boolean }) {
       finish({ id, game: "numerix", mode: daily ? "daily" : "practice", difficulty: puzzle.difficulty,
         durationMs: next.elapsed, usedHint, completedAt: new Date().toISOString() });
     }
-    putBoard(id, next); cue(next.status === "won");
+    putBoard(id, next);
     if (next.status === "won") requestAnimationFrame(() => area.current?.querySelector<HTMLElement>(".gp-win")?.focus({ preventScroll: true }));
     else if (next.undo.length > board.undo.length) focusTile(board.selected);
   }
   function operator(op: Operator) {
     if (board.status !== "playing") return;
-    putBoard(id, { ...board, operator: board.operator === op ? null : op, message: "" }); cue();
+    putBoard(id, { ...board, operator: board.operator === op ? null : op, message: "" });
   }
   function undo(time: number) {
     if (board.status === "won") return;
@@ -182,7 +170,12 @@ export default function Numerix({ daily }: { daily: boolean }) {
         <h2>Oppgaven</h2><p>Tid {clock(board.startedAt === null ? board.elapsed : elapsed(board, Math.max(now, board.startedAt)))}</p>
         <p>{difficultyLabel(puzzle.difficulty)} · {xpRules[puzzle.difficulty]} XP uten hint</p>
         {best !== null && <p>Beste øvingstid {clock(best)}</p>}
-        <label className="gp-sound"><input type="checkbox" checked={sound} onChange={e => setSound(e.target.checked)} /> Spill lyd</label>
+        <section className="gp-calculations" aria-label="Utregning" aria-live="polite">
+          <h2>Utregning</h2>
+          {board.undo.length ? <ol>{board.undo.map(({ calculation: c }, index) =>
+            <li key={index}>{numberLabel(c.left)} {c.operator} {numberLabel(c.right)} = <strong>{c.result}</strong></li>)}</ol> :
+            <p>Regnestykkene vises her når du kombinerer brikker.</p>}
+        </section>
         <details><summary>Tastatur og regler</summary>
           <p>Piltaster flytter fokus. Enter eller mellomrom velger. +, −, *, / velger regnetegn. Backspace angrer, R starter på nytt og Escape avbryter valget.</p>
           <p>Deling må gi et helt tall. Negative mellomresultater er tillatt. Hint eller løsning gir 0 XP og ingen tidsrekord.</p>

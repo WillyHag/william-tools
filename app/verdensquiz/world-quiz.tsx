@@ -1,6 +1,7 @@
 "use client";
 
 import { flushSync } from "react-dom";
+import Link from "next/link";
 import { Globe } from "../components/illustrations";
 import "./atlas.css";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -17,7 +18,7 @@ type PaceRound = { splits: Split[]; seconds: number };
 type MissStats = Record<string, { misses: number; rounds: number }>;
 type LeaderboardEntry = { name: string; mode: string; found: number; total: number; percent: number; seconds: number; createdAt: string };
 
-export default function WorldQuiz() {
+export default function WorldQuiz({ initialDaily = false, showArcadeLink = false }: { initialDaily?: boolean; showArcadeLink?: boolean }) {
   const splits=useRef<Split[]>([]);
   const penalties=useRef(0);
   const missedTargets=useRef(new Set<string>());
@@ -36,7 +37,7 @@ export default function WorldQuiz() {
   const dailyRequest=useRef(0);
   const wrongTimer=useRef<number|null>(null);
   useEffect(()=>()=>{if(wrongTimer.current!==null) window.clearTimeout(wrongTimer.current);},[]);
-  const [selection, setSelection] = useState<string>("World");
+  const [selection, setSelection] = useState<string>(initialDaily ? "Daily" : "World");
   const theme = useStoredValue("william-world-quiz-theme") === "dark" ? "dark" : "light";
   const [mapStatus, setMapStatus] = useState<MapStatus>("loading");
   const [gameMode, setGameMode] = useState<"type" | "map">("type");
@@ -503,6 +504,9 @@ export default function WorldQuiz() {
   return (
     <div className="atlas" data-theme={theme}>
       <section className="quiz wrap">
+        {showArcadeLink && <nav aria-label="Spillplattform" className="mb-3">
+          <Link href="/spill/arkade" prefetch={false} className="inline-flex min-h-10 items-center rounded border border-rule px-3 text-sm font-semibold text-rust hover:border-ink">← Til Arkade</Link>
+        </nav>}
         <div className={phase === "running" || phase === "paused" ? "sr-only" : "game-intro"}>
           <Globe />
           <div>
@@ -570,7 +574,7 @@ export default function WorldQuiz() {
           <p className="text-sm">Land du ofte mangler · basert på rundene dine på denne enheten</p>
           <button type="button" onClick={()=>{setGameMode("type");setSelection("World");setPracticeCountries(worstCountries);setAnswers([]);setGuess("");setMessage("");setSeconds(0);setMapReview(null);setPhase("ready");requestAnimationFrame(()=>boardRef.current?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",block:"start"}));}} className="mt-2 min-h-10 rounded border border-ink px-3 text-sm text-rust">Øv på de {worstCountries.length} vanskeligste ↗</button>
         </div>}
-        <section ref={boardRef} aria-label="Spillbrett" className="board">
+        <section id="spillbrett" ref={boardRef} aria-label="Spillbrett" className="board scroll-mt-3">
           {phase === "running" ? (
             <div className="hud sticky top-0 z-30 border-y border-rule bg-paper px-3 py-2 sm:border sm:px-5 sm:py-3">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs tabular-nums">

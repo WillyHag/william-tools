@@ -105,8 +105,9 @@
 .gp-operators button[aria-pressed="true"] { background:var(--accent); color:var(--accent-text) }
 .gp-win { display:grid; gap:8px; padding:15px; border-radius:16px; background:var(--good-bg); color:var(--good) }
 .gp-win-mark { font-size:30px; font-weight:800 }
-.gp-sound { display:flex; gap:8px; align-items:center; min-height:44px }
-.gp-sound input { accent-color:var(--accent); width:20px; height:20px }
+.gp-calculations { border-top:1px solid var(--line); padding-top:12px; display:grid; gap:8px }
+.gp-calculations ol { margin:0; padding-left:23px; display:grid; gap:7px; font-variant-numeric:tabular-nums }
+.gp-calculations li { overflow-wrap:anywhere }
 .gp-game-side summary { cursor:pointer; font-weight:750; min-height:36px }
 .gp-footer { border-top:1px solid var(--line); max-width:1190px; margin:auto; padding:15px clamp(16px,4vw,52px) 24px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:13px }
 .gp-footer nav { display:flex; gap:14px; flex-wrap:wrap }

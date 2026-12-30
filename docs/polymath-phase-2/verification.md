@@ -15,9 +15,9 @@ Summen av gzip-komprimerte skript i den lokale produksjonsbyggingen, i byte. HTM
 | --- | ---: | ---: | ---: |
 | `/` | 175 585 | 175 961 | +376 |
 | `/rentes-rente` | 183 142 | 183 441 | +299 |
-| `/verdensquiz` | 195 879 | 196 282 | +403 |
-| `/spill` | — | 184 774 | — |
-| `/spill/numerix` | — | 189 307 | — |
+| `/verdensquiz` | 195 879 | 196 432 | +553 |
+| `/spill` | — | 184 799 | — |
+| `/spill/numerix` | — | 189 365 | — |
 
 ## Skjermbilder
 

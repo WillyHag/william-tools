@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePlatform } from "./platform";
 import { achievements, avatars, bestTime, levelFor, totalXp } from "../progression/progression";
-import { difficultyLabel, difficulties } from "../config/registry";
+import { difficultyLabel, difficulties, games } from "../config/registry";
 import { formatDay, formatNumber } from "../i18n/messages";
 
 const avatarNames = { orbit: "Bane", prism: "Prisme", wave: "Bølge", spark: "Gnist" };
@@ -38,7 +38,7 @@ export function Profile() {
       <article className="gp-panel"><h2>Spillstatistikk</h2><p>{player.results.length} fullførte Numerix-oppgaver</p>
         <p>{player.results.filter(r => r.usedHint).length} med hint eller løsning</p>
         <p>Land for land har egen historikk på spillsiden.</p>
-        <Link href="/verdensquiz" prefetch={false} className="gp-text-link">Åpne Land for land →</Link>
+        <Link href={games.find(g => g.id === "land-for-land")!.href} prefetch={false} className="gp-text-link">Åpne Land for land →</Link>
       </article>
       <article className="gp-panel"><h2>Personlige tider</h2><p className="gp-note">Beste tid i øving uten hint.</p>
         <ul className="gp-list">{difficulties.map(d => {

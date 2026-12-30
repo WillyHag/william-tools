@@ -120,6 +120,16 @@ try {
       await p.locator(".game-platform").waitFor();
       await noOverflow(p,width);
       if (route === "/spill/numerix") {
+        assert.equal(await p.getByRole("checkbox", { name:"Spill lyd" }).count(),0);
+        const tiles = p.locator(".gp-tile"), values = (await tiles.allTextContents()).map(Number);
+        await tiles.nth(0).click();
+        await p.getByRole("button", { name:"Pluss", exact:true }).click();
+        await tiles.nth(1).click();
+        const history = p.getByRole("region", { name:"Utregning" });
+        assert.equal(await history.locator("li").count(),1);
+        assert.equal(await history.locator("li").innerText(),values[0] + " + " + values[1] + " = " + (values[0]+values[1]));
+        await p.getByRole("button", { name:"Angre", exact:true }).click();
+        assert.equal(await history.locator("li").count(),0);
         const focused = async locator => assert.ok(await locator.evaluate(el => el === document.activeElement), "Fokus ved bredde " + width);
         const names = ["Dele", "Gange", "Minus", "Pluss"];
         await p.getByRole("button", { name:names[0], exact:true }).focus();
@@ -145,6 +155,18 @@ try {
   assert.equal(await p.locator(".game-platform").count(),0);
   await p.goto(origin + "/verdensquiz");
   assert.equal(await p.locator(".game-platform").count(),0);
+  assert.equal(await p.getByRole("link", { name:/Til Arkade/ }).count(),0);
+  assert.equal(await p.getByRole("button", { name:"Dagens utfordring" }).getAttribute("aria-pressed"),"false");
+  await p.goto(origin + "/spill");
+  await p.getByRole("link", { name:/Dagens utfordring i Land for land/ }).click();
+  await p.getByRole("button", { name:"Dagens utfordring" }).waitFor();
+  assert.equal(await p.getByRole("button", { name:"Dagens utfordring" }).getAttribute("aria-pressed"),"true");
+  assert.equal(await p.getByRole("button", { name:/Start quizzen/ }).count(),1);
+  await p.getByRole("link", { name:/Til Arkade/ }).click();
+  await p.getByRole("heading", { name:"Arkade", exact:true }).waitFor();
+  await p.getByRole("link", { name:/Åpne Land for land/ }).click();
+  await p.getByRole("link", { name:/Til Arkade/ }).waitFor();
+  assert.equal(await p.getByRole("button", { name:"Dagens utfordring" }).getAttribute("aria-pressed"),"false");
   assert.deepEqual(errors,[]);
   await context.close();
   const touch = await browser.newContext({ viewport:{width:390,height:844}, hasTouch:true, isMobile:true });

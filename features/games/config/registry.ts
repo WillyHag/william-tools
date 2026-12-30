@@ -12,7 +12,7 @@ export type GameDefinition = {
 export const games: readonly GameDefinition[] = [
   { id: "land-for-land", name: t.geo, description: t.geoDescription, category: "Geografi",
     artwork: "/game-platform/land-for-land.svg", style: "geo", modes: ["daily", "practice"],
-    href: "/verdensquiz", dailyHref: "/verdensquiz", status: "external", capabilities: ["daily", "practice", "records"] },
+    href: "/verdensquiz?fra=arkade", dailyHref: "/verdensquiz?modus=dagens&fra=arkade#spillbrett", status: "external", capabilities: ["daily", "practice", "records"] },
   { id: "numerix", name: t.num, description: t.numDescription, category: "Tall",
     artwork: "/game-platform/numerix.svg", style: "num", modes: ["daily", "practice"],
     href: "/spill/numerix", dailyHref: "/spill/numerix?modus=dagens", status: "playable",
