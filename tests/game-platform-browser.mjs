@@ -206,14 +206,14 @@ try {
   assert.equal(await p.getByRole("link", { name:/Til Arkade/ }).count(),0);
   assert.equal(await p.getByRole("button", { name:"Dagens utfordring" }).getAttribute("aria-pressed"),"false");
   await p.goto(origin + "/spill");
-  await p.getByRole("link", { name:/Dagens utfordring i Land for land/ }).click();
+  await p.locator('a[href="/spill/land-for-land?modus=dagens"]').click();
   await p.getByRole("button", { name:"Dagens utfordring" }).waitFor();
   assert.equal(await p.getByRole("button", { name:"Dagens utfordring" }).getAttribute("aria-pressed"),"true");
   assert.equal(await p.getByRole("button", { name:/Start quizzen/ }).count(),1);
-  await p.getByRole("link", { name:/Til Arkade/ }).click();
+  await p.getByRole("link", { name:/← Arkade/ }).click();
   await p.getByRole("heading", { name:"Arkade", exact:true }).waitFor();
-  await p.getByRole("link", { name:/Åpne Land for land/ }).click();
-  await p.getByRole("link", { name:/Til Arkade/ }).waitFor();
+  await p.locator('a[href="/spill/land-for-land"]').click();
+  await p.getByRole("link", { name:/← Arkade/ }).waitFor();
   assert.equal(await p.getByRole("button", { name:"Dagens utfordring" }).getAttribute("aria-pressed"),"false");
   assert.deepEqual(errors,[]);
   await p.goto(origin + "/numerix-feiring");
