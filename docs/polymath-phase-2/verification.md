@@ -1,4 +1,12 @@
-# Kontroll av fase 2.0
+# Teknisk kontroll
+
+## Fase 2.1A
+
+Katalogens 4 000 oppgaver er kontrollert med en uavhengig heltallsløser. TypeScript, ESLint, enhetstester, produksjonsbygg og lokal nettlesertest er kjørt. Nettlesertesten dekker blant annet tastatur, hint, navigasjon og seks skjermbredder. Én eksisterende Redis-test kan hoppes over når Redis ikke er konfigurert.
+
+Se [motor, målinger og spilltest](numerix-engine.md), [oppgaveeksempler](numerix-examples.md) og [desktop](screenshots/numerix-2-1a-desktop.png) og [mobil](screenshots/numerix-2-1a-mobil.png).
+
+## Fase 2.0
 
 ## Teknisk kontroll
 

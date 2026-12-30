@@ -9,7 +9,7 @@ Fasen etablerer en lokal og Vercel-forhåndsvisbar spillflate. Polymath er arbei
 - app/spill har rutene, egen layout og avgrensede Modern Arcade-tokens.
 - features/games/components har navigasjon, økttilstand, kort og profil. Økten beholdes ved klientnavigasjon innenfor spillflaten. Full sideinnlasting starter en ny økt når lokal lagring ikke er valgt.
 - config samler merkevare, spillregister, UTC-dato og publiseringssperre.
-- numerix har typede regneregler, brett, hint og en forhåndskontrollert oppgavebank.
+- numerix har typede regneregler, brett, løser, hint og en versjonert oppgavekatalog.
 - progression har versjonert profil, XP-regler, nivå og rekorder.
 - storage har streng validering og avgrensede lagringsoperasjoner.
 - i18n har delte tekster og dato- og tallformattering. Norsk bokmål er aktivt språk. Engelske fellesbegreper er forberedt.
@@ -39,7 +39,7 @@ Se skjermbildene i screenshots. Referansen bruker den godkjente fase 1.2-prototy
 
 ## Numerix i fase 2.1
 
-Den første spillbare integrasjonen bruker en kontrollert bank med 24 oppgaver per nivå fra fase 1.2-generatoren. Daglig oppgave bestemmes av UTC-dato og bankversjon. Banken kan gjenta innhold på tvers av datoer. Øvingsoppgaver har stabile ID-er og gir ikke nye belønninger ved gjentakelse. Utvid og kvalitetssikre banken eller generatoren før offentlig bruk. Videre arbeid omfatter grundigere nivåkalibrering, mobil- og skjermlesertesting, mer gjennomarbeidede fullførings- og delingsflater og kontroll av tidsmåling. Ingen ny spillmekanikk er nødvendig.
+Numerix har nå 1 000 kontrollerte oppgaver per nivå. Se [motoren](numerix-engine.md) for generering, daglig versjon, hint, statistikk og videre utvidelser.
 
 ## Land for land i fase 2.2
 
