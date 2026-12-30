@@ -70,7 +70,7 @@ export function Today() {
         <p>{player.name ? "Velkommen tilbake, " + player.name + ". Velg hvor du vil begynne." :
           "En ny dag. Velg hvor du vil begynne."}</p>
       </div>
-      <Mascot key={complete ? "fullført" : "start"} automatic={complete} />
+      <Mascot automatic={complete} />
     </div>
     {complete && <div className="gp-daily-summary"><strong>Dagens utfordringer er fullført.</strong><span>Godt spilt.</span></div>}
     <div className="gp-section-rule"><h2>Spill i dag</h2>

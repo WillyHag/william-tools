@@ -60,8 +60,22 @@
 .gp-eyebrow,.gp-card-meta { color:var(--rust); font-weight:700; font-size:12px; letter-spacing:.12em; text-transform:uppercase }
 .gp-editorial-intro { display:grid; grid-template-columns:minmax(0,1fr) clamp(190px,24vw,320px); align-items:center; gap:16px; padding-bottom:24px; border-bottom:1px solid var(--line) }
 .gp-mascot { position:relative; display:block; width:100%; padding:0; border:0; background:transparent; align-self:center }
-.gp-mascot img { display:block; width:100%; height:auto; position:relative; z-index:1 }
-.gp-mascot::after { content:""; position:absolute; bottom:4%; left:8%; right:7%; border-bottom:1px solid var(--line) }
+.gp-mascot-art { display:block; width:100%; height:auto; overflow:hidden }
+.gp-mascot-flight { transform-box:fill-box; transform-origin:center; animation:gp-bird-arrive 1.4s ease-in-out both }
+.gp-mascot-ear { transform-box:view-box; transform-origin:53% 10%; animation:gp-ear-move 700ms ease-in-out both }
+@keyframes gp-bird-arrive {
+  0% { opacity:0; transform:translate(-240px,-150px) rotate(-18deg) }
+  18% { opacity:1 }
+  55% { transform:translate(-92px,-89px) rotate(-8deg) }
+  80% { transform:translate(-22px,-22px) rotate(5deg) }
+  100% { opacity:1; transform:translate(0,0) rotate(0) }
+}
+@keyframes gp-ear-move {
+  0%,100% { transform:rotate(0) }
+  35% { transform:rotate(2.2deg) }
+  70% { transform:rotate(-0.8deg) }
+}
+.gp-mascot::after { content:""; position:absolute; bottom:1%; left:8%; right:7%; border-bottom:1px solid var(--line) }
 .gp-mascot-decor { pointer-events:none }
 .gp-section-rule { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:5px 0 0 }
 .gp-section-rule h2 { font-size:clamp(27px,2.7vw,36px) }

@@ -47,6 +47,27 @@ async function activeNumerix(page) {
   await page.locator(".gp-merged").waitFor();
 }
 try {
+  const mascotContext = await browser.newContext({ reducedMotion:"no-preference" });
+  const mascotPage = await mascotContext.newPage();
+  await mascotPage.goto(origin + "/spill", { waitUntil:"networkidle" });
+  const mascot = mascotPage.getByRole("button", { name:"La papirfuglen lande" });
+  await mascot.click();
+  await mascotPage.locator(".gp-mascot-flight").waitFor();
+  assert.equal(await mascotPage.getByRole("button", { name:"Papirfuglen flyr inn" }).getAttribute("aria-disabled"), "true");
+  const resting = mascotPage.getByRole("button", { name:"Beveg elefantens øre" });
+  await resting.waitFor();
+  await resting.focus();
+  await mascotPage.keyboard.press("Enter");
+  assert.equal(await mascotPage.locator(".gp-mascot-flight").count(), 0);
+  assert.equal(await mascotPage.locator(".gp-mascot-ear").count(), 1);
+  await resting.click();
+  assert.equal(await mascotPage.locator(".gp-mascot-flight").count(), 0);
+  await mascotPage.getByRole("link", { name:"Min profil", exact:true }).click();
+  await mascotPage.getByRole("link", { name:"I dag", exact:true }).click();
+  await mascotPage.getByRole("button", { name:"Beveg elefantens øre" }).waitFor();
+  assert.equal(await mascotPage.locator(".gp-mascot-flight").count(), 0);
+  await mascotContext.close();
+
   const context = await browser.newContext({ locale:"nb-NO", reducedMotion:"reduce" });
   await context.route("**/api/**", route => route.fulfill({ json:{ entries:[] } }));
   await context.addInitScript(p => {
@@ -56,6 +77,10 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
+  await page.goto(origin + "/spill", { waitUntil:"networkidle" });
+  await page.getByRole("button", { name:"La papirfuglen lande" }).click();
+  await page.getByRole("button", { name:"Beveg elefantens øre" }).waitFor();
+  assert.equal(await page.locator(".gp-mascot-flight").count(), 0);
   if (capture) {
     // Prototypens skjermbilder har 1425/1440 × 900 og 375 × 844 synlige piksler.
     for (const device of ["desktop","mobile"]) for (const theme of ["light","dark"]) {
@@ -63,6 +88,10 @@ try {
         const width = device === "mobile" ? 375 : name === "arcade" ? 1440 : 1425;
         await page.setViewportSize({ width, height:device === "mobile" ? 844 : 900 });
         await ready(page, route, theme);
+        if (name === "today") {
+          await page.getByRole("button", { name:"La papirfuglen lande" }).click();
+          await page.getByRole("button", { name:"Beveg elefantens øre" }).waitFor();
+        }
         if (name === "numerix") await activeNumerix(page);
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ path:path.join(capture, [name,theme,device].join("-") + ".png") });

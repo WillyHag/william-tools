@@ -25,7 +25,7 @@ Noto Serif Display og Noto Sans gjenbrukes fra nettstedets lokale skrifter. Ordm
 
 Spillomslagene kommer fra den godkjente prototypen i fase 2.1D.1. Numerix bruker originalens SVG. Land for land er gjengitt til et komprimert WebP-bilde. Kartgrunnlagets lisens ligger i `public/game-platform/nordic/licenses/`.
 
-Elefanten og papirfuglen er plattformmaskoter. Stillbildet og de korte WebP-sekvensene er gjengitt fra prototypens originale lag og ledd. Landingen og ørebevegelsen startes ved aktivering. Fullført dagsoversikt, rekord og nivåøkning kan vise en kort feiring. Maskotene vises ikke under aktiv problemløsning. Redusert bevegelse viser stillbildet og demper effektene. Animasjonsfilene hentes først når de brukes.
+Elefanten og papirfuglen er plattformmaskoter. Elefanten bruker forsideillustrasjonen fra williamhagen.no, med føttene i originalens hvilestilling. Papirfuglens folder følger nettstedets originale tegning. Fuglens landing kan startes én gang mens spillflaten er åpen. Etter landing gir videre aktivering en liten ørebevegelse. Rekord og nivåøkning kan vise en kort ørebevegelse sammen med belønningseffektene. Maskotene vises ikke under aktiv problemløsning. Ved redusert bevegelse vises fuglen direkte på plass.
 
 ## Data og spill
 
@@ -35,7 +35,7 @@ Profilens rekorder beregnes fra kvalifiserte klassiske resultater per vanskeligh
 
 ## Visuell gjennomgang
 
-Bildene sammenligner godkjent Concept G med den faktiske lokale forhåndsvisningen. Venstre side viser prototypen. Høyre side viser implementasjonen. Desktop bruker 1425 × 900 synlige piksler, med 1440 × 900 for Arkade. Mobil bruker 375 × 844. De seks påkrevde breddene 320, 390, 430, 768, 1024 og 1440 er kontrollert separat i begge temaer.
+Bildene sammenligner godkjent Concept G med den faktiske lokale forhåndsvisningen. Venstre side viser prototypen. Høyre side viser implementasjonen. Desktop bruker 1425 × 900 synlige piksler, med 1440 × 900 for Arkade. Mobil bruker 375 × 844. De seks påkrevde breddene 320, 390, 430, 768, 1024 og 1440 er kontrollert separat i begge temaer. Bildene av I dag viser forsideillustrasjonen fra williamhagen.no med fuglen på plass.
 
 | Visning | Lys desktop | Mørk desktop | Lys mobil | Mørk mobil |
 | --- | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ Enkeltbilder av implementasjonen finnes i [implementasjon](screenshots/nordic-ed
 - Start skjuler måltall og tall til spilleren begynner. Oppgavens reelle tall, tid og resultater avviker fra prototypens eksempel.
 - Dagens geografistatus avhenger av eksisterende samtykkestyrt historikk. En delvis registrert runde vises som registrert. Uten historikk kan fullføring ikke fastslås.
 - Navigasjonen viser også nivå. Spillkortene beholder egne handlinger for dagens utfordring. Profilen viser flere faktiske statistikker, filtre og personvernvalg enn prototypen.
-- Maskotene bruker korte, forhåndsgjengitte sekvenser fra originalens lag. Ved redusert bevegelse brukes et stillbilde. Illustrasjoner og detaljer kan derfor avvike litt fra lerretets kontinuerlige bevegelse.
+- Maskoten bruker nettstedets forsideillustrasjon og en kort landing med lokal ørebevegelse. Føttene og kroppen står stille. Bevegelsen avviker fra prototypens kontinuerlige bevegelse.
 - På mobil flyttes beregningshistorikken under brettet. Spillkontroller og hjelpetekst kan gi mer rulling enn i prototypen.
 
 ## Ytelse
@@ -60,15 +60,15 @@ Målingen sammenligner samme lokale produksjonsbygg med utgangspunktet for PR #6
 
 | Rute | Skript før | Skript etter | Endring |
 | --- | ---: | ---: | ---: |
-| /spill | 183 653 | 184 603 | +950 |
-| /spill/arkade | 183 653 | 184 605 | +952 |
-| /spill/numerix | 210 836 | 211 148 | +312 |
-| /spill/min-profil | 188 491 | 188 658 | +167 |
+| /spill | 183 653 | 185 406 | +1 753 |
+| /spill/arkade | 183 653 | 185 406 | +1 753 |
+| /spill/numerix | 210 836 | 211 794 | +958 |
+| /spill/min-profil | 188 491 | 189 389 | +898 |
 | / | 176 722 | 176 631 | −91 |
 
-Spillrutenes stilark økte fra 13 437 til 13 988 gzip-byte. Forskjellen på forsiden kan skyldes komprimering av byggeskript. Ingen spillstil eller nye skrifter er lagt til på forsiden.
+Spillrutenes stilark økte fra 13 437 til 14 156 gzip-byte. Forskjellen på forsiden kan skyldes komprimering av byggeskript. Ingen spillstil eller nye skrifter er lagt til på forsiden.
 
-Spillomslagene var 3 050 rå byte samlet i utgangspunktet. De godkjente omslagene bruker 4 546 byte SVG og 137 474 byte WebP. Den nye, statiske maskoten bruker 57 428 byte på I dag. Landings-, øre- og feiringssekvensene bruker henholdsvis 71 578, 165 456 og 372 652 byte og hentes ved bruk. Kartillustrasjonen er komprimert fra prototypens store SVG. Lokale skrifter gjenbrukes. Ingen ny animasjonsbibliotek eller tjeneste er lagt til.
+Spillomslagene var 3 050 rå byte samlet i utgangspunktet. De godkjente omslagene bruker 4 546 byte SVG og 137 474 byte WebP. Elefantens forsideillustrasjon bruker omtrent 120 kB. Fugl og bevegelse bruker SVG og CSS. Kartillustrasjonen er komprimert fra prototypens store SVG. Lokale skrifter gjenbrukes. Intet nytt animasjonsbibliotek eller ny tjeneste er lagt til.
 
 ## Videre arbeid
 
