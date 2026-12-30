@@ -7,18 +7,49 @@ import "./atlas.css";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { continents, countries, isInContinent } from "../lib/countries";
+import type { GeoRound, GeoObservation, GeoState } from "@/features/games/geography/history";
+import { comparableRounds, GEO_RULES } from "@/features/games/geography/history";
 import WorldMap, { type MapStatus } from "./world-map";
 import { parseStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
 import { HISTORY_SETTING, deleteHistory, readHistory, setHistoryEnabled, writeHistory } from "../lib/quiz-history";
 
-import { findAnswer, hasCountryContinuation, elapsedSeconds } from "./quiz-core";
+import { findAnswer, hasCountryContinuation, canExtendAnswer, elapsedSeconds } from "./quiz-core";
 const labels: Record<string, string> = { "Africa": "AFRIKA", "Asia": "ASIA", "Europe": "EUROPA", "North America": "NORD-AMERIKA", "South America": "SØR-AMERIKA", "Oceania": "OSEANIA" };
 type Split = { id: string; at: number };
 type PaceRound = { splits: Split[]; seconds: number };
 type MissStats = Record<string, { misses: number; rounds: number }>;
 type LeaderboardEntry = { name: string; mode: string; found: number; total: number; percent: number; seconds: number; createdAt: string };
 
-export default function WorldQuiz({ initialDaily = false, showArcadeLink = false }: { initialDaily?: boolean; showArcadeLink?: boolean }) {
+type ActiveGeoRound = { id:string; startedAt:string; mode:"text"|"map"; scope:string; available:number;
+  practice:boolean; observations:GeoObservation[]; incorrect:number; target:string|null; targetAt:number|null; paused:boolean;
+  activeMs:number; activeSince:number|null; limitMs:number };
+export default function WorldQuiz({ initialDaily = false, showArcadeLink = false, integrated=false, platformTheme, onRound, historyControls, previousRounds }: {
+  initialDaily?: boolean; showArcadeLink?: boolean; integrated?:boolean; platformTheme?:"light"|"dark"; onRound?:(r:GeoRound)=>void; historyControls?:React.ReactNode; previousRounds?:GeoRound[];
+}) {
+  const geoRound=useRef<ActiveGeoRound|null>(null);
+  const lastGeo=useRef<GeoRound|null>(null);
+  const roundCallback=useRef(onRound);
+  const retained=useRef("");
+  useEffect(()=>{roundCallback.current=onRound;},[onRound]);
+  function finishGeo(state:GeoState, count:number, ms:number, eligible:boolean) {
+    const g=geoRound.current;
+    if (!g) return;
+    geoRound.current=null;
+    const durationMs=Math.max(0,Math.min(86400000,Math.round(ms)));
+    const activeMs=Math.max(0,Math.min(g.limitMs-penalties.current*1000,g.activeMs+(g.activeSince===null?0:Date.now()-g.activeSince)));
+    const result:GeoRound={version:1,rules:GEO_RULES,id:g.id,mode:g.mode,scope:g.scope,
+      startedAt:g.startedAt,completedAt:new Date().toISOString(),durationMs,activeMs,available:g.available,
+      correct:count,incorrect:g.incorrect,state,assistance:g.practice?"practice":"none",
+      recordEligible:eligible&&!g.practice&&state!=="abandoned",xpEligible:state==="complete"&&!g.practice&&eligible,
+      observations:g.observations.slice(0,1000)};
+    lastGeo.current=result;
+    roundCallback.current?.(result);
+  }
+  useEffect(()=>()=>{const g=geoRound.current;if(g)finishGeo("abandoned",g.mode==="map"
+    ? new Set(g.observations.filter(o=>o.kind==="identified").map(o=>o.countryId)).size
+    : new Set(g.observations.filter(o=>o.kind==="recalled"||o.kind==="assisted").map(o=>o.countryId)).size,
+    Date.now()-Date.parse(g.startedAt),false);},[]);
+
   const splits=useRef<Split[]>([]);
   const penalties=useRef(0);
   const missedTargets=useRef(new Set<string>());
@@ -38,7 +69,8 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
   const wrongTimer=useRef<number|null>(null);
   useEffect(()=>()=>{if(wrongTimer.current!==null) window.clearTimeout(wrongTimer.current);},[]);
   const [selection, setSelection] = useState<string>(initialDaily ? "Daily" : "World");
-  const theme = useStoredValue("william-world-quiz-theme") === "dark" ? "dark" : "light";
+  const legacyTheme = useStoredValue("william-world-quiz-theme") === "dark" ? "dark" : "light";
+  const theme = integrated ? platformTheme ?? "light" : legacyTheme;
   const [mapStatus, setMapStatus] = useState<MapStatus>("loading");
   const [gameMode, setGameMode] = useState<"type" | "map">("type");
   const [mapTargetIds, setMapTargetIds] = useState<string[]>([]);
@@ -133,13 +165,22 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
   const bestTime=readNumber(useStoredValue(bestKey+"-time", historyEnabled));
   const storedPace=useStoredValue(bestKey+"-pace", historyEnabled);
   useEffect(()=>{
-    if(phase==="running" && currentMapTarget) offered.current.add(currentMapTarget.id);
+    if(phase==="running" && currentMapTarget) {
+      offered.current.add(currentMapTarget.id);
+      const g=geoRound.current;
+      if(g && g.target!==currentMapTarget.id) {
+        g.target=currentMapTarget.id;g.targetAt=performance.now();g.paused=false;
+        if(g.observations.length<1000) g.observations.push({countryId:currentMapTarget.id,kind:"presented"});
+      }
+    }
   },[phase,currentMapTarget]);
 
   function saveRoundLearning(finalAnswers: string[]){
     if(completed.current)return;
     completed.current=true;
     if (!historyEnabled) return;
+    // Free recall never presents the missing countries as questions.
+    if (integrated && !isMapMode) return;
     const candidates=isMapMode?activeCountries.filter(country=>offered.current.has(country.id)):activeCountries;
     if(!candidates.length)return;
     const stats=parseStored<MissStats>(readHistory("william-quiz-misses-v1"), {}) ?? {};
@@ -152,6 +193,8 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
 
   function completeRound(finalAnswers: string[], elapsed: number) {
     const finalSeconds=Math.min(elapsed,limit);
+    finishGeo(finalAnswers.length===activeCountries.length?"complete":elapsed>=limit?"timeout":"ended",
+      finalAnswers.length,finalSeconds*1000,canSubmit);
     setSeconds(finalSeconds);
     setPhase("finished");
     saveRoundLearning(finalAnswers);
@@ -216,12 +259,24 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
     setSeconds(0);
     setPhase("ready");
   }
+  function practiceMapMisses() {
+    setLeaderboardNotice("");
+    setPracticeCountries(activeCountries.filter(country=>missedTargets.current.has(country.id)));
+    setGameMode("type");
+    setAnswers([]);
+    setGuess("");
+    setMessage("");
+    setSeconds(0);
+    setPhase("ready");
+  }
   function resetCombo() {
     lastAnswerAt.current=null;
     setCombo(0);
   }
   function skipTarget() {
     if (!currentMapTarget || phase !== "running") return;
+    if(geoRound.current && geoRound.current.observations.length<1000)
+      geoRound.current.observations.push({countryId:currentMapTarget.id,kind:"skipped"});
     resetCombo();
     missedTargets.current.add(currentMapTarget.id);
     setWrongCountryId(null);
@@ -277,8 +332,18 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
 
   function start() {
     if(dailyPending || (isMapMode && mapStatus !== "ready"))return;
-    if(phase==="running"||phase==="paused")saveRoundLearning(answers);
+    if(phase==="running"||phase==="paused") {
+      saveRoundLearning(answers);
+      finishGeo("abandoned",answers.length,seconds*1000,false);
+    }
     completed.current=false;
+    retained.current="";
+    if(integrated) geoRound.current={
+      id:"geo:"+(globalThis.crypto?.randomUUID?.() ?? Date.now()+"-"+Math.random().toString(36).slice(2)),
+      startedAt:new Date().toISOString(),mode:isMapMode?"map":"text",scope:selection,
+      available:activeCountries.length,practice:isPractice,observations:[],incorrect:0,target:null,targetAt:null,paused:false,
+      activeMs:0,activeSince:Date.now(),limitMs:limit*1000
+    };
     registered.current.clear();
     offered.current.clear();
     missedTargets.current.clear();
@@ -342,6 +407,12 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
   function pause() {
     if (phase !== "running" || startedAt === null) return;
     const elapsed = elapsedSeconds(Date.now(),startedAt,penalties.current);
+    if(geoRound.current) {
+      const g=geoRound.current;
+      g.paused=true;
+      if(g.activeSince!==null) g.activeMs+=Date.now()-g.activeSince;
+      g.activeSince=null;
+    }
     setSeconds(Math.min(elapsed, limit));
     elapsedBeforePause.current=Date.now()-startedAt;
     resetCombo();
@@ -357,6 +428,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
 
   function resume() {
     if (phase !== "paused") return;
+    if(geoRound.current) geoRound.current.activeSince=Date.now();
     setStartedAt(Date.now() - elapsedBeforePause.current);
     enterRound();
   }
@@ -404,6 +476,10 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
     if (startedAt === null || registered.current.has(country.id)) return;
     if (now - startedAt + penalties.current*1000 >= limit * 1000) { completeRound(answers,limit); return; }
     registered.current.add(country.id);
+    const g=geoRound.current;
+    if(g && g.observations.length<1000) g.observations.push(isMapMode
+      ? {countryId:country.id,kind:"identified",...(!g.paused && g.targetAt!==null?{responseMs:Math.round(performance.now()-g.targetAt)}:{})}
+      : {countryId:country.id,kind:isPractice?"assisted":"recalled"});
     const nextCombo = lastAnswerAt.current !== null && now - lastAnswerAt.current <= 8000 ? combo + 1 : 1;
     lastAnswerAt.current = now;
     setCombo(nextCombo);
@@ -422,16 +498,42 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
 
   function checkGuess(value: string, explicit: boolean) {
     if (phase !== "running" || composing.current) return;
+    if(!integrated) {
+      const match=findAnswer(activeCountries,value);
+      if(!match) { if(explicit && value.trim()) setMessage("Det landet fant jeg ikke. Prøv et annet navn."); }
+      else if(registered.current.has(match.id)) {
+        if(!explicit && hasCountryContinuation(activeCountries,value,match.id)) return;
+        setMessage(countryName(match)+(displayLanguage==="no"?" er allerede med!":" is already in!"));setGuess("");
+      } else acceptAnswer(match);
+      return;
+    }
+    const prefix=retained.current;
+    if(prefix && !value.startsWith(prefix)) {
+      const combined=prefix+value;
+      const match=findAnswer(activeCountries,combined);
+      if(canExtendAnswer(activeCountries,combined,registered.current) || (match && !registered.current.has(match.id))) {
+        value=combined;setGuess(value);
+      } else retained.current="";
+    } else if(prefix && value.length>prefix.length &&
+      !canExtendAnswer(activeCountries,value,registered.current) && !findAnswer(activeCountries,value)) {
+      value=value.slice(prefix.length).trimStart();retained.current="";setGuess(value);
+    }
     const match = findAnswer(activeCountries, value);
     if (!match) {
       if (explicit && value.trim()) setMessage("Det landet fant jeg ikke. Prøv et annet navn.");
-    } else if (registered.current.has(match.id)) {
-      if (!explicit && hasCountryContinuation(activeCountries,value,match.id)) return;
-      setMessage(countryName(match) + (displayLanguage === "no" ? " er allerede med!" : " is already in!"));
-      setGuess("");
-    } else {
-      acceptAnswer(match);
+      return;
     }
+    if (registered.current.has(match.id)) {
+      if (!explicit && canExtendAnswer(activeCountries,value,registered.current)) {
+        retained.current=value;setMessage(countryName(match)+" er allerede med. Fortsett å skrive for et lengre navn.");return;
+      }
+      setMessage(countryName(match) + (displayLanguage === "no" ? " er allerede med!" : " is already in!"));
+      retained.current="";setGuess("");return;
+    }
+    acceptAnswer(match);
+    if(!explicit && canExtendAnswer(activeCountries,value,registered.current)) {
+      retained.current=value;setGuess("");
+    } else retained.current="";
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -470,6 +572,10 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
       return;
     }
     resetCombo();
+    if(geoRound.current) {
+      geoRound.current.incorrect++;
+      if(geoRound.current.observations.length<1000) geoRound.current.observations.push({countryId:currentMapTarget.id,kind:"incorrect",selectedId:countryId});
+    }
     missedTargets.current.add(currentMapTarget.id);
     penalties.current+=2;
     setPenaltySeconds(penalties.current);
@@ -500,9 +606,17 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
   const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
   const secs = String(remaining % 60).padStart(2, "0");
   const progressLabel = phase === "paused" ? "Pauset — tiden står stille." : phase === "finished" ? (isMapMode ? `Du fant ${answers.length} av ${activeCountries.length} land.` : percent === 100 ? (newRecord ? "Ny rekord! Hele utfordringen er din." : "Hele utfordringen er din.") : `Du manglet ${activeCountries.length - answers.length} land.`) : isMapMode ? "Trykk på mållandet på kartet." : "Skriv navn på norsk eller engelsk.";
+  const currentResult=integrated && phase==="finished" ? lastGeo.current : null;
+  const earlier=currentResult?.recordEligible ? comparableRounds(previousRounds??[],currentResult) : [];
+  const previousBest=earlier.reduce<GeoRound|null>((best,r)=>!best || r.correct>best.correct ||
+    r.correct===best.correct && r.state==="complete" && r.durationMs<best.durationMs ? r : best,null);
+  const displayRecord=integrated
+    ? Boolean(currentResult?.recordEligible && previousBest && (currentResult.correct>previousBest.correct ||
+      currentResult.state==="complete" && previousBest.state==="complete" && currentResult.durationMs<previousBest.durationMs))
+    : newRecord;
 
   return (
-    <div className="atlas" data-theme={theme}>
+    <div className={integrated ? "atlas geo-quiz" : "atlas"} data-theme={theme}>
       <section className="quiz wrap">
         {showArcadeLink && <nav aria-label="Spillplattform" className="mb-3">
           <Link href="/spill/arkade" prefetch={false} className="inline-flex min-h-10 items-center rounded border border-rule px-3 text-sm font-semibold text-rust hover:border-ink">← Til Arkade</Link>
@@ -552,6 +666,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
               </div> : <button type="button" className="min-h-11 text-xs text-muted underline" onClick={() => { setConfirmDelete(true); setHistoryNotice(""); }}>Slett lagret spillhistorikk</button>}
               <p role="status" className="text-xs text-muted">{historyNotice}</p>
             </div>
+            {integrated && historyControls}
             {selection==="Daily" && !isMapMode && <p className="mt-3 text-xs text-muted">Første start per nettleser og UTC-døgn teller på topplisten. Senere forsøk er øving. Ved start lagres en nettleser-ID i en informasjonskapsel til neste UTC-midnatt og forsøket på serveren i 48 timer. Innsending stenger ved UTC-midnatt.</p>}
             <div className="mode-choice" role="group" aria-label="Velg spillmodus">
               <button type="button" onClick={() => chooseGameMode("type")} aria-pressed={!isMapMode} disabled={phase === "running" || phase === "paused"} className={`relative min-h-20 overflow-hidden border px-3 py-2.5 text-left transition ${!isMapMode ? "border-ink bg-sage text-ink" : "border-rule bg-panel text-muted hover:border-rule"} disabled:opacity-45`}>
@@ -613,9 +728,12 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
           ) : (
             <div className="mx-3 grid gap-3 sm:mx-0">
               {phase === "finished" && <section role="status" className="round-summary" tabIndex={-1}>
-                <p className="text-xs uppercase tracking-widest text-rust">{newRecord ? "Ny personlig rekord!" : percent === 100 ? "Alle land funnet!" : "Runden er over"}</p>
+                <p className="text-xs uppercase tracking-widest text-rust">{displayRecord ? "Ny personlig rekord!" : answers.length===activeCountries.length ? "Alle land funnet!" : "Runden er over"}</p>
                 <h2 className="subhead my-2">{answers.length} av {activeCountries.length} land · {percent}%</h2>
                 <p className="text-sm">Tid {formatDuration(seconds)} · Beste serie {peak} · Tidsstraff {penaltySeconds} sek · {activeCountries.length-answers.length} igjen</p>
+                {integrated && <p className="text-sm">{isPractice ? "Øvingsrunde" : percent===100 ? "Fullført runde" : remaining===0 ? "Tiden er ute" : "Avsluttet runde"} · {penaltySeconds/2} feilvalg</p>}
+                {currentResult && previousBest && <p className="text-sm">Mot beste sammenlignbare runde · {currentResult.correct-previousBest.correct>0?"+":""}{currentResult.correct-previousBest.correct} land
+                  {currentResult.state==="complete" && previousBest.state==="complete" && <> · {Math.abs(Math.round((currentResult.durationMs-previousBest.durationMs)/1000))} sek {currentResult.durationMs<=previousBest.durationMs?"raskere":"langsommere"}</>}</p>}
                 {!isPractice && canSubmit && <a className="mt-3 inline-block text-sm underline underline-offset-4" href="#resultat">Legg inn resultat på topplisten ↓</a>}
               </section>}
               {phase==="finished" && <p className="text-xs text-muted">Enter starter en ny runde · Esc pauser eller fortsetter</p>}
@@ -632,11 +750,18 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
               </p>}
               <button type="button" disabled={!activeCountries.length || (isMapMode && mapStatus !== "ready") || dailyPending} onClick={phase === "paused" ? resume : start} className="w-full rounded-lg bg-ink px-5 py-4 text-base font-semibold text-paper transition enabled:hover:bg-rust disabled:opacity-60">{phase === "ready" ? "Start quizzen" : phase === "paused" ? "Fortsett runden" : "Én runde til"} ↗</button>
               {phase === "paused" && <button onClick={finishRound} className="py-2 text-sm underline">Avslutt runden</button>}
+              {integrated && phase==="finished" && <div className="gp-actions">
+                <button type="button" className="gp-secondary" onClick={()=>{setPhase("ready");setPracticeCountries(null);setAnswers([]);setSeconds(0);}}>{isMapMode?"Velg spillmodus":"Velg ny region"}</button>
+                <Link className="gp-secondary" href="/spill/min-profil#land-for-land-statistikk" prefetch={false}>Se statistikk</Link>
+                <Link className="gp-secondary" href="/spill/arkade" prefetch={false}>Til Arkade</Link>
+              </div>}
               {phase === "finished" && !isPractice && !isMapMode && percent < 100 && <button onClick={practiceMissing} className="rounded-lg border border-rule py-3 text-sm">Øv på de {activeCountries.length-answers.length} du manglet ↗</button>}
+              {integrated && phase==="finished" && isMapMode && missedTargets.current.size>0 && <button type="button" onClick={practiceMapMisses} className="gp-secondary">Øv på land du bommet på eller hoppet over ↗</button>}
             </div>
           )}
             <div id="quiz-review-map" className="scroll-mt-3"><WorldMap status={mapStatus} onStatus={setMapStatus} focusRequest={phase === "finished" ? mapReview : null} reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/></div>
             {phase === "finished" && <p className="mx-3 mt-3 text-sm text-muted">Trykk på et landnavn nedenfor for å se hvor det ligger på kartet.</p>}
+            {(!integrated || phase!=="ready") && <>
             <h2 className="sr-only">Land etter verdensdel</h2>
             <div className="mx-3 sm:mx-0 mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {(selection === "World" || selection === "Daily" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {
@@ -650,7 +775,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
                   </div>
                 </section>;
               })}
-            </div>
+            </div></>}
         </section>
         {phase==="finished" && selection==="Daily" && !isPractice && !canSubmit && <p className="mt-4 rounded-lg border border-rule p-4 text-sm">{dailyPending?"Kontrollerer om forsøket teller…":dailyStatus}</p>}
         {phase === "finished" && isPractice && <section className="mt-5 border border-ink bg-panel p-5 sm:p-7"><p className="text-xs tracking-wide text-rust">Øvingsrunde ferdig</p><h2 className="mt-2 text-2xl font-medium">{answers.length === activeCountries.length ? "Nå sitter de!" : `Du lærte ${answers.length} av ${activeCountries.length} land.`}</h2><p className="mt-1 text-sm text-muted">Ta en ny runde når du vil teste hele kartet igjen.</p></section>}

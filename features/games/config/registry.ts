@@ -16,7 +16,7 @@ export const games: readonly GameDefinition[] = [
     capabilities: ["daily", "practice", "hints", "records"] },
   { id: "land-for-land", name: t.geo, description: t.geoDescription, category: "Geografi",
     artwork: "/game-platform/nordic/geography.webp", style: "geo", modes: ["daily", "practice"],
-    href: "/verdensquiz?fra=arkade", dailyHref: "/verdensquiz?modus=dagens&fra=arkade#spillbrett", status: "external", capabilities: ["daily", "practice", "records"] }
+    href: "/spill/land-for-land", dailyHref: "/spill/land-for-land?modus=dagens", status: "playable", capabilities: ["daily", "practice", "records"] }
 ];
 export const difficulties: readonly Difficulty[] = ["easy", "medium", "hard", "expert"];
 export const difficultyLabel = (d: Difficulty) => t[d];

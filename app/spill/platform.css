@@ -324,3 +324,42 @@
   .gp-difficulties .gp-diff { min-width:0; padding:7px 3px; font-size:clamp(12px,3.6vw,15px); white-space:nowrap }
   .gp-difficulties p { margin-top:4px; font-size:12px }
 }
+
+/* Land for land shares the public quiz and map. These tokens apply only in the preview. */
+.geo-integrated { min-width:0 }
+.geo-nav { border-bottom:1px solid var(--line); padding-bottom:12px; font-size:14px }
+.geo-nav a { min-height:44px; display:inline-flex; align-items:center }
+.geo-quiz {
+  --panel:var(--surface); --sage:var(--good-bg); --rule:var(--line);
+  --sea:var(--good); --divider:1px solid var(--line);
+  color:var(--ink); background:var(--paper); min-width:0;
+}
+.geo-quiz .quiz { width:100%; max-width:none; gap:16px 3%; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) }
+.geo-quiz .game-intro h1 em { color:var(--rust) }
+.geo-quiz .settings { background:var(--surface); border-color:var(--line) }
+.geo-quiz .board { min-width:0 }
+.geo-quiz .hud { background:var(--paper); border-color:var(--line) }
+.geo-quiz .hud input { min-height:44px; background:var(--surface); color:var(--ink); border:1px solid var(--line) }
+.geo-quiz .hud [role=timer] { color:var(--rust); font-family:var(--serif); font-size:26px; font-variant-numeric:lining-nums tabular-nums }
+.geo-quiz .round-summary { background:var(--good-bg); border-color:var(--line) }
+.geo-quiz .round-summary h2 { font-family:var(--serif) }
+.geo-quiz .map-panel { background:var(--water) }
+.geo-history-controls { display:grid; gap:10px; margin-top:16px }
+.geo-history-controls button { justify-self:start }
+.geo-quiz .settings [aria-pressed=true] { border-color:var(--accent) }
+.geo-quiz :where(button,input,a):focus-visible { outline:3px solid var(--focus); outline-offset:2px }
+@media(max-width:1000px) {
+  .geo-quiz .quiz { display:block }
+  .geo-quiz .board { margin-top:16px }
+}
+@media(max-width:640px) {
+  .geo-quiz .quiz { width:100% }
+  .geo-quiz .board { margin-inline:0 }
+  .geo-quiz .hud { padding-inline:8px }
+  .geo-quiz .hud button { min-height:44px }
+}
+.geo-quiz button.bg-ink, .geo-quiz .regions button[aria-pressed=true] {
+  background:var(--accent); color:var(--accent-text)!important;
+}
+.geo-quiz button.bg-sea { color:var(--accent-text)!important }
+.geo-quiz .game-intro { align-self:start; padding-top:28px }

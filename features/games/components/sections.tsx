@@ -10,6 +10,7 @@ import { readStored, subscribeStored } from "@/app/lib/browser-store";
 import { HISTORY_SETTING, readHistory } from "@/app/lib/quiz-history";
 import { usePlatform } from "./platform";
 import { Mascot } from "./mascot";
+import { useGeographyHistory } from "../geography/history-context";
 
 type GeoDaily = "unknown" | "played" | "complete";
 const serverGeo = (): GeoDaily => "unknown";
@@ -58,7 +59,11 @@ function GameCard({ game, daily = false, geo = "unknown" }: {
 }
 export function Today() {
   const { player, day } = usePlatform();
-  const geo = useGeoDaily(day);
+  const legacyGeo = useGeoDaily(day);
+  const {rounds}=useGeographyHistory();
+  const dailyRounds=rounds.filter(r=>r.scope==="Daily" && r.startedAt.slice(0,10)===day && r.recordEligible);
+  const geo:GeoDaily=dailyRounds.some(r=>r.state==="complete") ? "complete" :
+    legacyGeo==="complete" ? "complete" : dailyRounds.some(r=>r.correct>0) || legacyGeo==="played" ? "played" : "unknown";
   const xp = totalXp(player), level = levelFor(xp);
   const numDone = player.results.some(r => r.id === numerixDailyId(day));
   const complete = numDone && geo === "complete";

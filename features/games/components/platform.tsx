@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { GeographyHistoryProvider } from "../geography/history-context";
 import { brand } from "../config/brand";
 import { utcDay } from "../config/daily";
 import { t } from "../i18n/messages";
@@ -131,14 +132,14 @@ export default function GamePlatform({ children, initialDay }: { children: React
     enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready, openPractice, advance, assist, finish, session, begin, practiceReady, claimNavigation };
   const nav = [["/spill", t.today], ["/spill/arkade", t.arcade], ["/spill/min-profil", t.profile]];
   return <Context.Provider value={value}>
-    <div className="game-platform" data-theme={theme}>
+    <GeographyHistoryProvider><div className="game-platform" data-theme={theme}>
       <a className="gp-skip" href="#innhold">Hopp til spillinnhold</a>
       <header className="gp-header"><div className="gp-header-inner">
         <Link href="/spill" prefetch={false} className="gp-brand">
           {brand.shortName}<b aria-hidden="true">.</b>
         </Link>
         <nav className="gp-nav" aria-label="Spillnavigasjon">
-          {nav.map(([href, label]) => <Link key={href} href={href} prefetch={false} aria-current={path === href || (href === "/spill/arkade" && path.startsWith("/spill/numerix")) ? "page" : undefined}>{label}</Link>)}
+          {nav.map(([href, label]) => <Link key={href} href={href} prefetch={false} aria-current={path === href || (href === "/spill/arkade" && (path.startsWith("/spill/numerix") || path.startsWith("/spill/land-for-land"))) ? "page" : undefined}>{label}</Link>)}
         </nav>
         <div className="gp-header-tools">
           <Link href="/spill/min-profil" prefetch={false} className="gp-level" aria-label={"Nivå " + levelFor(totalXp(player)).level}>
@@ -155,6 +156,6 @@ export default function GamePlatform({ children, initialDay }: { children: React
       <footer className="gp-footer"><span>{brand.name} · {brand.tagline}</span>
         <nav aria-label="Andre sider"><Link href="/" prefetch={false}>Alle verktøy</Link><Link href="/personvern" prefetch={false}>Personvern</Link></nav>
       </footer>
-    </div>
+    </div></GeographyHistoryProvider>
   </Context.Provider>;
 }
