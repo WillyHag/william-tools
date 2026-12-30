@@ -83,6 +83,18 @@ try {
   await p.getByRole("heading", { name:"Arkade" }).waitFor();
   await screenshot(p, "desktop-mork-arkade");
   await p.getByRole("link", { name:/Spill Numerix/ }).click();
+  const initialTiles=p.locator(".gp-tile");
+  await initialTiles.first().waitFor();
+  const initialValues=(await initialTiles.allTextContents()).map(Number);
+  const invalidPair=initialValues.flatMap((a,i)=>initialValues.map((b,j)=>({a,b,i,j})))
+    .find(({a,b,i,j})=>i!==j && b!==0 && a%b!==0);
+  assert.ok(invalidPair);
+  await initialTiles.nth(invalidPair.i).click();
+  await p.getByRole("button",{name:"Dele",exact:true}).click();
+  await initialTiles.nth(invalidPair.j).click();
+  assert.match(await p.locator(".gp-feedback").innerText(),/helt tall/);
+  assert.equal(await initialTiles.count(),4);
+  await p.getByRole("button",{name:"Start på nytt"}).click();
   await p.locator(".gp-tile").first().click();
   await nav(p).getByRole("link", { name:"Min profil" }).click();
   await p.getByRole("heading", { name:"Min profil" }).waitFor();
@@ -104,12 +116,16 @@ try {
   const alternatives=p.getByText("Andre løsninger", { exact:true });
   if (await alternatives.count()) {
     await alternatives.click();
-    await p.getByRole("heading", { name:"Din løsning" }).waitFor();
+    await p.getByText("Din løsning", { exact:true }).click();
+    assert.equal(await p.locator(".gp-win details").first().locator("li").count(),3);
   }
   await screenshot(p, "desktop-mork-numerix-fullfort");
   await p.locator(".gp-win").focus();
-  await p.keyboard.press("Enter");
+  await p.keyboard.down("Enter");
+  await p.keyboard.down("Enter");
+  await p.keyboard.up("Enter");
   assert.equal(await p.locator(".gp-win").count(),0);
+  assert.equal(await p.locator('.gp-tile[aria-pressed="true"]').count(),0);
   assert.ok(await p.locator(".gp-tile").first().evaluate(el => el === document.activeElement));
   await nav(p).getByRole("link", { name:"Min profil" }).click();
   await p.getByRole("button", { name:"Lagre fremdrift på denne enheten" }).click();
@@ -183,6 +199,15 @@ try {
   await p.getByRole("link", { name:/Til Arkade/ }).waitFor();
   assert.equal(await p.getByRole("button", { name:"Dagens utfordring" }).getAttribute("aria-pressed"),"false");
   assert.deepEqual(errors,[]);
+  await p.goto(origin + "/numerix-feiring");
+  await p.getByRole("heading",{name:"Feiringer"}).waitFor();
+  for (const name of ["Vanlig fullføring","Med hint","Personlig rekord","Tre på rad","Fem på rad","Ti på rad","Nivåøkning"]) {
+    await p.getByRole("button",{name,exact:true}).click();
+    assert.ok(await p.locator(".gp-reward").isVisible());
+  }
+  assert.match(await p.locator(".gp-reward").innerText(),/nivå 2/);
+  assert.equal(await p.locator(".gp-burst").evaluate(el=>getComputedStyle(el).display),"none");
+  assert.deepEqual(await p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(sentinels)),sentinels);
   await context.close();
   const touch = await browser.newContext({ viewport:{width:390,height:844}, hasTouch:true, isMobile:true });
   const m = await touch.newPage();

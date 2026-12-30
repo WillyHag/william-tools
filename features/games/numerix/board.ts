@@ -1,11 +1,12 @@
 import { combine, tiles, type Operator, type Puzzle, type Tile } from "./engine";
+import type { Reward } from "../progression/rewards";
 
 export type Calculation = { left: number; operator: Operator; right: number; result: number };
 export type Snapshot = { slots: (Tile | null)[]; calculation: Calculation };
 export type Board = {
   slots: (Tile | null)[]; selected: number | null; operator: Operator | null;
   undo: Snapshot[]; status: "playing" | "won" | "stuck"; message: string;
-  rewardXp?: number; elapsed: number; startedAt: number | null; usedHint: boolean; solutionShown: boolean; hintLevel: number;
+  rewardXp?: number; reward?: Reward; elapsed: number; startedAt: number | null; usedHint: boolean; solutionShown: boolean; hintLevel: number;
 };
 export function newBoard(p: Puzzle, usedHint = false): Board {
   return { slots: tiles(p.numbers), selected: null, operator: null, undo: [], status: "playing",

@@ -6,8 +6,8 @@ import { brand } from "../config/brand";
 import { utcDay } from "../config/daily";
 import { t } from "../i18n/messages";
 import type { Difficulty } from "../config/registry";
-import type { GameCompletion, Player } from "../types";
-import { complete, freshPlayer, levelFor, markAssisted, markSeen, totalXp } from "../progression/progression";
+import type { GameCompletion, GameResult, Player } from "../types";
+import { complete, freshPlayer, levelFor, markAssisted, markSeen, totalXp, xpRules } from "../progression/progression";
 import { deleteStorage, enableStorage, loadPlayer, savePlayer } from "../storage/player-storage";
 import type { Board } from "../numerix/board";
 
@@ -21,6 +21,7 @@ type PlatformState = {
   openPractice: (d: Difficulty, choose: () => { index: number; id: string }) => void;
   advance: (d: Difficulty, index: number, id: string, previous: string) => void;
   assist: (id: string, revealed?: boolean) => void; finish: (r: GameCompletion) => void;
+  session: GameResult[];
 };
 const Context = createContext<PlatformState | null>(null);
 export function usePlatform(): PlatformState {
@@ -38,6 +39,7 @@ export default function GamePlatform({ children, initialDay }: { children: React
   const [ready, setReady] = useState(false);
   const [storageNotice, setStorageNotice] = useState("");
   const [boards, setBoards] = useState<Record<string, Board>>({});
+  const [session, setSession] = useState<GameResult[]>([]);
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [indices, setIndices] = useState({ easy: 0, medium: 0, hard: 0, expert: 0 });
   const opened = useRef(new Set<Difficulty>());
@@ -86,13 +88,17 @@ export default function GamePlatform({ children, initialDay }: { children: React
     try {
       if (!deleteStorage(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
     } catch { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
-    setPersistent(false); setPlayer(freshPlayer()); setBoards({}); opened.current.clear();
+    setPersistent(false); setPlayer(freshPlayer()); setBoards({}); setSession([]); opened.current.clear();
     setIndices({ easy: 0, medium: 0, hard: 0, expert: 0 }); setDifficulty("easy");
     setStorageNotice("Spillprofilen og den lokale kopien er nullstilt.");
   }
   const putBoard = useCallback((id: string, board: Board) => setBoards(prev => ({ ...prev, [id]: board })), []);
   const assist = useCallback((id: string, revealed = false) => setPlayer(p => markAssisted(p, id, revealed)), []);
-  const finish = useCallback((r: GameCompletion) => setPlayer(p => complete(p, r)), []);
+  const finish = useCallback((r: GameCompletion) => {
+    setPlayer(p => complete(p, r));
+    if (!player.results.some(x => x.id === r.id))
+      setSession(s => s.some(x => x.id === r.id) ? s : [...s,{ ...r, xp:r.usedHint ? 0 : xpRules[r.difficulty] }]);
+  }, [player.results]);
   const openPractice = useCallback((d: Difficulty, choose: () => { index: number; id: string }) => {
     if (opened.current.has(d)) return;
     opened.current.add(d);
@@ -105,7 +111,7 @@ export default function GamePlatform({ children, initialDay }: { children: React
   }, []);
   const value: PlatformState = { player, setPlayer, day, theme,
     toggleTheme: () => setTheme(t => t === "light" ? "dark" : "light"), persistent, storageNotice,
-    enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready, openPractice, advance, assist, finish };
+    enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready, openPractice, advance, assist, finish, session };
   const nav = [["/spill", t.today], ["/spill/arkade", t.arcade], ["/spill/min-profil", t.profile]];
   return <Context.Provider value={value}>
     <div className="game-platform" data-theme={theme}>

@@ -152,3 +152,56 @@
   .gp-heading .gp-daily-summary { text-align:left }
 }
 @media(max-width:380px) { .gp-level { display:inline-flex; padding:5px 8px } .gp-brand { font-size:21px } }
+
+/* Korte, avbrytbare tilbakemeldinger på spillflaten. */
+.gp-tile,.gp-operators button { transition:transform 130ms ease,box-shadow 130ms ease,background-color 130ms ease }
+@media (hover:hover) {
+  .gp-tile:hover { transform:translateY(-2px); box-shadow:0 7px 0 #6540bb }
+  .gp-operators button:hover { transform:translateY(-1px); box-shadow:0 2px 0 var(--shadow) }
+}
+.gp-tile:active,.gp-operators button:active { transform:translateY(2px) scale(.97) }
+.gp-tile[aria-pressed="true"] { transform:translateY(-2px) scale(1.025) }
+.gp-tile.gp-merged { animation:gp-merge 210ms cubic-bezier(.2,.8,.3,1) }
+@keyframes gp-merge { 0% { transform:scale(.92); background:var(--yellow) } 65% { transform:scale(1.04) } 100% { transform:scale(1) } }
+.gp-feedback:not(:empty) { animation:gp-nudge 180ms ease }
+@keyframes gp-nudge { 35% { transform:translateX(3px) } 70% { transform:translateX(-2px) } }
+.gp-target.won strong { animation:gp-target-win 650ms cubic-bezier(.2,.8,.3,1) }
+@keyframes gp-target-win { 0% { transform:scale(.86) } 40% { transform:scale(1.16) } 70% { transform:scale(.98) } 100% { transform:scale(1) } }
+.gp-reward { display:grid; gap:6px }
+.gp-reward-title { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.gp-reward-icon { position:relative; display:inline-grid; place-items:center; width:34px; height:34px; border:1px solid currentColor; border-radius:50%; font-weight:850 }
+.gp-reward.tier-3 .gp-reward-icon { animation:gp-target-win 750ms ease }
+.gp-burst { pointer-events:none; position:absolute; inset:0; overflow:visible }
+.gp-burst i { position:absolute; top:50%; left:50%; width:7px; height:7px; background:var(--particle); border-radius:2px;
+  animation:gp-particle 720ms ease-out both; transform:rotate(var(--angle)) }
+.gp-burst i:nth-child(3n) { border-radius:50% }
+.gp-burst i:nth-child(3n + 1) { width:6px; height:9px }
+@keyframes gp-particle {
+  0% { opacity:0; transform:rotate(var(--angle)) translateX(8px) }
+  18% { opacity:1 }
+  100% { opacity:0; transform:rotate(var(--angle)) translateX(var(--distance)) rotate(var(--turn)) }
+}
+.gp-xp { padding:3px 9px; border-radius:18px; background:var(--good); color:var(--surface); animation:gp-xp-in 500ms ease-out }
+@keyframes gp-xp-in { from { opacity:.4; transform:translateY(5px) } to { opacity:1; transform:translateY(0) } }
+.gp-reward-progress { display:flex; gap:5px 12px; flex-wrap:wrap; max-width:360px; font-size:.85rem; font-weight:700 }
+.gp-reward-progress .gp-progress-track { flex-basis:100%; overflow:hidden; height:8px; background:var(--surface2); border-radius:10px }
+.gp-reward-progress .gp-progress-track b { width:var(--current); animation:gp-progress 650ms ease-out }
+@keyframes gp-progress { from { width:var(--previous) } to { width:var(--current) } }
+.gp-win { gap:7px }
+@media (max-width:760px) {
+  .gp-win { padding:12px }
+  .gp-reward-title h2 { font-size:26px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .gp-burst { display:none }
+  .gp-tile,.gp-operators button { transition:none }
+}
+.gp-reward-progress .gp-progress-track b.gp-level-change { animation:gp-level-progress 750ms ease-out }
+@keyframes gp-level-progress {
+  0% { width:var(--previous) } 44% { width:100% } 45% { width:0 } 100% { width:var(--current) }
+}
+@media (max-width:760px) {
+  .gp-section:has(.gp-win) .gp-game-side { display:none }
+  .gp-section:has(.gp-win) .gp-heading h1 { font-size:36px }
+  .gp-section:has(.gp-win) .gp-difficulties .gp-note { display:none }
+}
