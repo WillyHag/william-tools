@@ -36,7 +36,7 @@ export function GeographyHistoryProvider({children}:{children:React.ReactNode}) 
       }
      } catch { setNotice("Geografihistorikken kunne ikke leses. Spillet fungerer fortsatt i økten."); }
     }
-    const sync=(event:StorageEvent)=>{if(event.key===GEO_HISTORY_KEY) load();};
+    const sync=(event:StorageEvent)=>{if(event.key===GEO_HISTORY_KEY) {load();if(event.newValue===null) window.dispatchEvent(new Event("geography-history-deleted"));}};
     window.addEventListener("storage",sync);
     queueMicrotask(()=>{if(active){load();setReady(true);}});
     return ()=>{active=false;window.removeEventListener("storage",sync);};
@@ -73,6 +73,7 @@ export function GeographyHistoryProvider({children}:{children:React.ReactNode}) 
   function remove() {
     try {
       window.localStorage.removeItem(GEO_HISTORY_KEY);
+      window.dispatchEvent(new Event("geography-history-deleted"));
       consent.current=false;saved.current=[];session.current=[];setRounds([]);setEnabled(false);
       setNotice("Detaljert geografihistorikk er slettet. Andre spill er uendret.");
     } catch { setNotice("Kunne ikke slette den lokale kopien."); }

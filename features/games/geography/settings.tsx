@@ -3,11 +3,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { useStoredValue } from "@/app/lib/browser-store";
 import { HISTORY_SETTING, deleteHistory, setHistoryEnabled } from "@/app/lib/quiz-history";
+import { useGeographyHistory } from "./history-context";
+import { useGeographyMastery } from "./mastery-context";
 import { GeographyHistoryControls } from "./history-controls";
 
 export function GeographySettings() {
   const enabled=useStoredValue(HISTORY_SETTING)==="yes";
   const [notice,setNotice]=useState("");
+  const mastery=useGeographyMastery();
+  const history=useGeographyHistory();
+  const [importHistory,setImportHistory]=useState(false);
   return <>
     <section className="gp-panel">
       <h2>Land for land · rekorder</h2>
@@ -23,6 +28,17 @@ export function GeographySettings() {
       <p className="gp-note">Dagens første forsøk registreres for å beskytte topplisten. Nettleser-ID-en varer til neste UTC-midnatt, og forsøket beholdes på serveren i 48 timer.</p>
     </section>
     <GeographyHistoryControls/>
+    <section className="gp-panel">
+      <h2>Lokal geografimestring</h2>
+      <p>Et eget valg lagrer landvise sammendrag av tellende dager, inkludert denne øktens mestring, i denne nettleseren. Uten lagring beholdes mestring bare i økten.</p>
+      {!mastery.enabled&&history.enabled&&<label className="geo-consent"><input type="checkbox" checked={importHistory} onChange={e=>setImportHistory(e.target.checked)}/>
+        Importer også validerte observasjoner fra lagret geografihistorikk</label>}
+      {mastery.enabled?<button className="gp-secondary" onClick={()=>{if(window.confirm("Slette lokal mestring og slå av lagring?"))mastery.remove();}}>Slå av og slett mestring</button>:
+        <button className="gp-secondary" disabled={!mastery.ready} onClick={()=>mastery.enable(importHistory)}>Lagre geografimestring</button>}
+      {!mastery.enabled&&mastery.notice&&<button className="gp-text-button" onClick={()=>{if(window.confirm("Slette eventuell lokal mestringslagring?"))mastery.remove();}}>Slett eventuell lokal mestring</button>}
+      <p className="gp-note">Sletting av detaljert geografihistorikk sletter også mestring og slår av dens lagring. Mestring påvirker ingen XP eller topplister.</p>
+      <p role="status">{mastery.notice}</p>
+    </section>
   </>;
 }
 

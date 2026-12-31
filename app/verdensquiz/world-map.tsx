@@ -106,8 +106,12 @@ function subscribePortrait(callback: () => void) {
 const portraitSnapshot = () => window.matchMedia(portraitQuery).matches;
 const serverPortrait = () => false;
 const scopeNames:Record<string,{no:string;en:string}>={World:{no:"Verden",en:"World"},Africa:{no:"Afrika",en:"Africa"},Asia:{no:"Asia",en:"Asia"},Europe:{no:"Europa",en:"Europe"},"North America":{no:"Nord-Amerika",en:"North America"},"South America":{no:"Sør-Amerika",en:"South America"},Oceania:{no:"Oseania",en:"Oceania"}};
+const masteryColors={
+  light:["#d9dfd2","#d7a05e","#9caf75","#52845c","#20563c"],
+  dark:["#344440","#b98244","#84945f","#55906b","#b0d299"]
+};
 export type MapStatus = "loading" | "ready" | "error";
-export default function WorldMap({status, onStatus, activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId,onNavigate}:{status:MapStatus;onStatus:(status:MapStatus)=>void;activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null;onNavigate?:(scope:string,pointer:boolean)=>void}) {
+export default function WorldMap({status, onStatus, activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId,onNavigate,masteryLevels,highlightCountry,hideLegend=false}:{status:MapStatus;onStatus:(status:MapStatus)=>void;activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null;onNavigate?:(scope:string,pointer:boolean)=>void;masteryLevels?:ReadonlyMap<string,number>;highlightCountry?:string|null;hideLegend?:boolean}) {
   const [projections,setProjections]=useState<{world:Shape[];pacific:Shape[]}>({world:[],pacific:[]});
   const shapes=scope==="Oceania"?projections.pacific:projections.world;
   const minX=scope==="Oceania"?500:0, maxX=scope==="Oceania"?1500:1000;
@@ -406,24 +410,24 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       <rect x={minX} width={maxX-minX} height="500" fill="url(#map-atmosphere)"/><rect x={minX} width={maxX-minX} height="500" fill="url(#atlas-grid)"/><path d={`M${minX} 250H${maxX}M500 0V500`} stroke={theme==="light"?"#71917f":"#b2d48e"} strokeOpacity=".14" strokeDasharray="3 8"/>
       {/* Expand coastal hits only over water. Land interiors always win. */}
       {onCountrySelect && shapes.map((s,i)=>s.id && <path key={i} data-country-id={s.id} d={s.d} fill="none" stroke="transparent" vectorEffect="non-scaling-stroke" strokeWidth="9" strokeLinejoin="round" pointerEvents="stroke" aria-hidden="true"/>)}
-      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),wrong=s.id!==null&&s.id===incorrectCountryId,c=s.id?countries.find(x=>x.id===s.id):undefined;return <g key={s.name+i}><path data-country-id={s.id??undefined} fill={wrong?"#ffad99":hit?(theme==="light"?"#286345":"#b2d48e"):on?(theme==="light"?"#b8c6a5":"#2d5046"):(theme==="light"?"#dfdfcf":"#101f22")} stroke={s.id===focusRequest?.id?"#45b9d2":wrong?"#ffd0c3":on?(theme==="light"?"#5d795e":"#5e8580"):(theme==="light"?"#9db6b1":"#26383a")} strokeWidth={s.id===focusRequest?.id?borderWeight*3:borderWeight} pointerEvents="fill" strokeLinejoin="round" opacity={on?1:.48} filter={wrong?"url(#country-miss-glow)":hit?"url(#country-glow)":undefined} className={"hover:brightness-125 "+(wrong?"animate-[country-miss_.75s_ease-out] transition-colors duration-300":hit?"animate-[country-reveal_.55s_ease-out] transition-colors duration-300":"transition-colors duration-300")} d={s.d}>{(hit || reveal) && c && <title>{language==="no"?c.norwegian:c.english}</title>}</path></g>})}
+      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),wrong=s.id!==null&&s.id===incorrectCountryId,c=s.id?countries.find(x=>x.id===s.id):undefined;return <g key={s.name+i}><path data-country-id={s.id??undefined} fill={(s.id!==null&&s.id===highlightCountry)?"#e9a15c":masteryLevels&&s.id?masteryColors[theme][masteryLevels.get(s.id)??0]:wrong?"#ffad99":hit?(theme==="light"?"#286345":"#b2d48e"):on?(theme==="light"?"#b8c6a5":"#2d5046"):(theme==="light"?"#dfdfcf":"#101f22")} stroke={(s.id!==null&&s.id===highlightCountry)?"#b75e36":s.id===focusRequest?.id?"#45b9d2":wrong?"#ffd0c3":on?(theme==="light"?"#5d795e":"#5e8580"):(theme==="light"?"#9db6b1":"#26383a")} strokeWidth={(s.id!==null&&s.id===highlightCountry)||s.id===focusRequest?.id?borderWeight*3:borderWeight} pointerEvents="fill" strokeLinejoin="round" opacity={on?1:.48} filter={wrong?"url(#country-miss-glow)":hit?"url(#country-glow)":undefined} className={"hover:brightness-125 "+(wrong?"animate-[country-miss_.75s_ease-out] transition-colors duration-300":hit?"animate-[country-reveal_.55s_ease-out] transition-colors duration-300":"transition-colors duration-300")} d={s.d}>{(hit || reveal) && c && <title>{language==="no"?c.norwegian:c.english}</title>}</path></g>})}
       {markers.map(marker=>{
         const country=countries.find(country=>country.id===marker.id)!;
         const hit=found.has(marker.id),wrong=incorrectCountryId===marker.id;
-        const color=marker.id===focusRequest?.id?"#45b9d2":wrong?"#f78168":hit?(theme==="light"?"#28754b":"#b2d48e"):(theme==="light"?"#a1491a":"#ffc17a");
+        const color=marker.id===highlightCountry?"#d57b42":masteryLevels?masteryColors[theme][masteryLevels.get(marker.id)??0]:marker.id===focusRequest?.id?"#45b9d2":wrong?"#f78168":hit?(theme==="light"?"#28754b":"#b2d48e"):(theme==="light"?"#a1491a":"#ffc17a");
         const name=hit||reveal?(language==="no"?country.norwegian:country.english):(language==="no"?"Ikke funnet · lite land eller øy":"Not found · small country or island");
         return <g key={marker.id}>
           <path d={"M"+marker.x+","+marker.y+"L"+marker.mx+","+marker.my} stroke={color} strokeWidth={unit} opacity=".7" pointerEvents="none"/>
           <circle data-country-id={marker.id} cx={marker.mx} cy={marker.my} r={markerRadius+2*unit} fill={theme==="light"?"#fffdf6":"#081416"} stroke="none" pointerEvents="all" aria-hidden="true"/>
-          <circle data-country-id={marker.id} cx={marker.mx} cy={marker.my} r={markerRadius} fill={hit||wrong?color:(theme==="light"?"#fffdf6":"#10262b")} stroke={color} strokeWidth={1.6*unit} pointerEvents="all" aria-hidden="true"><title>{name}</title></circle>
+          <circle data-country-id={marker.id} cx={marker.mx} cy={marker.my} r={markerRadius} fill={hit||wrong||masteryLevels||marker.id===highlightCountry?color:(theme==="light"?"#fffdf6":"#10262b")} stroke={color} strokeWidth={1.6*unit} pointerEvents="all" aria-hidden="true"><title>{name}</title></circle>
         </g>;
       })}
     </svg>
     {reviewCountry && <p role="status" className="border-t border-rule px-3 py-3 text-sm font-semibold" style={{color:theme==="light"?"#126177":"#72d8cf"}}>{language==="no"?"Viser på kartet · ":"Showing on map · "}{language==="no"?reviewCountry.norwegian:reviewCountry.english}</p>}
-    <div className="map-legend flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule px-3 py-2 text-xs">
+    {!hideLegend && <div className="map-legend flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule px-3 py-2 text-xs">
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2" style={{borderColor:theme==="light"?"#a1491a":"#ffc17a"}}/>{language==="no"?"Ring = lite land eller øy du mangler":"Ring = small country or island to find"}</span>
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:theme==="light"?"#28754b":"#b2d48e"}}/>{language==="no"?"Fylt = funnet":"Filled = found"}</span>
-    </div>
+    </div>}
     {status === "error" && <div id="map-retry" role="alert" className="border-t border-rule px-3 py-2 text-sm text-rust">
       Kartdata kunne ikke lastes. Prøv igjen eller velg «Skriv land».
       <button id="retry-atlas" className="ml-2 min-h-10 underline" onClick={() => {

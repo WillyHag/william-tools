@@ -7,6 +7,8 @@ import { achievements, avatars, levelFor, totalXp } from "../progression/progres
 import { games } from "../config/registry";
 import { formatDay, formatNumber } from "../i18n/messages";
 
+import { GeographyMasterySummary } from "../geography/mastery-summary";
+import { useGeographyMastery } from "../geography/mastery-context";
 import { GeographySettings } from "../geography/settings";
 import { GeographyStatistics } from "./geography-statistics";
 import { NumerixStatistics } from "./numerix-statistics";
@@ -19,6 +21,7 @@ function Avatar({ id }: { id: typeof avatars[number] }) {
 export function Profile() {
   const { player, setPlayer, persistent, enable, disable, reset, storageNotice } = usePlatform();
   const xp = totalXp(player), level = levelFor(xp);
+  const mastery=useGeographyMastery();
   const [editing, setEditing] = useState(false);
   return <section className="gp-section">
     <div className="gp-heading"><div><p className="gp-eyebrow">Spillerprofil</p><h1>Min profil</h1>
@@ -37,6 +40,7 @@ export function Profile() {
     </div>}
     <NumerixStatistics player={player}/>
     <GeographyStatistics/>
+    <GeographyMasterySummary model={mastery.model}/>
     <div className="gp-profile-grid">
       <article className="gp-panel"><h2>Prestasjoner</h2>
         {achievements(player).length ? <ul className="gp-list">{achievements(player).map(a => <li key={a}>{a}</li>)}</ul> :

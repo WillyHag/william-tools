@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { GeographyHistoryProvider } from "../geography/history-context";
+import { GeographyMasteryProvider } from "../geography/mastery-context";
 import { brand } from "../config/brand";
 import { utcDay } from "../config/daily";
 import { t } from "../i18n/messages";
@@ -132,7 +133,7 @@ export default function GamePlatform({ children, initialDay }: { children: React
     enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready, openPractice, advance, assist, finish, session, begin, practiceReady, claimNavigation };
   const nav = [["/spill", t.today], ["/spill/arkade", t.arcade], ["/spill/min-profil", t.profile]];
   return <Context.Provider value={value}>
-    <GeographyHistoryProvider><div className="game-platform" data-theme={theme}>
+    <GeographyHistoryProvider><GeographyMasteryProvider><div className="game-platform" data-theme={theme}>
       <a className="gp-skip" href="#innhold">Hopp til spillinnhold</a>
       <header className="gp-header"><div className="gp-header-inner">
         <Link href="/spill" prefetch={false} className="gp-brand">
@@ -156,6 +157,6 @@ export default function GamePlatform({ children, initialDay }: { children: React
       <footer className="gp-footer"><span>{brand.name} · {brand.tagline}</span>
         <nav aria-label="Andre sider"><Link href="/" prefetch={false}>Alle verktøy</Link><Link href="/personvern" prefetch={false}>Personvern</Link></nav>
       </footer>
-    </div></GeographyHistoryProvider>
+    </div></GeographyMasteryProvider></GeographyHistoryProvider>
   </Context.Provider>;
 }

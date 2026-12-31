@@ -416,3 +416,75 @@
   .geo-playing .map-toolbar button { min-height:36px; min-width:36px }
   .geo-playing .map-legend { display:none }
 }
+
+/* Geography mastery and adaptive practice */
+.geo-mastery, .geo-practice { gap:18px }
+.geo-mastery-controls, .geo-summary-metrics, .geo-level-legend, .geo-demo-nav {
+  display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center
+}
+.geo-mastery-controls label, .geo-country-panel label, .geo-practice-panel label {
+  display:grid; gap:5px; font-size:.875rem; color:var(--muted)
+}
+.geo-mastery-controls select, .geo-country-panel input, .geo-country-panel select,
+.geo-practice-panel input, .geo-practice-panel select {
+  border:1px solid var(--line); background:var(--surface); color:var(--ink);
+  padding:8px 10px; min-height:42px; width:100%; border-radius:3px
+}
+.geo-summary-metrics > span { border-bottom:1px solid var(--line); padding:5px 0; font-size:.9rem }
+.geo-summary-metrics b { color:var(--ink); font-variant-numeric:tabular-nums }
+.geo-mastery-grid { display:grid; grid-template-columns:minmax(0,2.3fr) minmax(240px,1fr); gap:16px; align-items:start }
+.geo-mastery-grid > * { min-width:0 }
+.geo-country-panel, .geo-practice-panel, .geo-practice-setup, .geo-practice-result, .geo-mastery-summary {
+  display:grid; gap:12px; justify-items:start
+}
+.geo-country-panel label, .geo-practice-panel label { width:100% }
+.geo-detail { width:100% }
+.geo-detail dl { display:grid; gap:4px; margin-top:8px }
+.geo-detail dl div { display:flex; justify-content:space-between; gap:8px; border-bottom:1px solid var(--line); padding:5px 0; font-size:.875rem }
+.geo-detail dd { text-align:right; font-weight:600 }
+.geo-level-legend { padding:12px 0; font-size:.8rem }
+.geo-level-legend span { display:inline-flex; align-items:center; gap:5px }
+.geo-level-legend i { display:inline-block; width:14px; height:14px; border:1px solid var(--line) }
+.geo-level-0 { background:#d9dfd2 }.geo-level-1 { background:#d7a05e }.geo-level-2 { background:#9caf75 }
+.geo-level-3 { background:#52845c }.geo-level-4 { background:#20563c }
+[data-theme=dark] .geo-level-0 { background:#344440 }[data-theme=dark] .geo-level-1 { background:#b98244 }
+[data-theme=dark] .geo-level-2 { background:#84945f }[data-theme=dark] .geo-level-3 { background:#55906b }
+[data-theme=dark] .geo-level-4 { background:#b0d299 }
+.geo-overview { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.geo-mastery details { padding:12px }
+.geo-mastery summary, .geo-practice summary { cursor:pointer }
+.geo-practice-panel progress { width:100%; accent-color:var(--good) }
+.geo-practice-panel form { display:grid; gap:8px; width:100% }
+.geo-practice-result { position:relative; overflow:hidden; padding:24px }
+.geo-demo-nav { border:1px solid var(--line); padding:10px 12px; font-size:.85rem }
+.geo-demo-nav a { text-decoration:underline; text-underline-offset:3px }
+.geo-demo-nav a[aria-current=page] { font-weight:700 }
+.geo-demo-nav span { color:var(--muted) }
+.geo-consent { display:flex; align-items:center; gap:8px; font-size:.875rem }
+@media(max-width:800px) {
+  .geo-mastery-grid, .geo-overview { grid-template-columns:minmax(0,1fr) }
+  .geo-mastery-controls { align-items:stretch }
+  .geo-mastery-controls label { flex:1 1 135px }
+}
+
+.gp-content:has(.geo-mastery), .gp-content:has(.geo-practice) {
+  width:min(1500px,calc(100% - 48px)); padding-top:20px
+}
+.geo-mastery .gp-heading, .geo-practice .gp-heading { padding-bottom:10px; margin-bottom:0 }
+.geo-mastery .gp-heading h1, .geo-practice .gp-heading h1 {
+  font-size:clamp(36px,4vw,58px); line-height:1.06; margin:3px 0 4px
+}
+.geo-mastery .gp-heading p:not(.gp-eyebrow), .geo-practice .gp-heading p:not(.gp-eyebrow) { font-size:16px }
+.geo-mastery-grid > div > div:has(> svg[role=img]) { margin:0 }
+.geo-mastery .map-toolbar, .geo-practice .map-toolbar { padding:4px 8px; justify-content:flex-end }
+.geo-mastery .map-toolbar > span, .geo-practice .map-toolbar > span,
+.geo-mastery .map-toolbar > div > span, .geo-practice .map-toolbar > div > span { display:none }
+@media(max-width:600px) {
+  .gp-content:has(.geo-mastery), .gp-content:has(.geo-practice) {
+    width:calc(100% - 24px); padding-top:12px
+  }
+  .geo-mastery, .geo-practice { gap:12px }
+}
+.geo-trend { display:grid; gap:6px; margin:10px 0; font-size:.8rem }
+.geo-trend > div { display:grid; gap:2px }
+.geo-trend progress { width:100%; height:9px; accent-color:var(--good) }
