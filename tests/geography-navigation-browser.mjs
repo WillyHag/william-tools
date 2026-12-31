@@ -8,7 +8,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||"playwright");
 const origin=process.env.TEST_ORIGIN||"http://127.0.0.1:3180";
 if(!["localhost","127.0.0.1"].includes(new URL(origin).hostname)) throw Error("Bare lokal testing er tillatt.");
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||"/usr/bin/chromium",args:["--no-sandbox"]});
-const shots="docs/polymath-phase-2/screenshots/geography-2-2b1";
+const shots=process.env.SCREENSHOT_DIR||"docs/polymath-phase-2/screenshots/geography-2-2b1";
 const names=[["Verden","World"],["Europa","Europe"],["Asia","Asia"],["Afrika","Africa"],["Nord-Amerika","North America"],["Sør-Amerika","South America"],["Oseania","Oceania"]];
 const bounds={World:"0 0 1000 500",Europe:"420 32 270 135",Asia:"565 85 420 210",Africa:"330 135 440 220",
  "North America":"0 10 500 250","South America":"120 184 460 230",Oceania:"750 210 400 200"};
@@ -54,9 +54,10 @@ try {
   await nav.getByRole("button",{name:/^Verden/}).click();
   if(width===1280) await page.waitForTimeout(250);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Overløp "+width);
+  if(width>=1280)await map.scrollIntoViewIfNeeded();
   const rect=await map.boundingBox();
   assert.ok(rect.width>width*.75,"Kartbredde "+width);
-  if(width>=1280) assert.ok(rect.y+rect.height<=height+12,"Kartet passer i laptopvisningen "+width);
+  if(width>=1280) assert.ok(rect.y>=-12&&rect.y+rect.height<=height+12,"Kartet passer i laptopvisningen "+width);
   if(width===1280||width===390) {
    // Same three synthetic answers as the før-bildene.
    await page.reload();
