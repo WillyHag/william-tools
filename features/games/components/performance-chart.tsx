@@ -7,6 +7,7 @@ export function PerformanceChart({ rows, priorBest = Infinity, recordsEnabled = 
   const [selected,setSelected]=useState(0);
   const [page,setPage]=useState(0);
   const [table,setTable]=useState(false);
+  const [large,setLarge]=useState(false);
   const index=Math.min(selected,Math.max(0,rows.length-1));
   const max=Math.max(1000,...rows.map(r=>r.durationMs));
   const x=(i:number)=>54+(rows.length <= 1 ? 0 : i/(rows.length-1))*648;
@@ -22,7 +23,7 @@ export function PerformanceChart({ rows, priorBest = Infinity, recordsEnabled = 
   const current=rows[index];
   const describe=(i:number)=>"Oppgave "+(i+1)+" · "+formatTime(rows[i].durationMs)+" · "+rows[i].completedAt.slice(0,10)+(recordsEnabled && recordAt(rows,i) && rows[i].durationMs < priorBest ? " · Personlig rekord" : "");
   if (!rows.length) return <p className="gp-empty-stat">Ingen kvalifiserte tider for dette utvalget ennå. Fullfør en oppgave uten konkrete hint for å se utviklingen.</p>;
-  return <div className="gp-chart">
+  return <div className={"gp-chart"+(large?" gp-chart-large":"")}>
     <p className="gp-note">Lavere tid er bedre. Velg et punkt eller bruk skyveknappen.</p>
     <div className="gp-chart-legend"><span><i className="gp-chart-dot"/> Tid</span><span><i className="gp-chart-line"/> Snitt av opptil 5</span>{recordsEnabled && <span><i className="gp-chart-record"/> Rekord</span>}</div>
     <svg viewBox="0 0 720 222" role="img" aria-label="Utvikling i løsningstid. Bruk skyveknappen under for å utforske punktene."
@@ -41,6 +42,7 @@ export function PerformanceChart({ rows, priorBest = Infinity, recordsEnabled = 
         aria-valuetext={describe(index)} onChange={e=>setSelected(Number(e.target.value))}/>
     </label>
     <p className="gp-chart-detail" aria-live="polite">{describe(index)} · Snitt {formatTime(rolling(rows,index))}</p>
+    <button type="button" className="gp-text-button" aria-expanded={large} onClick={()=>setLarge(!large)}>{large?"Vis mindre":"Vis større"}</button>
     <button type="button" className="gp-text-button" aria-expanded={table} onClick={()=>setTable(!table)}>{table ? "Skjul tekstoversikt" : "Vis tekstoversikt"}</button>
     {table && <div className="gp-chart-table"><ol start={page*25+1}>{rows.slice(page*25,page*25+25).map((r,i)=>
       <li key={r.id}>{formatTime(r.durationMs)} · {r.completedAt.slice(0,10)} · Oppgave {page*25+i+1}</li>)}</ol>

@@ -1,3 +1,4 @@
+import {setting} from "./profile-settings-helper.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdirSync} from "node:fs";
@@ -26,7 +27,7 @@ try {
   if(width===390||width===1440) await page.screenshot({path:`${screenshots}/entry-${theme}-${width}.png`,fullPage:true});
   if(width===1440&&theme==="light") {
    await page.getByRole("link",{name:"Innstillinger for Land for land"}).click();
-   await page.getByRole("button",{name:"Lagre nye geografirunder"}).click();
+   await (await setting(page,"Lagre nye geografirunder")).click();
    await page.getByRole("link",{name:"Spill Land for land"}).click();
    await page.getByRole("button",{name:/Start quizzen/}).click();
    const input=page.getByRole("searchbox");
@@ -74,7 +75,7 @@ try {
    assert.equal(posts[0].action,"daily-start","Bare eksisterende kontroll for dagens forsøk");
    await page.getByRole("link",{name:"Min statistikk"}).click();
    page.once("dialog",d=>d.accept());
-   await page.getByRole("button",{name:"Slå av og slett detaljert historikk"}).click();
+   await (await setting(page,"Slå av og slett detaljert historikk")).click();
    assert.equal(await page.evaluate(()=>localStorage.getItem("polymath-geography-history-v1")),null);
   }
   assert.deepEqual(errors,[]);
@@ -116,19 +117,19 @@ try {
  assert.ok(!access.some(([op,key])=>op==="write" && key.startsWith("game-platform:")));
  await privatePage.evaluate(()=>localStorage.setItem("polymath-geography-history-v1","{"));
  await privatePage.reload();
- await privatePage.getByRole("button",{name:"Lagre nye geografirunder"}).click();
- const geoControls=privatePage.locator(".geo-history-controls");
- await geoControls.getByRole("button",{name:"Slett eventuell lokal kopi"}).waitFor();
+ await (await setting(privatePage,"Lagre nye geografirunder")).click();
+
+ await (await setting(privatePage,"Slett eventuell geografihistorikk")).waitFor();
  privatePage.once("dialog",d=>d.accept());
- await geoControls.getByRole("button",{name:"Slett eventuell lokal kopi"}).click();
+ await (await setting(privatePage,"Slett eventuell geografihistorikk")).click();
  assert.equal(await privatePage.evaluate(()=>localStorage.getItem("polymath-geography-history-v1")),null);
- await privatePage.getByRole("button",{name:"Lagre nye geografirunder"}).click();
+ await (await setting(privatePage,"Lagre nye geografirunder")).click();
  const second=await privateContext.newPage();
  await second.goto(origin+"/spill/min-profil#innstillinger");
- await second.getByRole("button",{name:"Slå av og slett detaljert historikk"}).waitFor();
+ await (await setting(second,"Slå av og slett detaljert historikk")).waitFor();
  privatePage.once("dialog",d=>d.accept());
- await privatePage.getByRole("button",{name:"Slå av og slett detaljert historikk"}).click();
- await second.getByRole("button",{name:"Lagre nye geografirunder"}).waitFor();
+ await (await setting(privatePage,"Slå av og slett detaljert historikk")).click();
+ await (await setting(second,"Lagre nye geografirunder")).waitFor();
  await privateContext.close();
  console.log("Personvern, korrupte data og sletting på tvers av faner bestått");
 } finally { await browser.close(); }

@@ -33,6 +33,7 @@ jobs:
           export TEST_ORIGIN=http://localhost:3180
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright"
           export CHROME_PATH=/usr/bin/google-chrome
+          node tests/profile-refinements-browser.mjs
           node tests/progression-browser.mjs
           node tests/geography-platform-browser.mjs
           node tests/geography-navigation-browser.mjs

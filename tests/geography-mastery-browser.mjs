@@ -1,3 +1,4 @@
+import {setting} from "./profile-settings-helper.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdirSync} from "node:fs";
@@ -130,8 +131,8 @@ try{
  await shot(p,"profile");
  await p.goto(origin+"/spill/min-profil#innstillinger");
  p.once("dialog",d=>d.accept());
- await p.getByRole("button",{name:"Slå av og slett mestring"}).click();
- await p.getByRole("button",{name:"Lagre geografimestring"}).waitFor();
+ await (await setting(p,"Slå av og slett mestring")).click();
+ await (await setting(p,"Lagre geografimestring")).waitFor();
  assert.equal(await p.evaluate(key=>localStorage.getItem(key),MASTERY_KEY),null);
  assert.equal(await p.evaluate(()=>localStorage.getItem("unrelated-test-sentinel")),"keep");
  await p.getByRole("link",{name:/Spill Land for land/}).click();
@@ -141,24 +142,25 @@ try{
  assert.equal(await p.evaluate(key=>localStorage.getItem(key),MASTERY_KEY),null);
  await p.getByRole("link",{name:"Se statistikk"}).click();
  await p.getByRole("heading",{name:"Mestring",exact:true}).waitFor();
- await p.getByRole("button",{name:"Lagre geografimestring"}).click();
+ await (await setting(p,"Lagre geografimestring")).click();
  await p.waitForFunction(key=>!!localStorage.getItem(key),MASTERY_KEY);
  assert.ok(await p.evaluate(key=>localStorage.getItem(key),MASTERY_KEY));
  // Explicit import uses only the separately enabled, validated history.
  p.once("dialog",d=>d.accept());
- await p.getByRole("button",{name:"Slå av og slett mestring"}).click();
+ await (await setting(p,"Slå av og slett mestring")).click();
  const round={version:1,rules:"land-for-land-v1",id:"geo:synthetic",mode:"text",scope:"World",
    startedAt:"2026-01-01T10:00:00Z",completedAt:"2026-01-01T10:01:00Z",durationMs:60000,activeMs:60000,
    available:197,correct:1,incorrect:0,state:"ended",assistance:"none",recordEligible:true,xpEligible:false,
    observations:[{countryId:"norway",kind:"recalled",utcDate:"2026-01-01"}]};
  await p.evaluate(r=>localStorage.setItem("polymath-geography-history-v1",JSON.stringify({version:1,enabled:true,rounds:[r]})),round);
  await p.reload();
- await p.getByLabel("Importer også validerte observasjoner fra lagret geografihistorikk").check();
- await p.getByRole("button",{name:"Lagre geografimestring"}).click();
+ await p.locator("#innstillinger > summary").click();
+ await p.getByLabel("Importer validerte observasjoner fra lagret historikk").check();
+ await (await setting(p,"Lagre geografimestring")).click();
  await p.waitForFunction(key=>!!localStorage.getItem(key),MASTERY_KEY);
  assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).countries.norway.recall.n,MASTERY_KEY),1);
  p.once("dialog",d=>d.accept());
- await p.getByRole("button",{name:"Slå av og slett detaljert historikk"}).click();
+ await (await setting(p,"Slå av og slett detaljert historikk")).click();
  await p.waitForFunction(key=>localStorage.getItem(key)===null,MASTERY_KEY);
  assert.equal(await p.evaluate(()=>localStorage.getItem("unrelated-test-sentinel")),"keep");
  await p.getByRole("link",{name:/Spill Land for land/}).click();
@@ -168,7 +170,7 @@ try{
  assert.equal(await p.evaluate(key=>localStorage.getItem(key),MASTERY_KEY),null);
  await p.getByRole("link",{name:"Se statistikk"}).click();
  await p.getByRole("heading",{name:"Mestring",exact:true}).waitFor();
- await p.getByRole("button",{name:"Lagre geografimestring"}).click();
+ await (await setting(p,"Lagre geografimestring")).click();
  // Web Locks can defer the write until after the click has returned.
  await p.waitForFunction(key=>!!localStorage.getItem(key),MASTERY_KEY);
  await p.goto(base);

@@ -576,3 +576,21 @@
   .gp-celebration-card button { justify-self:end }
 }
 @media(max-width:380px) { .gp-medal-card { gap:8px; padding:10px } }
+
+.gp-settings-accordion { border:1px solid var(--line); border-radius:var(--radius); margin-top:24px; scroll-margin-top:20px; background:var(--surface) }
+.gp-settings-accordion > summary { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; cursor:pointer; font-weight:650; list-style:none }
+.gp-settings-accordion > summary::-webkit-details-marker { display:none }
+.gp-settings-accordion > summary span { font-size:18px; line-height:1 }
+.gp-settings-accordion[open] > summary span { transform:rotate(180deg) }
+.gp-settings-content { padding:0 16px 14px; border-top:1px solid var(--line) }
+.gp-setting-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 0; border-bottom:1px solid var(--line) }
+.gp-setting-row p { margin:3px 0; color:var(--muted); font-size:13px }
+.gp-switch { flex:none; width:44px; height:26px; padding:2px; border:1px solid var(--line); background:var(--surface2); border-radius:20px; cursor:pointer }
+.gp-switch::after { content:""; display:block; width:18px; height:18px; border-radius:50%; background:var(--muted) }
+.gp-switch[aria-checked=true] { background:var(--accent) }
+.gp-switch[aria-checked=true]::after { background:var(--surface); transform:translateX(18px) }
+.gp-data-actions { margin-top:10px; border-top:1px solid var(--line); padding-top:8px }
+.gp-data-actions summary { cursor:pointer; font-size:14px }
+.gp-performance-panel .gp-chart:not(.gp-chart-large) svg { max-height:190px }
+.gp-performance-panel .gp-chart-large svg { max-height:360px }
+.gp-chart > .gp-text-button { margin-right:12px }

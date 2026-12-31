@@ -27,6 +27,7 @@ export function GeographyStatistics() {
       <ul className="gp-list">{data.records.map(r=><li key={r.label}><strong>{r.label}</strong>
         <span>{r.score===null ? "Ingen prosent" : r.score+" %"}{r.count!==null && " · "+r.count+" land"}
           {r.seconds!==null && " · "+formatTime(r.seconds*1000)}</span></li>)}</ul></>}
+    <Link href="/spill/land-for-land/mestring" prefetch={false} className="gp-text-link">Mestringskart →</Link>
     <h3>Nylige runder</h3>
     {rounds.length ? <ul className="gp-list">{rounds.slice(-8).reverse().map(r=><li key={r.id}>
       <strong>{r.scope==="World"?"Hele verden":r.scope==="Daily"?"Dagens utfordring":({Africa:"Afrika",Asia:"Asia",Europe:"Europa","North America":"Nord-Amerika","South America":"Sør-Amerika",Oceania:"Oseania"} as Record<string,string>)[r.scope]} · {r.mode==="map"?"Kart":"Navn"}</strong>

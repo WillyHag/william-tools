@@ -85,6 +85,6 @@ export function Mascot({ motion = "land", automatic = false, decorative = false 
   </svg>;
 
   if (decorative) return <span className="gp-mascot gp-mascot-decor" aria-hidden="true">{art}</span>;
-  return <button type="button" className="gp-mascot" aria-label={label} title={label}
+  return <button type="button" className="gp-mascot" aria-label={label}
     aria-disabled={phase === "flying"} onClick={activate}>{art}</button>;
 }

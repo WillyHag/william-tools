@@ -11,7 +11,7 @@ import { formatDay, formatNumber } from "../i18n/messages";
 
 import { GeographyMasterySummary } from "../geography/mastery-summary";
 import { useGeographyMastery } from "../geography/mastery-context";
-import { GeographySettings } from "../geography/settings";
+import { ProfileSettings } from "./profile-settings";
 import { GeographyStatistics } from "./geography-statistics";
 import { NumerixStatistics } from "./numerix-statistics";
 
@@ -21,7 +21,7 @@ function Avatar({ id }: { id: typeof avatars[number] }) {
     <img src={"/game-platform/avatar-" + id + ".svg"} alt="" width="64" height="64" /></span>;
 }
 export function Profile() {
-  const { player, setPlayer, persistent, enable, disable, reset, storageNotice,progression } = usePlatform();
+  const { player, setPlayer,progression } = usePlatform();
   const xp = total(progression), level = levelAt(xp);
   const mastery=useGeographyMastery();
   const [editing, setEditing] = useState(false);
@@ -69,26 +69,8 @@ export function Profile() {
       </article>
 
     </div>
-    <section id="innstillinger" className="gp-section geo-profile-settings">
-      <div className="gp-heading"><div><p className="gp-eyebrow">Spillerprofil</p><h2>Innstillinger</h2></div></div>
-      <article className="gp-panel"><h2>Lokal lagring</h2>
-        <p>Fremdriften er midlertidig som standard. Lokal lagring er valgfri og gjelder bare denne nettleseren.</p>
-        <p className="gp-note">Fremdrift kan gå tapt hvis nettleserdata slettes eller du bytter enhet.</p>
-        <button className="gp-secondary" onClick={persistent ? disable : enable}>
-          {persistent ? "Slå av og slett lokal kopi" : "Lagre fremdrift på denne enheten"}
-        </button>
-        {!persistent && <button className="gp-text-button" onClick={() => {
-          if (window.confirm("Slette den lokale kopien? Øktens fremdrift beholdes.")) disable();
-        }}>Slett eventuell lokal kopi</button>}
-        <button className="gp-text-button" onClick={() => {
-          if (window.confirm("Nullstille spillprofilen og slette dens lokale kopi?")) reset();
-        }}>Nullstill spillprofil</button>
-        <p role="status">{storageNotice}</p>
-      </article>
-      <GeographySettings/>
-      <article className="gp-panel"><h2>Forhåndsvisning</h2>
-        <Link className="gp-text-link" href="/spill/progresjon-demo" prefetch={false}>Utforsk fiktiv progresjon →</Link>
-        <Link className="gp-text-link" href="/spill/feiring-demo" prefetch={false}>Prøv feiringer →</Link></article>
-    </section>
+    <ProfileSettings/>
+    <div className="gp-actions"><Link className="gp-text-link" href="/spill/progresjon-demo" prefetch={false}>Progresjonsdemo →</Link>
+      <Link className="gp-text-link" href="/spill/feiring-demo" prefetch={false}>Feiringsdemo →</Link></div>
   </section>;
 }

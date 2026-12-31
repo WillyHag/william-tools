@@ -1,3 +1,4 @@
+import {setting} from "./profile-settings-helper.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
@@ -144,7 +145,7 @@ try {
   await p.getByRole("heading",{name:"Numerix-statistikk"}).waitFor();
   assert.deepEqual(await p.locator(".gp-numerix-stats > .gp-stat-totals strong").allTextContents(),["2","1","1","0","2","10","1","1"]);
   assert.equal(await p.evaluate(()=>localStorage.getItem("game-platform:profile:v1")),null);
-  await p.getByRole("button", { name:"Lagre fremdrift på denne enheten" }).click();
+  await (await setting(p,"Lagre fremdrift på denne enheten")).click();
   await p.getByRole("button", { name:"Rediger profil" }).click();
   await p.getByLabel("Visningsnavn (valgfritt)").fill("Testspiller");
   await p.getByRole("button", { name:"Prisme" }).click();
@@ -152,9 +153,9 @@ try {
   await p.getByRole("heading", { name:"Testspiller" }).waitFor();
   await p.getByRole("button", { name:"Bytt til mørk modus" }).click();
   await screenshot(p, "desktop-mork-profil");
-  await p.getByRole("button", { name:"Slå av og slett lokal kopi" }).click();
+  await (await setting(p,"Slå av og slett lokal kopi")).click();
   p.once("dialog", dialog => dialog.accept());
-  await p.getByRole("button", { name:"Nullstill spillprofil" }).click();
+  await (await setting(p,"Nullstill spillprofil")).click();
   const data = await p.evaluate(keys => Object.fromEntries(keys.map(k => [k,localStorage.getItem(k)])), Object.keys(sentinels));
   assert.deepEqual(data,sentinels);
   await p.getByRole("button", { name:"Bytt til lys modus" }).click();
@@ -247,13 +248,14 @@ try {
   });
   const q = await broken.newPage();
   await q.goto(origin + "/spill/min-profil");
+  await q.locator("#innstillinger > summary").click();
   await q.getByText(/Lagret spillprofil kunne ikke leses/).waitFor();
   assert.equal(await q.evaluate(() => localStorage.getItem("game-platform:profile:v1")),"{broken");
   await broken.close();
   const resumed=await browser.newContext();
   const r=await resumed.newPage();
   await r.goto(origin + "/spill/min-profil");
-  await r.getByRole("button",{name:"Lagre fremdrift på denne enheten"}).click();
+  await (await setting(r,"Lagre fremdrift på denne enheten")).click();
   await nav(r).getByRole("link",{name:"Arkade"}).click();
   await r.getByRole("heading",{name:"Arkade",exact:true}).waitFor();
   await r.getByRole("link",{name:/Spill Numerix/}).click();

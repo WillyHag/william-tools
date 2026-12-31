@@ -1,3 +1,4 @@
+import {setting} from "./profile-settings-helper.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -83,15 +84,15 @@ try {
  await page.goto(origin+"/spill/land-for-land");
  await page.getByRole("link",{name:"Innstillinger for Land for land"}).click();
  await page.getByRole("switch",{name:"Husk resultatene mine"}).click();
- await page.getByRole("button",{name:"Lagre nye geografirunder"}).click();
+ await (await setting(page,"Lagre nye geografirunder")).click();
  await page.evaluate(()=>{localStorage.setItem("william-world-quiz-best-v2-World","50");localStorage.setItem("william-min-okonomi-v1","syntetisk");});
  page.once("dialog",d=>d.accept());
- await page.getByRole("button",{name:"Slett eldre rekorder og øvingsdata"}).click();
+ await (await setting(page,"Slett eldre rekorder og øvingsdata")).click();
  assert.equal(await page.evaluate(()=>localStorage.getItem("william-world-quiz-best-v2-World")),null);
  assert.ok(await page.evaluate(()=>localStorage.getItem("polymath-geography-history-v1")));
  assert.equal(await page.evaluate(()=>localStorage.getItem("william-min-okonomi-v1")),"syntetisk");
  page.once("dialog",d=>d.accept());
- await page.getByRole("button",{name:"Slå av og slett detaljert historikk"}).click();
+ await (await setting(page,"Slå av og slett detaljert historikk")).click();
  assert.equal(await page.evaluate(()=>localStorage.getItem("polymath-geography-history-v1")),null);
  assert.equal(await page.getByRole("switch",{name:"Husk resultatene mine"}).getAttribute("aria-checked"),"true");
  await context.close();

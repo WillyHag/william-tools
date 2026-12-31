@@ -1,3 +1,4 @@
+import {setting} from "./profile-settings-helper.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdir} from "node:fs/promises";
@@ -46,7 +47,7 @@ try{
   await p.goto(origin+"/spill");await p.getByRole("heading",{name:/Dagens utfordringer/}).waitFor();
   await noOverflow(p);await shot(p,"01-i-dag-laptop");console.log("I dag");
   await p.getByRole("link",{name:"Min profil",exact:true}).first().click();
-  await p.getByRole("button",{name:"Lagre fremdrift på denne enheten"}).click();
+  await (await setting(p,"Lagre fremdrift på denne enheten")).click();
   await p.goto(origin+"/spill/numerix");
   await playNumerix(p);
   await p.locator(".gp-progression-celebration").waitFor();
@@ -98,13 +99,13 @@ try{
   await q.getByText(/Ukjent progresjonsdata er bevart/).waitFor();
   assert.equal(await q.evaluate(()=>localStorage.getItem("polymath:progression:v2")),"{broken");
   q.once("dialog",d=>d.accept());
-  await q.getByRole("button",{name:"Nullstill spillprofil"}).click();
+  await (await setting(q,"Nullstill spillprofil")).click();
   assert.equal(await q.evaluate(()=>localStorage.getItem("polymath:progression:v2")),null);
   assert.equal(await q.evaluate(()=>localStorage.getItem("finance:synthetic")),"keep");
   await q.goto(origin+"/spill/numerix");await playNumerix(q);
   assert.equal(await q.evaluate(()=>localStorage.getItem("polymath:progression:v2")),null);
   await q.goto(origin+"/spill/min-profil");
-  await q.getByRole("button",{name:"Lagre fremdrift på denne enheten"}).click();
+  await (await setting(q,"Lagre fremdrift på denne enheten")).click();
   await q.goto(origin+"/spill/numerix?modus=dagens");
   await playNumerix(q);
   await q.waitForFunction(()=>JSON.parse(localStorage.getItem("polymath:progression:v2")||"{}").xp?.numerix===15);
