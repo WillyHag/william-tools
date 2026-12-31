@@ -197,7 +197,13 @@ try {
   await control(/Start quizzen/).click();
   await visible(outage.getByRole("timer"));
   assert.equal(attempts, 4);
-  const map = outage.locator("#quiz-review-map svg").first();
+  const map = outage.locator("#quiz-review-map svg[role=img]").first();
+  const region = (await outage.locator(".hud [aria-live] span").textContent()).trim().toLowerCase();
+  const portraitFrames = { europa:[425,25,255,155], europe:[425,25,255,155],
+    afrika:[420,128,260,240], africa:[420,128,260,240], asia:[570,80,410,245],
+    "nord-amerika":[30,4,380,286], "north america":[30,4,380,286],
+    "sør-amerika":[218,182,230,240], "south america":[218,182,230,240],
+    oseania:[775,205,355,215], oceania:[775,205,355,215] };
   await outage.setViewportSize({width:390, height:844});
   assert.equal(await map.locator("[data-focus-ring], [tabindex], [role=button]").count(), 0);
   assert.equal(await map.locator("path title").count(), 0);
@@ -206,11 +212,19 @@ try {
     await outage.keyboard.press(key);
     assert.equal(await map.getAttribute("viewBox"), viewBox);
   }
-  await control(/Zoom in on map/).focus();
+  await control("Pause").click();
+  await outage.getByText("Kartkontroller", { exact: true }).click();
+  await control("Zoom inn").focus();
   await outage.keyboard.press("Enter");
+  await outage.waitForFunction(previous=>document.querySelector("#quiz-review-map svg[role=img]")?.getAttribute("viewBox")!==previous,viewBox);
   assert.notEqual(await map.getAttribute("viewBox"), viewBox);
-  await control(/Reset to/).click();
-  assert.equal(await map.getAttribute("viewBox"), viewBox);
+  await control(/Nullstill kart til/).click();
+  await outage.waitForFunction(zoomed=>{
+    const value=document.querySelector("#quiz-review-map svg[role=img]")?.getAttribute("viewBox");
+    return value&&Number(value.split(" ")[2])>Number(zoomed.split(" ")[2]);
+  },await map.getAttribute("viewBox"));
+  assert.deepEqual((await map.getAttribute("viewBox")).split(" ").map(Number),portraitFrames[region],
+    "Nullstilling viser hele den valgte verdensdelen");
   await outage.keyboard.press("Escape");
   await visible(control("Fortsett runden"));
   await outage.keyboard.press("Escape");
