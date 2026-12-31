@@ -14,7 +14,7 @@ assert.ok(["localhost","127.0.0.1"].includes(new URL(origin).hostname),"Kun loka
 const shots=process.env.SCREENSHOT_DIR;
 if(shots)mkdirSync(shots,{recursive:true});
 const map=page=>page.locator("#quiz-review-map svg[role=img]");
-const field=page=>page.locator("#quiz-answer");
+const field=page=>page.locator(":is(#quiz-answer,#game-entry)");
 const count=async page=>Number(await page.locator(".hud strong").first().innerText());
 const view=async page=>(await map(page).getAttribute("viewBox")).split(" ").map(Number);
 async function settleMap(page){
@@ -77,6 +77,11 @@ try{
   });
   const input=field(page);
   assert.equal(await input.getAttribute("type"),"text");
+  assert.equal(await input.getAttribute("id"),"game-entry");
+  assert.equal(await input.getAttribute("name"),null);
+  assert.equal(await input.getAttribute("placeholder"),"Skriv svar");
+  assert.equal(await input.evaluate(e=>e.form),null);
+  assert.equal(await page.getByLabel("Svar i geografispillet").count(),1);
   assert.equal(await input.getAttribute("inputmode"),"text");
   assert.equal(await input.getAttribute("autocorrect"),"on");
   assert.equal(await input.getAttribute("spellcheck"),"true");
@@ -87,7 +92,7 @@ try{
   assert.equal(await page.getByRole("button",{name:"Zoom inn på kartet"}).isVisible(),false);
   const layout=await page.evaluate(()=>{
    const r=s=>document.querySelector(s).getBoundingClientRect().toJSON();
-   return {hud:r(".hud"),input:r("#quiz-answer"),map:r("#quiz-review-map svg[role=img]"),
+   return {hud:r(".hud"),input:r(":is(#quiz-answer,#game-entry)"),map:r("#quiz-review-map svg[role=img]"),
      width:document.documentElement.scrollWidth};
   });
   assert.ok(layout.width<=width,"Horisontalt overløp "+width);

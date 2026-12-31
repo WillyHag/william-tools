@@ -24,7 +24,7 @@ try {
   await page.locator("#quiz-review-map svg[role=img]").waitFor();
   if(theme==="dark") await page.getByRole("button",{name:"Bytt til mørk modus"}).click();
   await page.getByRole("button",{name:/Start quizzen/}).click();
-  const input=page.locator("#quiz-answer"), nav=page.getByRole("navigation",{name:"Kartutsnitt"}), map=page.locator("#quiz-review-map svg[role=img]");
+  const input=page.locator(":is(#quiz-answer,#game-entry)"), nav=page.getByRole("navigation",{name:"Kartutsnitt"}), map=page.locator("#quiz-review-map svg[role=img]");
   if(width<600){
    await input.pressSequentially("NorgeJapanCanada");
    assert.equal(await nav.isVisible(),false);
@@ -89,7 +89,7 @@ try {
    await page.locator("#quiz-review-map svg[role=img]").waitFor();
    if(theme==="dark") await page.getByRole("button",{name:"Bytt til mørk modus"}).click();
    await page.getByRole("button",{name:/Start quizzen/}).click();
-   await page.locator("#quiz-answer").pressSequentially("NorgeJapanCanada");
+   await page.locator(":is(#quiz-answer,#game-entry)").pressSequentially("NorgeJapanCanada");
    if(theme==="light") await page.screenshot({path:shots+"/after-"+width+".png"});
   }
   if(width===1280&&theme==="light") {

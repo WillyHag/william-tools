@@ -14,6 +14,12 @@ import { SuccessBurst } from "@/features/games/feedback/success-burst";
 import WorldMap, { type MapStatus } from "./world-map";
 import {useGameViewport,useMobileGame} from "./mobile-game";
 import {MobileGameMenu} from "./mobile-game-menu";
+
+function AnswerContainer({compact,onSubmit,children}:{compact:boolean;onSubmit:(event:FormEvent<HTMLFormElement>)=>void;children:React.ReactNode}){
+  const className="geo-answer-form flex min-w-0 flex-1 gap-1";
+  return compact?<div className={className}>{children}</div>:
+    <form onSubmit={onSubmit} autoComplete="off" className={className} role="search" aria-label="Svar i Verdensquiz">{children}</form>;
+}
 import type {MobileMapCommand} from "./mobile-map";
 import { parseStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
 import { HISTORY_SETTING, deleteHistory, readHistory, setHistoryEnabled, writeHistory } from "../lib/quiz-history";
@@ -739,16 +745,16 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
                       <strong key={currentMapTarget.id} className="block text-base leading-tight motion-safe:animate-[target-arrive_.2s_ease-out] sm:text-2xl">{countryName(currentMapTarget)}</strong></>}
                   </div>
                 ) : (
-                  <form onSubmit={submit} autoComplete="off" className="geo-answer-form flex min-w-0 flex-1 gap-1"
-                    role={compact?undefined:"search"} aria-label={compact?undefined:"Svar i Verdensquiz"}>
-                    <label htmlFor="quiz-answer" className="sr-only">Skriv et land</label>
-                    <input ref={inputRef} id="quiz-answer" name="quiz-answer" type={compact?"text":"search"} inputMode={compact?"text":"search"} lang={compact?"nb":undefined}
+                  <AnswerContainer compact={compact} onSubmit={submit}>
+                    <label htmlFor={compact?"game-entry":"quiz-answer"} className="sr-only">{compact?"Svar i geografispillet":"Skriv et land"}</label>
+                    <input ref={inputRef} id={compact?"game-entry":"quiz-answer"} name={compact?undefined:"quiz-answer"} type={compact?"text":"search"} inputMode={compact?"text":"search"} lang={compact?"nb":undefined}
                       enterKeyHint="done" autoComplete="off" autoCorrect={compact?"on":"off"} autoCapitalize="none" spellCheck={compact} value={guess} onCompositionStart={()=>{composing.current=true;}}
+                      onKeyDown={event=>{if(compact&&event.key==="Enter"&&!event.nativeEvent.isComposing){event.preventDefault();checkGuess(guess,true);}}}
                       onCompositionEnd={event=>{composing.current=false;setGuess(event.currentTarget.value);checkGuess(event.currentTarget.value,false);}}
-                      onChange={event=>{setGuess(event.target.value);checkGuess(event.target.value,false);}} placeholder="Norge / Norway" className="min-w-0 w-full rounded-md border border-rule bg-panel px-3 py-2 text-base focus:border-ink"/>
+                      onChange={event=>{setGuess(event.target.value);checkGuess(event.target.value,false);}} placeholder={compact?"Skriv svar":"Norge / Norway"} className="min-w-0 w-full rounded-md border border-rule bg-panel px-3 py-2 text-base focus:border-ink"/>
                     {compact&&<button type="button" className="geo-clear-answer" aria-label="Tøm svarfelt"
                       onMouseDown={e=>e.preventDefault()} onClick={()=>{retained.current="";setGuess("");inputRef.current?.focus({preventScroll:true});}}>×</button>}
-                  </form>
+                  </AnswerContainer>
                 )}
                 {isMapMode && answers.length + 1 < activeCountries.length && <button type="button" onClick={skipTarget} className="geo-map-skip min-h-10 shrink-0 px-1 text-xs underline underline-offset-4">Hopp over</button>}
                 <button type="button" disabled={dailyPending} onClick={start} aria-label="Start på nytt" title="Start på nytt" className="geo-desktop-control min-h-10 shrink-0 rounded-md border border-rule px-2 text-xs">↻ <span className="hidden sm:inline">Start på nytt</span></button>

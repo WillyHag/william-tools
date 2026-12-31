@@ -21,7 +21,7 @@ try {
     await page.goto(origin + "/verdensquiz");
     if (mobile) await page.getByRole("button", { name: "English" }).click();
     await page.getByRole("button", { name: /Start quizzen/ }).click();
-    const field = page.locator("#quiz-answer");
+    const field = page.locator(":is(#quiz-answer,#game-entry)");
     const count = async () => Number(await page.locator(".hud strong").first().innerText());
     const type = async value => {
       if (mobile) {

@@ -94,16 +94,16 @@ function solve(values,target){
   if(await ev("!!document.querySelector('dialog[open]')"))await byText("button","Fortsett"); // Only present if a milestone opened.
   await byText("a","Til I dag");await wait("document.body.innerText.includes('1 av 2 fullført')");await shot("04-delvis-dag");
   await byText("a","Start dagens Land for land");await wait("!!Array.from(document.querySelectorAll('button')).find(e=>e.textContent.includes('Start quizzen'))");
-  await byText("button","Start quizzen");await wait("!!document.querySelector('#quiz-answer')");
+  await byText("button","Start quizzen");await wait("!!document.querySelector(':is(#quiz-answer,#game-entry)')");
   const day=await ev("new Date().toISOString().slice(0,10)");
   const score=s=>{let hash=2166136261;for(const c of s)hash=Math.imul(hash^c.charCodeAt(0),16777619);return hash>>>0;};
   const continents=["Africa","Asia","Europe","North America","South America","Oceania"];
   const selected=continents.flatMap(c=>countries.filter(x=>x.continent===c).sort((a,b)=>score(day+a.id)-score(day+b.id)).slice(0,5));
   for(const c of selected.slice(0,8)){
-    await ev("(()=>{const e=document.querySelector('#quiz-answer');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+
+    await ev("(()=>{const e=document.querySelector(':is(#quiz-answer,#game-entry)');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+
       JSON.stringify(c.english)+");e.dispatchEvent(new Event('input',{bubbles:true}));return true})()");
     await sleep(130);
-    await ev("document.querySelector('#quiz-answer')?.form?.requestSubmit();true");await sleep(100);
+    await ev("document.querySelector(':is(#quiz-answer,#game-entry)')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));true");await sleep(100);
   }
   await byText("button","Avslutt runden");await wait("!!document.querySelector('dialog[open]')");
   await shot("05-fullforingsfeiring");

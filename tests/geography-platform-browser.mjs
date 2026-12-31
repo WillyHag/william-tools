@@ -32,7 +32,7 @@ try {
    await page.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Land for land",exact:true}).click();
    await page.getByRole("link",{name:"Spill Land for land"}).click();
    await page.getByRole("button",{name:/Start quizzen/}).click();
-   const input=page.locator("#quiz-answer");
+   const input=page.locator(":is(#quiz-answer,#game-entry)");
    const count=async()=>Number(await page.locator(".hud strong").first().innerText());
    const type=async s=>input.pressSequentially(s);
    for(const [name,n] of [["UK",1],["Ukraine",2],["Niger",3],["Nigeria",4],["Guinea",5],["Guinea-Bissau",6],["Norge",7],["Japan",8]]) {
@@ -60,7 +60,7 @@ try {
    await endGame(page);
    await page.getByRole("button",{name:/Øv på land du bommet på eller hoppet over/}).click();
    await page.getByRole("button",{name:/Start quizzen/}).click();
-   await page.locator("#quiz-answer").waitFor();
+   await page.locator(":is(#quiz-answer,#game-entry)").waitFor();
    await endGame(page);
    await page.getByRole("link",{name:"← Arkade"}).click();
    await page.waitForURL("**/spill/arkade");
@@ -90,7 +90,7 @@ try {
   const page=await touch.newPage();
   await page.goto(origin+"/spill/land-for-land");
   await page.getByRole("button",{name:/Start quizzen/}).click();
-  const input=page.locator("#quiz-answer");
+  const input=page.locator(":is(#quiz-answer,#game-entry)");
   await input.pressSequentially("Norge");
   assert.ok(await input.evaluate(e=>e===document.activeElement));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -109,7 +109,7 @@ try {
  await privatePage.goto(origin+"/spill/land-for-land");
  await privatePage.getByRole("link",{name:"Innstillinger for Land for land"}).waitFor();
  await privatePage.getByRole("button",{name:/Start quizzen/}).click();
- await privatePage.locator("#quiz-answer").pressSequentially("Norge");
+ await privatePage.locator(":is(#quiz-answer,#game-entry)").pressSequentially("Norge");
  await endGame(privatePage);
  assert.equal(await privatePage.evaluate(()=>localStorage.getItem("polymath-geography-history-v1")),null);
  await privatePage.getByRole("link",{name:"Se statistikk"}).click();

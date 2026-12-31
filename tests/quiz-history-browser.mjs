@@ -51,7 +51,7 @@ try {
     await page.getByRole("button", { name: "Bytt til lys modus" }).click();
     async function play() {
       await page.getByRole("button", { name: /Start quizzen|Én runde til/ }).click();
-      await page.locator("#quiz-answer").pressSequentially("Norge");
+      await page.locator(":is(#quiz-answer,#game-entry)").pressSequentially("Norge");
       await endGame(page);
       await page.getByText("Sett navnet ditt på kartet.").waitFor();
     }
@@ -85,7 +85,7 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem("william-min-okonomi-v1")), "synthetic-finance-sentinel");
     await page.getByRole("button", { name: "Dagens utfordring" }).click();
     await page.getByRole("button", { name: "Start quizzen" }).click();
-    await page.locator("#quiz-answer").waitFor();
+    await page.locator(":is(#quiz-answer,#game-entry)").waitFor();
     assert.ok(submissions.some(x => x.action === "daily-start"));
     assert.deepEqual(external, []);
     await context.close();

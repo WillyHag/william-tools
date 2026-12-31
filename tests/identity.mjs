@@ -97,7 +97,7 @@ async function views(width, height) {
   await capture(page, 6);
   await page.getByRole("switch", { name: "Husk resultatene mine" }).click();
   await button(page, /Start quizzen/).click();
-  const answer = page.locator("#quiz-answer");
+  const answer = page.locator(":is(#quiz-answer,#game-entry)");
   for (const country of ["Japan", "Norge", "Canada", "Brasil", "Australia"]) await answer.fill(country);
   await page.locator(".hud strong").first().filter({ hasText: /^5$/ }).waitFor();
   await capture(page, 7);
@@ -256,8 +256,8 @@ async function interactions() {
   const country = await daily.first().innerText();
   await button(page, /Én runde til/).click();
   await page.getByText(/Første forsøk/).waitFor();
-  await page.locator("#quiz-answer").fill(country);
-  if (await page.locator("#quiz-answer").inputValue()) await page.locator("#quiz-answer").press("Enter");
+  await page.locator(":is(#quiz-answer,#game-entry)").fill(country);
+  if (await page.locator(":is(#quiz-answer,#game-entry)").inputValue()) await page.locator(":is(#quiz-answer,#game-entry)").press("Enter");
   await page.locator(".hud strong").first().filter({hasText:/^1$/}).waitFor();
   await endGame(page);
   await page.locator(".challenge").filter({hasText:"1 dag på rad"}).waitFor();

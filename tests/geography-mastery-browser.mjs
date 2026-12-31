@@ -166,7 +166,7 @@ try{
  await p.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Land for land",exact:true}).click();
  await p.getByRole("link",{name:/Spill Land for land/}).click();
  await p.getByRole("button",{name:/Start quizzen/}).click();
- await p.locator("#quiz-answer").pressSequentially("Norge");
+ await p.locator(":is(#quiz-answer,#game-entry)").pressSequentially("Norge");
  await endGame(p);
  assert.equal(await p.evaluate(key=>localStorage.getItem(key),MASTERY_KEY),null);
  await p.getByRole("link",{name:"Se statistikk"}).click();
@@ -194,7 +194,7 @@ try{
  assert.equal(await p.evaluate(()=>localStorage.getItem("unrelated-test-sentinel")),"keep");
  await p.getByRole("link",{name:/Spill Land for land/}).click();
  await p.getByRole("button",{name:/Start quizzen/}).click();
- await p.locator("#quiz-answer").pressSequentially("Norge");
+ await p.locator(":is(#quiz-answer,#game-entry)").pressSequentially("Norge");
  await endGame(p);
  assert.equal(await p.evaluate(key=>localStorage.getItem(key),MASTERY_KEY),null);
  await p.getByRole("link",{name:"Se statistikk"}).click();
@@ -204,7 +204,7 @@ try{
  await p.waitForFunction(key=>!!localStorage.getItem(key),MASTERY_KEY);
  await p.goto(base);
  await p.getByRole("button",{name:/Start quizzen/}).click();
- await p.locator("#quiz-answer").pressSequentially("Norge");
+ await p.locator(":is(#quiz-answer,#game-entry)").pressSequentially("Norge");
  await p.waitForFunction(()=>document.querySelector(".hud strong")?.textContent?.trim()==="1");
  await endGame(p);
  await p.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||"{}").countries?.norway?.recall?.n===1,MASTERY_KEY);
