@@ -511,19 +511,20 @@
 }
 .geo-map-panel { grid-area:map; scroll-margin-top:12px }
 .geo-country-panel { grid-area:search; gap:8px }
-.geo-detail-panel { grid-area:detail; display:grid; gap:8px; min-width:0 }
+.geo-detail-panel { grid-area:detail; display:grid; gap:8px; min-width:0; scroll-margin-top:12px }
+.geo-search-control { display:grid; gap:6px; width:100%; min-width:0 }
 .geo-camera-nav { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px }
 .geo-camera-nav button { min-height:34px; font-size:.8rem }
 .geo-camera-nav button:disabled { opacity:.5 }
 .geo-search-input { position:relative; width:100% }
 .geo-search-input input { padding-right:36px; width:100% }
 .geo-search-input input::-webkit-search-cancel-button { display:none }
+.geo-search-chevron { position:absolute; right:12px; top:50%; transform:translateY(-55%); color:var(--muted); pointer-events:none }
 .geo-search-input button {
   position:absolute; right:4px; top:4px; bottom:4px; width:32px; border:0;
   background:transparent; font-size:1.35rem
 }
 .geo-results-heading { display:flex; align-items:center; justify-content:space-between; font-size:.8rem; color:var(--muted) }
-.geo-results-heading button { text-decoration:underline; min-height:32px }
 .geo-results {
   position:relative; list-style:none; width:100%; padding:0; margin:0;
   border:1px solid var(--line); max-height:200px; overflow-y:auto; overscroll-behavior:contain
@@ -538,8 +539,10 @@
 .geo-results li[data-current=true] { border-left:3px solid var(--rust); font-weight:700 }
 @media(max-width:800px) {
   .geo-mastery .geo-mastery-grid:not(.geo-overview) {
-    grid-template-areas:"search" "map" "detail"; grid-template-rows:auto
+    grid-template-areas:"search" "detail" "map"; grid-template-rows:auto
   }
+  .geo-mastery-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+  .geo-mastery-controls select { min-width:0; padding:6px; font-size:.8rem; min-height:38px }
   .geo-status-filters button, .geo-camera-nav button { min-height:40px }
   .geo-results { max-height:150px }
 }

@@ -22,17 +22,18 @@ async function settle(page){
  await map(page).evaluate(svg=>new Promise(resolve=>{
   let last="",stable=0;
   function frame(){const current=svg.getAttribute("viewBox");stable=current===last?stable+1:0;last=current;
-   if(stable>=5)resolve();else requestAnimationFrame(frame);}
+   if(stable>=16)resolve();else requestAnimationFrame(frame);}
   requestAnimationFrame(frame);
  }));
 }
-async function screenshot(page,name){
+async function screenshot(page,name,keepFocus=false){
  if(!shots)return;
- await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
+ await page.evaluate(keep=>{if(!keep)document.activeElement?.blur();window.scrollTo(0,0);},keepFocus);
  await page.screenshot({path:shots+"/"+name+".png",fullPage:true,animations:"disabled"});
 }
 try{
  if(!process.env.MAP_ONLY){
+ if(!process.env.NAV_ONLY){
  for(const demo of ["ny","underveis","erfaren"]){
   const model=demoMastery(demo);
   for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
@@ -44,6 +45,9 @@ try{
     await page.goto(origin+"/spill/land-for-land/mestring?demo="+demo);
     await page.locator('svg[role=img] path[data-country-id]').first().waitFor({timeout:60000});
     if(theme==="dark")await page.getByRole("button",{name:"Bytt til mørk modus"}).click();
+    const search=page.getByRole("combobox",{name:"Søk etter land"});
+    assert.equal(await search.getAttribute("aria-expanded"),"false");
+    assert.equal(await page.getByRole("listbox",{name:"Land fra listen"}).count(),0);
     const thorough=viewport.width===1280&&theme==="light";
     for(const skill of thorough?["recall","name","locate"]:["recall","locate"]){
      await page.getByLabel("Ferdighet",{exact:true}).selectOption(skill);
@@ -52,6 +56,8 @@ try{
       const group=countries.filter(c=>scope==="World"||isInContinent(c,scope));
       for(const [name,levels] of thorough?filters:filters.filter(([name])=>["Alle","Ikke utforsket","Under utvikling","Mestret"].includes(name))){
        const button=label(page,name);await button.click();
+       assert.equal(await search.getAttribute("aria-expanded"),"false");
+       await search.click();
        const expected=group.filter(c=>levels.includes(masteryStats(model.countries[c.id]?.[skill]).level));
        assert.equal(await button.getAttribute("aria-pressed"),"true",demo+" "+scope+" "+name);
        assert.match(await button.innerText(),new RegExp(String(expected.length)+"$"));
@@ -77,6 +83,7 @@ try{
    }
   }
  }
+ }
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
   for(const theme of ["light","dark"]){
    const context=await browser.newContext({viewport,hasTouch:viewport.width<600,isMobile:viewport.width<600,
@@ -86,12 +93,21 @@ try{
    await page.locator('svg[role=img] path[data-country-id]').first().waitFor({timeout:60000});
    if(theme==="dark")await page.getByRole("button",{name:"Bytt til mørk modus"}).click();
    const search=page.getByRole("combobox",{name:"Søk etter land"});
+   if(shots&&theme==="light")await screenshot(page,viewport.width===1280?"laptop-collapsed":"mobile-collapsed");
    await label(page,"Under utvikling").click();await label(page,"Under utvikling").click();
    await settle(page);const world=await box(page);
    await label(page,"Ikke utforsket").click();
+   await search.click();
    const first=page.getByRole("listbox",{name:"Land fra listen"}).getByRole("option").first();
    const firstName=await first.locator("span").innerText();
-   await first.click();await page.getByRole("heading",{name:firstName,exact:true}).waitFor();await settle(page);
+   if(viewport.width<600)await first.tap();else await first.click();
+   await page.getByRole("heading",{name:firstName,exact:true}).waitFor();await settle(page);
+   assert.equal(await search.getAttribute("aria-expanded"),"false");
+   assert.equal(await page.getByRole("listbox",{name:"Land fra listen"}).count(),0);
+   if(viewport.width<600){
+    assert.ok(await page.locator(".geo-detail-panel").evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.top<innerHeight;}),"Fremgang vises etter valg");
+   }
+   if(shots&&theme==="light")await screenshot(page,viewport.width===1280?"laptop-progress":"mobile-progress");
    assert.notDeepEqual(await box(page),world);
    await page.getByRole("button",{name:"← Forrige utsnitt"}).click();await settle(page);
    assert.deepEqual(await box(page),world);
@@ -100,7 +116,7 @@ try{
    await search.fill("UK");
    assert.ok(await page.getByRole("option",{name:/Storbritannia/}).isVisible());
    await settle(page);assert.deepEqual(await box(page),world,"Søk flytter ikke kartet");
-   if(shots&&viewport.width===1280&&theme==="light")await screenshot(page,"search");
+   if(shots&&viewport.width===1280&&theme==="light")await screenshot(page,"search",true);
    await search.press("Escape");assert.equal(await search.getAttribute("aria-expanded"),"false");
    assert.equal(await page.getByRole("listbox",{name:"Land fra listen"}).getByRole("option").count(),0);
    await page.getByRole("button",{name:"Tøm søk"}).click();
@@ -123,7 +139,7 @@ try{
     if(name==="Fiji"||name==="Kiribati")assert.ok(after[0]>=500,name+" datolinje "+after);
     if(shots&&viewport.width===1280&&theme==="light"&&(id==="monaco"||id==="russia"))await screenshot(page,id);
     if(shots&&viewport.width===1280&&theme==="light"&&name==="Kiribati")await screenshot(page,"kiribati");
-    await page.getByRole("button",{name:"Til landlisten"}).click();
+    await page.getByRole("button",{name:"Finn et annet land"}).click();
    }
    await page.getByRole("button",{name:"Tøm søk"}).click();
    await page.getByRole("button",{name:"← Forrige utsnitt"}).click();await settle(page);
@@ -169,6 +185,19 @@ try{
  assert.deepEqual(await box(page),focused);
  await page.getByRole("button",{name:"← Forrige utsnitt"}).click();await settle(page);
  assert.deepEqual(await box(page),europe);
+ const search=page.getByRole("combobox",{name:"Søk etter land"});
+ await search.click();await search.fill("Norway");
+ await page.getByLabel("Landnavn",{exact:true}).selectOption("en");
+ await search.click();
+ assert.ok(await page.getByRole("listbox",{name:"Land fra listen"}).getByRole("option",{name:/^Norway/}).isVisible());
+ await page.getByLabel("Landnavn",{exact:true}).selectOption("both");
+ await search.click();
+ assert.ok(await page.getByRole("listbox",{name:"Land fra listen"}).getByRole("option",{name:/Norge · Norway/}).isVisible());
+ await search.press("Enter");
+ await page.getByRole("heading",{name:"Norge · Norway",exact:true}).waitFor();
+ assert.equal(await search.getAttribute("aria-expanded"),"false");
+ await page.getByLabel("Landnavn",{exact:true}).selectOption("no");
+ await page.getByRole("heading",{name:"Norge",exact:true}).waitFor();
  await context.close();
- console.log("Kartvalg, manuell zoom og panorering bestått");
+ console.log("Kartvalg, manuell zoom, panorering og landnavn bestått");
 }finally{await browser.close();}

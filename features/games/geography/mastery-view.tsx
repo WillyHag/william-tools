@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import WorldMap,{type MapStatus,type CameraRequest} from "../../../app/verdensquiz/world-map";
 import {countries,continents,isInContinent} from "../../../app/lib/countries";
+import {countryDisplayName,type CountryNameDisplay} from "../../../app/lib/country-display";
 import {normalizeAnswer} from "../../../app/verdensquiz/quiz-core";
 import {usePlatform} from "../components/platform";
 import {useGeographyMastery} from "./mastery-context";
@@ -36,16 +37,17 @@ export function MasteryView({demo}:{demo:Demo|null}){
   const model=example??real.model;
   const [skill,setSkill]=useState<Skill>("recall");
   const [scope,setScope]=useState("World");
+  const [nameDisplay,setNameDisplay]=useState<CountryNameDisplay>("no");
   const [filter,setFilter]=useState<Filter>("all");
   const [search,setSearch]=useState("");
-  const [open,setOpen]=useState(true);
+  const [open,setOpen]=useState(false);
   const [activeIndex,setActiveIndex]=useState(-1);
   const [selected,setSelected]=useState<string|null>(null);
   const [status,setStatus]=useState<MapStatus>("loading");
   const [canGoBack,setCanGoBack]=useState(false);
   const [camera,setCamera]=useState<CameraRequest>({type:"scope",sequence:0});
   const sequence=useRef(0),searchRef=useRef<HTMLInputElement>(null),listRef=useRef<HTMLUListElement>(null);
-  const mapRef=useRef<HTMLDivElement>(null);
+  const detailRef=useRef<HTMLElement>(null);
   const group=useMemo(()=>countries.filter(c=>scope==="World"||isInContinent(c,scope)),[scope]);
   const levels=useMemo(()=>new Map(countries.map(c=>[c.id,masteryStats(model.countries[c.id]?.[skill]).level])),[model,skill]);
   const counts=useMemo(()=>filters.map(f=>group.filter(c=>(f.levels as readonly number[]).includes(levels.get(c.id)??0)).length),[group,levels]);
@@ -68,10 +70,10 @@ export function MasteryView({demo}:{demo:Demo|null}){
       type==="world"?{type:"world",sequence:n}:{type:"scope",sequence:n});
   }
   function resetScope(next:string){
-    setScope(next);setSelected(null);setActiveIndex(-1);request("scope");
+    setScope(next);setSelected(null);setOpen(false);setActiveIndex(-1);request("scope");
   }
   function changeFilter(next:Filter){
-    setFilter(next===filter?"all":next);setSelected(null);setOpen(true);setActiveIndex(-1);request("scope");
+    setFilter(next===filter?"all":next);setSelected(null);setOpen(false);setActiveIndex(-1);request("scope");
   }
   function choose(id:string,fromList:boolean){
     if(!group.some(c=>c.id===id&&visibleLevels.has(levels.get(c.id)??0)))return;
@@ -79,10 +81,11 @@ export function MasteryView({demo}:{demo:Demo|null}){
       if(fromList)return;
       setSearch("");setActiveIndex(-1);
     }
-    setSelected(id);request("country",id);
-    if(fromList&&window.matchMedia("(max-width: 800px)").matches){
-      searchRef.current?.blur();
-      mapRef.current?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    setSelected(id);setOpen(false);setActiveIndex(-1);request("country",id);
+    if(window.matchMedia("(max-width: 800px)").matches){
+      if(fromList)searchRef.current?.blur();
+      requestAnimationFrame(()=>detailRef.current?.scrollIntoView({block:fromList?"nearest":"start",
+        behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"}));
     }
   }
   function returnToList(){
@@ -104,8 +107,11 @@ export function MasteryView({demo}:{demo:Demo|null}){
     <div className="gp-heading"><div><p className="gp-eyebrow">Geografi · personlig utvikling</p><h1>Mestringskart</h1>
       <p>Utforsk kunnskapen din, én ferdighet om gangen.</p></div></div>
     <div className="geo-mastery-controls">
-      <label>Ferdighet <select aria-label="Ferdighet" value={skill} onChange={e=>{setSkill(e.target.value as Skill);setSelected(null);setActiveIndex(-1);request("scope");}}>{SKILLS.map(s=><option key={s} value={s}>{SKILL_LABELS[s]}</option>)}</select></label>
+      <label>Ferdighet <select aria-label="Ferdighet" value={skill} onChange={e=>{setSkill(e.target.value as Skill);setSelected(null);setOpen(false);setActiveIndex(-1);request("scope");}}>{SKILLS.map(s=><option key={s} value={s}>{SKILL_LABELS[s]}</option>)}</select></label>
       <label>Område <select aria-label="Område" value={scope} onChange={e=>resetScope(e.target.value)}>{continents.map(c=><option key={c.id} value={c.id}>{c.id==="World"?"Verden":c.norwegian}</option>)}</select></label>
+      <label>Landnavn <select aria-label="Landnavn" value={nameDisplay} onChange={e=>setNameDisplay(e.target.value as CountryNameDisplay)}>
+        <option value="no">Norsk</option><option value="en">Engelsk</option><option value="both">Begge</option>
+      </select></label>
     </div>
     <div className="geo-status-filters" role="group" aria-label="Filtrer etter mestring">
       {filters.map((f,i)=><button type="button" key={f.id} aria-pressed={filter===f.id} onClick={()=>changeFilter(f.id)}>
@@ -114,9 +120,9 @@ export function MasteryView({demo}:{demo:Demo|null}){
       </button>)}
     </div>
     <div className="geo-mastery-grid">
-      <div className="geo-map-panel" ref={mapRef}>
+      <div className="geo-map-panel">
         <WorldMap status={status} onStatus={setStatus} activeCountries={group} found={none} language="no" scope={scope}
-          theme={theme} reveal masteryLevels={levels} highlightCountry={selected} hideLegend cameraRequest={camera}
+          theme={theme} reveal masteryLevels={levels} highlightCountry={selected} hideLegend cameraRequest={camera} nameDisplay={nameDisplay}
           onCameraHistoryChange={setCanGoBack} onCameraRestored={id=>setSelected(id&&filtered.some(c=>c.id===id)?id:null)}
           visibleLevels={visibleLevels} visibleCountryIds={selected?undefined:searchIds}
           onCountrySelect={id=>{if(id)choose(id,false);}}/>
@@ -124,16 +130,17 @@ export function MasteryView({demo}:{demo:Demo|null}){
           <button type="button" disabled={!canGoBack} onClick={()=>request("previous")}>← Forrige utsnitt</button>
           {scope!=="World"&&<button type="button" onClick={()=>request("continent")}>Til valgt område</button>}
           <button type="button" onClick={()=>request("world")}>Til verdenskartet</button>
-          {selected&&<button type="button" onClick={returnToList}>Til landlisten</button>}
+          {selected&&<button type="button" onClick={returnToList}>Finn et annet land</button>}
         </nav>
       </div>
       <aside className="gp-panel geo-country-panel">
         <h2>Finn land</h2>
+        <div className="geo-search-control" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}}>
         <label htmlFor="mastery-search">Søk etter land</label>
         <div className="geo-search-input">
           <input id="mastery-search" ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={open}
-            aria-controls="mastery-results" aria-activedescendant={open&&activeIndex>=0&&filtered[activeIndex]?"mastery-option-"+filtered[activeIndex].id:undefined}
-            value={search} placeholder="Norsk, engelsk eller alternativt navn"
+            aria-controls={open?"mastery-results":undefined} aria-activedescendant={open&&activeIndex>=0&&filtered[activeIndex]?"mastery-option-"+filtered[activeIndex].id:undefined}
+            value={search} placeholder="Søk eller bla i land"
             onFocus={()=>setOpen(true)} onClick={()=>setOpen(true)}
             onChange={e=>{setSearch(e.target.value);setOpen(true);setActiveIndex(0);setSelected(null);}}
             onKeyDown={e=>{
@@ -145,22 +152,23 @@ export function MasteryView({demo}:{demo:Demo|null}){
                 e.preventDefault();choose(filtered[activeIndex].id,true);
               }
             }}/>
-          {search&&<button type="button" aria-label="Tøm søk" onClick={()=>{setSearch("");setActiveIndex(-1);setOpen(true);searchRef.current?.focus();}}>×</button>}
+          {search?<button type="button" aria-label="Tøm søk" onClick={()=>{setSearch("");setActiveIndex(-1);setOpen(true);searchRef.current?.focus();}}>×</button>:
+            <span className="geo-search-chevron" aria-hidden="true">⌄</span>}
         </div>
-        <div className="geo-results-heading"><span role="status">{filtered.length} land</span>
-          {!open&&<button type="button" onClick={returnToList}>Vis landlisten</button>}</div>
         {open&&<>
+          <div className="geo-results-heading"><span role="status">{filtered.length} land</span></div>
           <ul id="mastery-results" ref={listRef} role="listbox" aria-label="Land fra listen" className="geo-results">
             {filtered.map((c,i)=><li key={c.id} id={"mastery-option-"+c.id} role="option" aria-selected={i===activeIndex}
               data-current={selected===c.id||undefined} onMouseDown={e=>e.preventDefault()} onClick={()=>choose(c.id,true)}>
-              <span>{c.norwegian}</span><small>{LEVELS[levels.get(c.id)??0]}</small>
+              <span>{countryDisplayName(c,nameDisplay)}</span><small>{LEVELS[levels.get(c.id)??0]}</small>
             </li>)}
           </ul>
           {!filtered.length&&<p className="gp-note">Ingen land samsvarer. Prøv et annet navn eller endre filteret.</p>}
         </>}
+        </div>
       </aside>
-      {info&&<section aria-live="polite" className="gp-panel geo-detail-panel">
-        <h2>{info.norwegian}</h2><p><strong>{LEVELS[stats.level]}</strong></p>
+      {info&&<section ref={detailRef} aria-live="polite" className="gp-panel geo-detail-panel">
+        <h2>{countryDisplayName(info,nameDisplay)}</h2><p><strong>{LEVELS[stats.level]}</strong></p>
         <div className="geo-detail">
           <dl><div><dt>Tellende dager</dt><dd>{stats.n}</dd></div>
             <div><dt>Riktige svar</dt><dd>{stats.correct}</dd></div>
@@ -181,10 +189,10 @@ export function MasteryView({demo}:{demo:Demo|null}){
     </div>
     <div className="geo-mastery-grid geo-overview">
       <section className="gp-panel"><h2>Bedring over tid</h2>
-        {improved.length?<ul>{improved.map(c=><li key={c.id}>{c.norwegian} · +{masteryStats(model.countries[c.id]?.[skill]).change} prosentpoeng</li>)}</ul>:
+        {improved.length?<ul>{improved.map(c=><li key={c.id}>{countryDisplayName(c,nameDisplay)} · +{masteryStats(model.countries[c.id]?.[skill]).change} prosentpoeng</li>)}</ul>:
           <p>Vises når minst seks tellende dager gir grunnlag for sammenligning.</p>}</section>
       <section className="gp-panel"><h2>Forslag til øving</h2>
-        {recommended.length?<p>{recommended.map(c=>c.norwegian).join(" · ")}</p>:<p>En kort økt kan gi et første grunnlag.</p>}
+        {recommended.length?<p>{recommended.map(c=>countryDisplayName(c,nameDisplay)).join(" · ")}</p>:<p>En kort økt kan gi et første grunnlag.</p>}
         <Link className="gp-text-link" href={"/spill/land-for-land/oving"+suffix} prefetch={false}>Øv på det du ikke kan →</Link></section>
     </div>
     <details className="gp-panel"><summary>Slik beregnes mestring</summary>

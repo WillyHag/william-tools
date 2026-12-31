@@ -21,3 +21,13 @@ Forrige utsnitt gjenoppretter en tidligere kameravisning, også etter manuell zo
 [Monaco](screenshots/geography-2-2c1/monaco.png) · [Kiribati](screenshots/geography-2-2c1/kiribati.png) · [Russland](screenshots/geography-2-2c1/russia.png)
 
 Endringen berører ikke mestringsberegning, lagring, samtykke eller øvingsutvalg. Fysisk mobil og skjermtastatur bør fortsatt prøves i en manuell spilltest.
+
+## Oppfølging · Landvalg og språk
+
+«Finn land» viser søkefeltet alene til feltet får fokus eller trykkes på. Listen kan da bla i landene eller filtreres med tekst. Når et land velges, lukkes listen og fremgangen vises rett under søket. På mobil vises detaljene før kartet. «Finn et annet land» åpner søket igjen.
+
+Landnavn kan vises på norsk, engelsk eller begge språk. Valget gjelder navn i søk, detaljer og kartets landtitler. Søk støtter fortsatt begge språk og eksisterende aliaser uavhengig av visningsvalget. Språkvalget beholdes på siden mens den er åpen.
+
+[Startvisning på laptop](screenshots/geography-2-2c1-search/laptop-collapsed.png) · [Valgt land på laptop](screenshots/geography-2-2c1-search/laptop-progress.png)
+
+[Startvisning på mobil](screenshots/geography-2-2c1-search/mobile-collapsed.png) · [Valgt land på mobil](screenshots/geography-2-2c1-search/mobile-progress.png)
