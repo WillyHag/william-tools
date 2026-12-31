@@ -128,6 +128,8 @@ try{
     await input.pressSequentially(name);
     assert.equal(await count(page),n,name);
    }
+   assert.equal(await page.locator(".hud > div:first-child > strong:visible").count(),1,
+     "Bare tiden vises som eget statusfelt på mobil");
    await input.dispatchEvent("compositionstart");
    await input.evaluate(el=>{
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,"Finland");
@@ -149,8 +151,17 @@ try{
    assert.ok(await input.evaluate(e=>e===document.activeElement),"Pinch bevarer fokus");
    await page.getByRole("button",{name:/Nullstill kart til/}).click();
    assert.deepEqual(await view(page),[0,0,1000,500]);
-   await page.getByRole("button",{name:"Innstillinger for Land for land"}).click();
-   await page.getByRole("dialog",{name:"Innstillinger"}).waitFor();
+   assert.equal(await page.getByRole("button",{name:"Innstillinger for Land for land"}).count(),0);
+   await page.getByRole("button",{name:"Pause",exact:true}).click();
+   const dialog=page.getByRole("dialog",{name:"Runden er pauset"});
+   await dialog.waitFor();
+   assert.equal(await dialog.getByRole("button",{name:"Zoom inn"}).isVisible(),false);
+   await dialog.getByText("Innstillinger og tilgjengelighet",{exact:true}).click();
+   await dialog.getByLabel("Landnavn").waitFor();
+   await dialog.getByRole("button",{name:"Zoom inn"}).click();
+   await page.waitForFunction(()=>document.querySelector("#quiz-review-map svg[role=img]")?.getAttribute("viewBox")!=="0 0 1000 500");
+   await page.getByRole("button",{name:/Nullstill kart til/}).click();
+   await page.getByRole("button",{name:"Pause",exact:true}).click();
    await page.getByRole("button",{name:"Fortsett runden"}).click();
    await page.getByRole("button",{name:"Pause",exact:true}).click();
    const paused=await page.locator(".geo-mobile-dialog").innerText();

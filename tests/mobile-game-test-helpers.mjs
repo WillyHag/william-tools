@@ -18,7 +18,7 @@ export async function zoomMap(page,direction="inn"){
   if(await mobileGame(page)){
     const before=await page.locator("#quiz-review-map svg[role=img]").getAttribute("viewBox");
     await page.getByRole("button",{name:"Pause",exact:true}).click();
-    await page.getByText("Kartkontroller",{exact:true}).click();
+    await page.getByText("Innstillinger og tilgjengelighet",{exact:true}).click();
     await page.getByRole("button",{name:"Zoom "+direction,exact:true}).click();
     await page.waitForFunction(previous=>document.querySelector("#quiz-review-map svg[role=img]")?.getAttribute("viewBox")!==previous,before);
   }else await page.getByRole("button",{name:"Zoom "+direction+" på kartet"}).click();

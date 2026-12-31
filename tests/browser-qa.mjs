@@ -213,7 +213,7 @@ try {
     assert.equal(await map.getAttribute("viewBox"), viewBox);
   }
   await control("Pause").click();
-  await outage.getByText("Kartkontroller", { exact: true }).click();
+  await outage.getByText("Innstillinger og tilgjengelighet", { exact: true }).click();
   await control("Zoom inn").focus();
   await outage.keyboard.press("Enter");
   await outage.waitForFunction(previous=>document.querySelector("#quiz-review-map svg[role=img]")?.getAttribute("viewBox")!==previous,viewBox);

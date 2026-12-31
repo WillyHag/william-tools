@@ -113,6 +113,7 @@
 .geo-menu-confirm p,.geo-mobile-dialog details p { width:100%; font-size:.85rem }
 .geo-menu-language { align-items:center; font-size:.9rem }
 .geo-menu-language a { text-decoration:underline }
+.geo-menu-secondary summary { color:var(--muted); font-size:.875rem }
 
 @media (max-width:760px), (max-height:500px) and (pointer:coarse) {
   html:has(.geo-mobile-playing), html:has(.geo-mobile-paused) { overflow:hidden; overscroll-behavior:none }
@@ -145,6 +146,7 @@
     min-height:44px; gap:4px; font-size:14px; white-space:nowrap;
   }
   .geo-mobile-playing .hud > div:first-child > span:not(:first-child),
+  .geo-mobile-playing .hud > div:first-child > strong:not([role=timer]),
   .geo-mobile-playing .geo-desktop-control,.geo-mobile-playing .geo-desktop-feedback { display:none!important }
   .geo-mobile-playing .hud [role=timer] {
     margin-left:auto; font:700 20px/1 var(--sans,system-ui); color:var(--rust);
@@ -184,8 +186,10 @@
   .geo-mobile-playing .geo-map-reset {
     display:grid; place-items:center; position:absolute; z-index:2; top:7px; right:7px;
     width:44px; height:44px; min-height:44px; border:1px solid var(--rule);
-    color:var(--ink); background:var(--paper); border-radius:6px;
+    color:var(--muted); background:color-mix(in srgb,var(--paper) 78%,transparent);
+    border-color:color-mix(in srgb,var(--rule) 70%,transparent); border-radius:6px;
   }
+  .geo-mobile-playing .geo-map-reset svg { width:18px; height:18px }
   .geo-mobile-playing .geo-mobile-feedback {
     position:absolute; z-index:2; top:8px; left:8px; max-width:calc(100% - 70px);
     pointer-events:none; padding:5px 9px; border:1px solid var(--rule); border-radius:4px;

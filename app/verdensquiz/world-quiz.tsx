@@ -90,7 +90,6 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
   const [practiceCountries, setPracticeCountries] = useState<typeof countries | null>(null);
   const [phase, setPhase] = useState<"ready" | "running" | "paused" | "finished">("ready");
   const gameRoot=useGameViewport(compact&&(phase==="running"||phase==="paused"));
-  const [menuKind,setMenuKind]=useState<"pause"|"settings">("pause");
   const [confirmEnd,setConfirmEnd]=useState(false);
   const [mobileCommand,setMobileCommand]=useState<{type:MobileMapCommand;sequence:number}|null>(null);
   const commandSequence=useRef(0);
@@ -421,8 +420,8 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
     enterRound();
   }
 
-  function openMobileMenu(kind:"pause"|"settings"){
-    setMenuKind(kind);setConfirmEnd(false);pause();
+  function openMobileMenu(){
+    setConfirmEnd(false);pause();
   }
   function pause() {
     if (phase !== "running" || startedAt === null) return;
@@ -448,7 +447,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
 
   function resume() {
     if (phase !== "paused") return;
-    setConfirmEnd(false);setMenuKind("pause");
+    setConfirmEnd(false);
     if(geoRound.current) geoRound.current.activeSince=Date.now();
     setStartedAt(Date.now() - elapsedBeforePause.current);
     enterRound();
@@ -728,12 +727,8 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
                 <span className="hidden sm:inline">{isMapMode ? "Neste mål · " + Math.min(activeCountries.length, (Math.floor(answers.length/5)+1)*5) + " land" : countriesToMilestone + " land til " + nextMilestone + "%"}</span>
                 <strong role="timer" className={remaining <= 10 ? "tabular-nums text-xl text-rust" : "tabular-nums text-xl"}>{minutes}:{secs}</strong>
                 {integrated && <div className="geo-desktop-control"><GeographySettingsLink/></div>}
-                <button type="button" className="geo-mobile-control geo-icon-control" aria-label="Innstillinger for Land for land"
-                  onClick={()=>openMobileMenu("settings")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                  <circle cx="12" cy="12" r="3.5"/><path d="m9 3-.8 2.4-2 .9-2.4-.8-2 3.5 1.8 1.7v2.6L1.8 15l2 3.5 2.4-.8 2 .9L9 21h4l.8-2.4 2-.9 2.4.8 2-3.5-1.8-1.7v-2.6l1.8-1.7-2-3.5-2.4.8-2-.9L13 3Z"/>
-                </svg></button>
                 <button type="button" className="geo-mobile-control geo-icon-control" aria-label="Pause"
-                  onClick={()=>openMobileMenu("pause")}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  onClick={openMobileMenu}><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>
                 </svg></button>
               </div>
@@ -802,7 +797,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
               {integrated && phase==="finished" && isMapMode && missedTargets.current.size>0 && <button type="button" onClick={practiceMapMisses} className="gp-secondary">Øv på land du bommet på eller hoppet over ↗</button>}
             </div>
           )}
-            {compact&&phase==="paused"&&<MobileGameMenu kind={menuKind} active={activeCountries} found={found} timeLabel={minutes+":"+secs}
+            {compact&&phase==="paused"&&<MobileGameMenu active={activeCountries} found={found} timeLabel={minutes+":"+secs}
             confirm={confirmEnd} setConfirm={setConfirmEnd} onResume={resume} onEnd={finishRound} onRestart={start}
             onMap={type=>{setMobileCommand({type,sequence:++commandSequence.current});resume();}}
             language={displayLanguage} onLanguage={chooseDisplayLanguage}

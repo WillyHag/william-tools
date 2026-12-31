@@ -1,0 +1,8 @@
+.keyboard-test { max-width:42rem; margin:2rem auto; padding:1rem; display:grid; gap:1rem; color:#29392f; background:#f1ecdd; font-family:var(--noto-sans,system-ui) }
+.keyboard-test h1 { font-size:1.8rem; font-weight:700 }
+.keyboard-test h2 { font-size:1.2rem; font-weight:700 }
+.keyboard-test nav { display:grid; gap:.35rem }
+.keyboard-test a { padding:.65rem; border:1px solid #aaa28d; text-decoration:underline }
+.keyboard-test a[aria-current=page] { background:#29392f; color:#f1ecdd }
+.keyboard-test :is(form,div) > label { display:block; margin-bottom:.35rem }
+.keyboard-test input { width:100%; padding:.65rem; min-height:44px; font-size:16px; border:1px solid #807964; background:#faf5e9; color:#29392f; border-radius:5px }

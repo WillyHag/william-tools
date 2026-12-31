@@ -38,6 +38,7 @@ jobs:
           node tests/geography-platform-browser.mjs
           node tests/geography-navigation-browser.mjs
           AXE_PATH="$RUNNER_TEMP/qa/node_modules/axe-core/axe.min.js" node tests/geography-mobile-browser.mjs
+          node tests/geography-keyboard-diagnostic-browser.mjs
           node tests/geography-mastery-browser.mjs
           node tests/geography-mastery-navigation-browser.mjs
           node tests/daily-sharing-browser.cjs
