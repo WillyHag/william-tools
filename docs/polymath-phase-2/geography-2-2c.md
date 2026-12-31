@@ -50,11 +50,11 @@ Lokale produksjonsbygg av `8a934b3` og denne fasen ble målt med nye Chromium-ko
 
 | Rute | JS før | JS etter | CSS før | CSS etter | Kartfil etter |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| I dag | 151 391 | 153 123 | 15 226 | 15 917 | 0 |
-| Min profil | 156 566 | 158 957 | 15 226 | 15 917 | 0 |
-| Land for land | 169 511 | 172 425 | 16 943 | 17 634 | 232 879 |
-| Mestringskart | – | 160 220 | – | 15 917 | 232 879 |
-| Tilpasset øving | – | 163 974 | – | 15 917 | 0 |
+| I dag | 151 391 | 153 123 | 15 226 | 15 955 | 0 |
+| Min profil | 156 566 | 158 957 | 15 226 | 15 955 | 0 |
+| Land for land | 169 511 | 172 425 | 16 943 | 17 672 | 232 879 |
+| Mestringskart | – | 160 220 | – | 15 955 | 232 879 |
+| Tilpasset øving | – | 163 974 | – | 15 955 | 0 |
 
 Kartfilen lastes når øvingsøkten starter. Målingen kan gjentas med `scripts/measure-geography-mastery.mjs` mot en lokal forhåndsvisning. Målingen omfatter ikke feltdata eller brukeropplevd lastetid.
 

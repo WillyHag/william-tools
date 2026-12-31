@@ -394,7 +394,12 @@
 .geo-playing .map-toolbar { flex:0 0 auto; border:0; padding:4px 8px; gap:4px }
 .geo-playing .map-toolbar > span { display:none }
 .geo-playing .map-toolbar button { min-height:34px; min-width:34px; width:auto; height:auto }
-.geo-playing #quiz-review-map svg[role=img] { width:100%; max-width:calc((100dvh - 180px) * 2); margin-inline:auto }
+.geo-playing #quiz-review-map svg[role=img] { width:100%; max-width:calc((100dvh - 248px) * 2); margin-inline:auto }
+@media(min-width:761px) {
+  .game-platform:has(.geo-playing) > .gp-header .gp-header-inner { min-height:48px }
+  .game-platform:has(.geo-playing) > .gp-header .gp-brand { font-size:30px }
+  .geo-playing #quiz-review-map svg[role=img] { max-width:calc((100dvh - 216px) * 2) }
+}
 .geo-playing .map-legend { padding:4px 10px; font-size:11px }
 .geo-quiz:not(.geo-playing) .game-intro { padding:8px 0 }
 .geo-quiz:not(.geo-playing) .game-intro svg { width:64px; margin-bottom:6px }
