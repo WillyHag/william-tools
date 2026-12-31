@@ -364,3 +364,55 @@
 }
 .geo-quiz button.bg-sea { color:var(--accent-text)!important }
 .geo-quiz .game-intro { align-self:start; padding-top:28px }
+
+/* Geography play keeps the map and input in the viewport. */
+.geo-settings-link { display:inline-flex!important; align-items:center; justify-content:center; width:40px; height:40px; padding:9px; border:1px solid var(--line); border-radius:6px; color:var(--muted)!important }
+.geo-settings-link svg { width:20px; height:20px }
+.geo-nav .geo-settings-link { margin-left:auto }
+.geo-profile-settings { scroll-margin-top:20px; margin-top:24px }
+.geo-profile-settings .gp-panel { display:grid; gap:12px; justify-items:start }
+.geo-integrated:has(.geo-playing) { gap:0 }
+.gp-content:has(.geo-playing) { width:min(1600px,calc(100% - 40px)); padding:0 0 20px }
+.geo-integrated:has(.geo-playing) > .geo-nav { display:none }
+.geo-playing .quiz { display:block; width:100%; padding:0; margin:0 }
+.geo-playing .board { margin:0; scroll-margin-top:0 }
+.geo-playing .hud { position:relative; top:auto; padding:6px 12px; border:1px solid var(--line); box-shadow:none }
+.geo-playing .hud > div:first-child { min-height:32px; gap:8px }
+.geo-playing .hud > div:nth-child(2) { margin:3px 0 }
+.geo-playing .hud > div:nth-child(3) { min-height:24px }
+.geo-playing .hud > div:nth-child(3) button { min-height:24px }
+.geo-playing .hud .geo-settings-link { height:32px; width:32px; padding:6px }
+.geo-playing #quiz-review-map { scroll-margin:0 }
+.geo-playing #quiz-review-map > div { margin:0; border-top:0 }
+.geo-playing .map-controls { display:flex; flex-wrap:wrap; align-items:center; border-bottom:1px solid var(--line) }
+.geo-quick-nav { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); flex:1 1 660px; gap:3px; padding:5px 8px }
+.geo-quick-nav button { min-height:38px; display:flex; justify-content:center; align-items:center; gap:5px; border:1px solid var(--line); background:var(--surface); padding:3px 6px; font-size:13px; white-space:nowrap }
+.geo-quick-nav button small { font-size:11px; font-variant-numeric:tabular-nums; color:var(--muted) }
+.geo-quick-nav button[aria-pressed=true] { background:var(--ink); color:var(--paper); border-color:var(--ink) }
+.geo-quick-nav button[aria-pressed=true] small { color:inherit }
+.geo-quick-nav button[data-complete=true]:not([aria-pressed=true]) { background:var(--good-bg); color:var(--good); border-color:var(--good) }
+.geo-playing .map-toolbar { flex:0 0 auto; border:0; padding:4px 8px; gap:4px }
+.geo-playing .map-toolbar > span { display:none }
+.geo-playing .map-toolbar button { min-height:34px; min-width:34px; width:auto; height:auto }
+.geo-playing #quiz-review-map svg[role=img] { width:100%; max-width:calc((100dvh - 180px) * 2); margin-inline:auto }
+.geo-playing .map-legend { padding:4px 10px; font-size:11px }
+.geo-quiz:not(.geo-playing) .game-intro { padding:8px 0 }
+.geo-quiz:not(.geo-playing) .game-intro svg { width:64px; margin-bottom:6px }
+.geo-quiz:not(.geo-playing) .game-intro h1 { font-size:clamp(38px,4vw,60px) }
+.geo-quiz:not(.geo-playing) .game-intro h1 em { display:inline }
+.geo-quiz:not(.geo-playing) .game-intro p { margin-top:8px }
+.geo-quiz:not(.geo-playing) .settings { padding:12px 16px }
+@media(max-width:760px) {
+  .game-platform:has(.geo-playing) > .gp-header, .game-platform:has(.geo-playing) > .gp-footer { display:none }
+  .gp-content:has(.geo-playing) { width:calc(100% - 12px) }
+  .geo-playing .hud { padding:4px 6px }
+  .geo-playing .hud > div:first-child { gap:4px }
+  .geo-playing .hud > div:first-child > span[role=status], .geo-playing .hud > div:first-child > span:not(:first-child) { display:none }
+  .geo-quick-nav { flex-basis:100%; grid-template-columns:repeat(4,minmax(0,1fr)); padding:4px; gap:3px }
+  .geo-quick-nav button { min-height:42px; flex-direction:column; gap:0; font-size:11px; padding:2px }
+  .geo-quick-nav button small { font-size:10px }
+  .geo-playing .map-toolbar { padding:2px 5px; width:100%; justify-content:flex-end }
+  .geo-playing .map-toolbar > div { gap:4px }
+  .geo-playing .map-toolbar button { min-height:36px; min-width:36px }
+  .geo-playing .map-legend { display:none }
+}

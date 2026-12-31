@@ -9,6 +9,7 @@ import type { FormEvent } from "react";
 import { continents, countries, isInContinent } from "../lib/countries";
 import type { GeoRound, GeoObservation, GeoState } from "@/features/games/geography/history";
 import { comparableRounds, GEO_RULES } from "@/features/games/geography/history";
+import { GeographySettingsLink } from "@/features/games/geography/settings";
 import { SuccessBurst } from "@/features/games/feedback/success-burst";
 import WorldMap, { type MapStatus } from "./world-map";
 import { parseStored, useStoredValue, useUtcDay, writeStored } from "../lib/browser-store";
@@ -27,8 +28,8 @@ type ActiveGeoRound = { id:string; startedAt:string; mode:"text"|"map"; scope:st
 function observe(g:ActiveGeoRound, observation:Omit<GeoObservation,"utcDate">) {
   if(g.observations.length<1000) g.observations.push({...observation,utcDate:new Date().toISOString().slice(0,10)});
 }
-export default function WorldQuiz({ initialDaily = false, showArcadeLink = false, integrated=false, platformTheme, onRound, historyControls, previousRounds }: {
-  initialDaily?: boolean; showArcadeLink?: boolean; integrated?:boolean; platformTheme?:"light"|"dark"; onRound?:(r:GeoRound)=>void; historyControls?:React.ReactNode; previousRounds?:GeoRound[];
+export default function WorldQuiz({ initialDaily = false, showArcadeLink = false, integrated=false, platformTheme, onRound, previousRounds }: {
+  initialDaily?: boolean; showArcadeLink?: boolean; integrated?:boolean; platformTheme?:"light"|"dark"; onRound?:(r:GeoRound)=>void; previousRounds?:GeoRound[];
 }) {
   const geoRound=useRef<ActiveGeoRound|null>(null);
   const lastGeo=useRef<GeoRound|null>(null);
@@ -77,6 +78,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
   const theme = integrated ? platformTheme ?? "light" : legacyTheme;
   const [mapStatus, setMapStatus] = useState<MapStatus>("loading");
   const [gameMode, setGameMode] = useState<"type" | "map">("type");
+  const [mapViewport,setMapViewport]=useState<string|null>(null);
   const [mapTargetIds, setMapTargetIds] = useState<string[]>([]);
   const [wrongCountryId, setWrongCountryId] = useState<string | null>(null);
   const today = useUtcDay();
@@ -340,6 +342,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
       finishGeo("abandoned",answers.length,seconds*1000,false);
     }
     completed.current=false;
+    setMapViewport(null);
     retained.current="";
     if(integrated) geoRound.current={
       id:"geo:"+(globalThis.crypto?.randomUUID?.() ?? Date.now()+"-"+Math.random().toString(36).slice(2)),
@@ -548,6 +551,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
   function chooseGameMode(mode: "type" | "map") {
     if (phase === "running" || phase === "paused") return;
     setGameMode(mode);
+    setMapViewport(null);
     setPracticeCountries(null);
     if (mode === "map") setSelection("World");
     setAnswers([]);
@@ -598,6 +602,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
   function pickContinent(id: string) {
     if (phase === "running" || phase === "paused") return;
     setPracticeCountries(null);
+    setMapViewport(null);
     setSelection(id);
     setAnswers([]);
     setSeconds(0);
@@ -619,7 +624,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
     : newRecord;
 
   return (
-    <div className={integrated ? "atlas geo-quiz" : "atlas"} data-theme={theme}>
+    <div className={integrated ? "atlas geo-quiz"+(phase==="running"?" geo-playing":"") : "atlas"} data-theme={theme}>
       <section className="quiz wrap">
         {showArcadeLink && <nav aria-label="Spillplattform" className="mb-3">
           <Link href="/spill/arkade" prefetch={false} className="inline-flex min-h-10 items-center rounded border border-rule px-3 text-sm font-semibold text-rust hover:border-ink">← Til Arkade</Link>
@@ -644,7 +649,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
                 <button type="button" onClick={() => chooseDisplayLanguage("en")} aria-pressed={displayLanguage === "en"} className={"px-3 py-1.5 text-xs font-semibold transition " + (displayLanguage === "en" ? "bg-ink text-paper" : "text-muted hover:text-ink")}>English</button>
               </div>
             </div>
-            <div className="mt-4 border-t border-rule pt-4">
+            {!integrated && <div className="mt-4 border-t border-rule pt-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p id="history-label" className="text-sm font-semibold">Husk resultatene mine</p>
@@ -668,9 +673,8 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
                 <button type="button" className="min-h-11 text-xs underline" onClick={() => setConfirmDelete(false)}>Avbryt</button>
               </div> : <button type="button" className="min-h-11 text-xs text-muted underline" onClick={() => { setConfirmDelete(true); setHistoryNotice(""); }}>{integrated?"Slett eldre rekorder og øvingsdata":"Slett lagret spillhistorikk"}</button>}
               <p role="status" className="text-xs text-muted">{historyNotice}</p>
-            </div>
-            {integrated && historyControls}
-            {selection==="Daily" && !isMapMode && <p className="mt-3 text-xs text-muted">Første start per nettleser og UTC-døgn teller på topplisten. Senere forsøk er øving. Ved start lagres en nettleser-ID i en informasjonskapsel til neste UTC-midnatt og forsøket på serveren i 48 timer. Innsending stenger ved UTC-midnatt.</p>}
+            </div>}
+            {!integrated && selection==="Daily" && !isMapMode && <p className="mt-3 text-xs text-muted">Første start per nettleser og UTC-døgn teller på topplisten. Senere forsøk er øving. Ved start lagres en nettleser-ID i en informasjonskapsel til neste UTC-midnatt og forsøket på serveren i 48 timer. Innsending stenger ved UTC-midnatt.</p>}
             <div className="mode-choice" role="group" aria-label="Velg spillmodus">
               <button type="button" onClick={() => chooseGameMode("type")} aria-pressed={!isMapMode} disabled={phase === "running" || phase === "paused"} className={`relative min-h-20 overflow-hidden border px-3 py-2.5 text-left transition ${!isMapMode ? "border-ink bg-sage text-ink" : "border-rule bg-panel text-muted hover:border-rule"} disabled:opacity-45`}>
                 <span aria-hidden="true" className={`hidden lg:block absolute right-3 top-2 text-lg ${!isMapMode ? "text-rust" : "text-muted"}`}>⌨</span><span className="block text-xs font-semibold">Skriv land</span><span className="mt-1 block text-xs text-muted">Norsk eller engelsk</span>
@@ -702,6 +706,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
                 {milestone && <strong className="motion-safe:animate-[milestone-pop_.35s_ease-out] text-rust">{milestone}%!</strong>}
                 <span className="hidden sm:inline">{isMapMode ? "Neste mål · " + Math.min(activeCountries.length, (Math.floor(answers.length/5)+1)*5) + " land" : countriesToMilestone + " land til " + nextMilestone + "%"}</span>
                 <strong role="timer" className={remaining <= 10 ? "tabular-nums text-xl text-rust" : "tabular-nums text-xl"}>{minutes}:{secs}</strong>
+                {integrated && <GeographySettingsLink/>}
               </div>
               <div className="my-1.5 flex items-center gap-2 sm:gap-4">
                 {isMapMode ? (
@@ -764,9 +769,13 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
               {integrated && phase==="finished" && isMapMode && missedTargets.current.size>0 && <button type="button" onClick={practiceMapMisses} className="gp-secondary">Øv på land du bommet på eller hoppet over ↗</button>}
             </div>
           )}
-            <div id="quiz-review-map" className="scroll-mt-3"><WorldMap status={mapStatus} onStatus={setMapStatus} focusRequest={phase === "finished" ? mapReview : null} reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}/></div>
+            <div id="quiz-review-map" className="scroll-mt-3"><WorldMap status={mapStatus} onStatus={setMapStatus} focusRequest={phase === "finished" ? mapReview : null} reveal={phase === "finished"} activeCountries={activeCountries} found={found} language={displayLanguage} scope={((phase==="running" || phase==="paused") && mapViewport) || (isMapMode && phase !== "finished" && currentMapTarget ? currentMapTarget.continent : selection === "World" || selection === "Daily" ? "World" : selection)} theme={theme} onCountrySelect={isMapMode && phase === "running" ? chooseMapCountry : undefined} incorrectCountryId={wrongCountryId}
+              onNavigate={integrated && phase==="running" && selection==="World" && !isPractice ? (scope,pointer)=>{
+                setMapViewport(scope);
+                if(pointer && !isMapMode) inputRef.current?.focus({preventScroll:true});
+              } : undefined}/></div>
             {phase === "finished" && <p className="mx-3 mt-3 text-sm text-muted">Trykk på et landnavn nedenfor for å se hvor det ligger på kartet.</p>}
-            {(!integrated || phase!=="ready") && <>
+            {(!integrated || phase==="finished") && <>
             <h2 className="sr-only">Land etter verdensdel</h2>
             <div className="mx-3 sm:mx-0 mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {(selection === "World" || selection === "Daily" ? continents.slice(1) : continents.filter((item) => item.id === selection)).map((continent) => {

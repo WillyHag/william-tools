@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useMemo, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent, SetStateAction } from "react";
-import { countries, type Country } from "../lib/countries";
+import { countries, isInContinent, type Country } from "../lib/countries";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 type Geo={type:string;arcs:unknown;properties?:{name?:string}};
 type Topo={arcs:number[][][];transform:{scale:[number,number];translate:[number,number]};objects:{countries:{geometries:Geo[]}}};
@@ -107,7 +107,7 @@ const portraitSnapshot = () => window.matchMedia(portraitQuery).matches;
 const serverPortrait = () => false;
 const scopeNames:Record<string,{no:string;en:string}>={World:{no:"Verden",en:"World"},Africa:{no:"Afrika",en:"Africa"},Asia:{no:"Asia",en:"Asia"},Europe:{no:"Europa",en:"Europe"},"North America":{no:"Nord-Amerika",en:"North America"},"South America":{no:"Sør-Amerika",en:"South America"},Oceania:{no:"Oseania",en:"Oceania"}};
 export type MapStatus = "loading" | "ready" | "error";
-export default function WorldMap({status, onStatus, activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId}:{status:MapStatus;onStatus:(status:MapStatus)=>void;activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null}) {
+export default function WorldMap({status, onStatus, activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId,onNavigate}:{status:MapStatus;onStatus:(status:MapStatus)=>void;activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null;onNavigate?:(scope:string,pointer:boolean)=>void}) {
   const [projections,setProjections]=useState<{world:Shape[];pacific:Shape[]}>({world:[],pacific:[]});
   const shapes=scope==="Oceania"?projections.pacific:projections.world;
   const minX=scope==="Oceania"?500:0, maxX=scope==="Oceania"?1500:1000;
@@ -116,9 +116,44 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
   const baseView=(portrait && portraitViews[scope]) || continentViews[scope] || continentViews.World;
   const [viewState,setViewState]=useState(()=>({baseView,view:baseView}));
   const view=viewState.baseView===baseView?viewState.view:baseView;
+  const animation=useRef<number|null>(null);
+  const animationBase=useRef<typeof baseView|null>(null);
+  const stopAnimation=useCallback(()=>{
+    if(animation.current!==null) cancelAnimationFrame(animation.current);
+    animation.current=null;animationBase.current=null;
+  },[]);
+  useEffect(()=>{
+    if(animationBase.current && animationBase.current!==baseView) stopAnimation();
+  },[baseView,stopAnimation]);
+  useEffect(()=>()=>stopAnimation(),[stopAnimation]);
   const setView=useCallback((update: SetStateAction<typeof baseView>) => {
+    stopAnimation();
     setViewState(previous => ({baseView, view:typeof update==="function"?update(previous.baseView===baseView?previous.view:baseView):update}));
-  },[baseView]);
+  },[baseView,stopAnimation]);
+  function navigate(next:string,pointer:boolean,start:number) {
+    stopAnimation();
+    const target=(portrait && portraitViews[next]) || continentViews[next] || continentViews.World;
+    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const projectionChanges=(scope==="Oceania") !== (next==="Oceania");
+    onNavigate?.(next,pointer);
+    if(reduced || projectionChanges) {
+      setViewState({baseView:target,view:target});
+      if(!reduced && projectionChanges) svgRef.current?.animate([{opacity:.65},{opacity:1}],{duration:180,easing:"ease-out"});
+      return;
+    }
+    const from=view;
+    animationBase.current=target;
+    setViewState({baseView:target,view:from});
+    function frame(now:number) {
+      const t=Math.max(0,Math.min(1,(now-start)/180)), eased=1-Math.pow(1-t,3);
+      const blend=(a:number,b:number)=>a+(b-a)*eased;
+      setViewState({baseView:target,view:{x:blend(from.x,target.x),y:blend(from.y,target.y),
+        width:blend(from.width,target.width),height:blend(from.height,target.height)}});
+      if(t<1) animation.current=requestAnimationFrame(frame);
+      else {animation.current=null;animationBase.current=null;}
+    }
+    animation.current=requestAnimationFrame(frame);
+  }
   const scopeLabel=scopeNames[scope]?.[language==="no"?"no":"en"]??scope;
   
   const borderWeight=Math.max(0.045,(portrait?1.6:0.9)*Math.pow(view.width/1000,1.18));
@@ -341,7 +376,20 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
   }
   const active=new Set(activeCountries.map(c=>c.id));
   return <div className="mt-2 overflow-hidden border border-rule bg-panel sm:mt-5">
-    <div className="flex items-center justify-between gap-2 flex-wrap border-b border-rule px-2 py-2 text-xs tracking-wide text-muted sm:flex-wrap sm:gap-2 sm:px-3 sm:tracking-[.18em]">
+    <div className="map-controls">
+    {onNavigate && <nav className="geo-quick-nav" aria-label="Kartutsnitt">
+      {["World","Europe","Asia","Africa","North America","South America","Oceania"].map(id=>{
+        const group=id==="World"?activeCountries:activeCountries.filter(c=>isInContinent(c,id));
+        const count=group.filter(c=>found.has(c.id)).length;
+        const complete=group.length>0 && count===group.length;
+        return <button key={id} type="button" aria-pressed={scope===id} data-complete={complete||undefined}
+          onMouseDown={e=>e.preventDefault()} onClick={e=>navigate(id,e.detail>0,e.timeStamp)}>
+          <span>{id==="World"?"Verden":scopeNames[id]?.no}</span>
+          <small>{count}/{group.length}{complete && <span aria-label="Fullført"> ✓</span>}</small>
+        </button>;
+      })}
+    </nav>}
+    <div className="map-toolbar flex items-center justify-between gap-2 flex-wrap border-b border-rule px-2 py-2 text-xs tracking-wide text-muted sm:flex-wrap sm:gap-2 sm:px-3 sm:tracking-[.18em]">
       <span className="hidden sm:inline">{language==="no"?"Verdenskart · "+scopeLabel+" · Ctrl+scroll eller dobbeltklikk for å zoome":"World map · "+scopeLabel+" · Ctrl+scroll or double-click to zoom"}</span>
       <span className="text-xs sm:hidden">{scopeLabel}</span>
       <div className="flex items-center justify-end gap-1.5 sm:w-auto">
@@ -351,6 +399,7 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
         <button type="button" onClick={()=>setView(baseView)} disabled={view.x===baseView.x&&view.y===baseView.y&&view.width===baseView.width} aria-label={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} title={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} className="ml-1 min-h-10 sm:min-h-8 border border-rule px-3 text-xs text-muted hover:border-rule hover:text-ink disabled:opacity-35">{language==="no"?"Nullstill":"Reset"}</button>
         <span className="ml-2 hidden text-rust sm:inline">{language==="no"?(status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"):(status==="ready"?"Map ready":status==="loading"?"Drawing map…":"Map unavailable")}</span>
       </div>
+    </div>
     </div>
     <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role="img" aria-label={language==="no"?"Verdenskart som kan zoomes og flyttes":"World map that can be zoomed and panned"} onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={(event)=>endPan(event,true)} ref={svgRef} onDoubleClick={doubleClickZoom} className="block h-auto w-full select-none touch-none cursor-default">
       <defs><linearGradient id="map-atmosphere" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor={theme==="light"?"#e1ede5":"#142f29"}/><stop offset="100%" stopColor={theme==="light"?"#faf5e7":"#071113"}/></linearGradient><filter id="country-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation={view.width*.0022} result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="country-miss-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation={view.width*.0028} result="blur"/><feFlood floodColor="#ffad99" floodOpacity=".85" result="tint"/><feComposite in="tint" in2="blur" operator="in" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke={theme==="light"?"#52716a":"#a7c1a4"} strokeOpacity={theme==="light"?".12":".06"}/></pattern></defs>
@@ -371,7 +420,7 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       })}
     </svg>
     {reviewCountry && <p role="status" className="border-t border-rule px-3 py-3 text-sm font-semibold" style={{color:theme==="light"?"#126177":"#72d8cf"}}>{language==="no"?"Viser på kartet · ":"Showing on map · "}{language==="no"?reviewCountry.norwegian:reviewCountry.english}</p>}
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule px-3 py-2 text-xs">
+    <div className="map-legend flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule px-3 py-2 text-xs">
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2" style={{borderColor:theme==="light"?"#a1491a":"#ffc17a"}}/>{language==="no"?"Ring = lite land eller øy du mangler":"Ring = small country or island to find"}</span>
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{backgroundColor:theme==="light"?"#28754b":"#b2d48e"}}/>{language==="no"?"Fylt = funnet":"Filled = found"}</span>
     </div>

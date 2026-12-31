@@ -5,7 +5,6 @@ import { readStored, subscribeStored } from "@/app/lib/browser-store";
 import { HISTORY_SETTING, readHistory } from "@/app/lib/quiz-history";
 import { geographyRecords, type GeographySnapshot } from "../geography/records";
 import { useGeographyHistory } from "../geography/history-context";
-import { GeographyHistoryControls } from "../geography/history-controls";
 import { comparisonKey } from "../geography/history";
 import { formatTime } from "../progression/performance";
 
@@ -22,7 +21,7 @@ export function GeographyStatistics() {
   return <section className="gp-panel gp-geography-stats" id="land-for-land-statistikk">
     <div className="gp-stats-heading"><div><p className="gp-eyebrow">Geografi</p><h2>Land for land</h2></div>
       <Link href="/spill/land-for-land" prefetch={false} className="gp-text-link">Spill Land for land →</Link></div>
-    {!data.enabled ? <p>Aktiver «Husk resultatene mine» i Land for land for å vise lagrede rekorder her. Historikken styres separat fra Numerix.</p> :
+    {!data.enabled ? <p>Aktiver «Husk resultatene mine» under <a href="#innstillinger">Innstillinger</a> for å vise eldre rekorder. Historikken styres separat fra Numerix.</p> :
       !data.records.length ? <p>Ingen lagrede rekorder funnet ennå. Fullfør en runde i Land for land for å bygge historikken.</p> :
       <><p className="gp-note">Lagrede personlige bestetall. Poeng, antall land og tid kan komme fra ulike runder. Tid lagres ved 100 %.</p>
       <ul className="gp-list">{data.records.map(r=><li key={r.label}><strong>{r.label}</strong>
@@ -42,7 +41,6 @@ export function GeographyStatistics() {
         const complete=group.filter(r=>r.state==="complete").sort((a,b)=>a.durationMs-b.durationMs)[0];
         return <li key={key}><strong>{scope} · {example.mode==="map"?"Kart":"Navn"}</strong><span>Best {best.correct}/{best.available}{complete?" · Raskest "+formatTime(complete.durationMs):""}</span></li>;
       })}</ul></>}
-    <GeographyHistoryControls/>
     <p className="gp-note">Viser verdens-, kontinent- og kartrekorder samt dagens og de seks foregående dagenes utfordringer når de finnes. Øvingsutvalg og enkeltrunder vises ikke. Resultatene gir ikke Numerix-XP.</p>
   </section>;
 }

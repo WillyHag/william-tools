@@ -7,6 +7,7 @@ import { achievements, avatars, levelFor, totalXp } from "../progression/progres
 import { games } from "../config/registry";
 import { formatDay, formatNumber } from "../i18n/messages";
 
+import { GeographySettings } from "../geography/settings";
 import { GeographyStatistics } from "./geography-statistics";
 import { NumerixStatistics } from "./numerix-statistics";
 
@@ -21,7 +22,7 @@ export function Profile() {
   const [editing, setEditing] = useState(false);
   return <section className="gp-section">
     <div className="gp-heading"><div><p className="gp-eyebrow">Spillerprofil</p><h1>Min profil</h1>
-      <p>Din fremdrift i spillene på denne enheten.</p></div></div>
+      <p>Din fremdrift i spillene på denne enheten.</p><a href="#innstillinger" className="gp-text-link">Gå til innstillinger ↓</a></div></div>
     <div className="gp-profile-hero"><Avatar id={player.avatar} /><div>
       <h2>{player.name || "Ny spiller"}</h2><p>Nivå {level.level} · {formatNumber(xp)} XP</p>
       <div className="gp-progress-track"><i style={{ width: Math.min(100, (xp-level.from)/(level.to-level.from)*100) + "%" }} /></div>
@@ -49,6 +50,10 @@ export function Profile() {
         <Link href="/spill/numerix" prefetch={false} className="gp-text-link">Spill Numerix →</Link>
         <Link href={games.find(g=>g.id==="land-for-land")!.href} prefetch={false} className="gp-text-link">Land for land har egen historikk →</Link>
       </article>
+
+    </div>
+    <section id="innstillinger" className="gp-section geo-profile-settings">
+      <div className="gp-heading"><div><p className="gp-eyebrow">Spillerprofil</p><h2>Innstillinger</h2></div></div>
       <article className="gp-panel"><h2>Lokal lagring</h2>
         <p>Fremdriften er midlertidig som standard. Lokal lagring er valgfri og gjelder bare denne nettleseren.</p>
         <p className="gp-note">Fremdrift kan gå tapt hvis nettleserdata slettes eller du bytter enhet.</p>
@@ -63,6 +68,7 @@ export function Profile() {
         }}>Nullstill spillprofil</button>
         <p role="status">{storageNotice}</p>
       </article>
-    </div>
+      <GeographySettings/>
+    </section>
   </section>;
 }
