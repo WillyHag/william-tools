@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePlatform } from "./platform";
 import { Mascot } from "./mascot";
 import { avatars } from "../progression/progression";
@@ -13,8 +13,19 @@ import { GeographyMasterySummary } from "../geography/mastery-summary";
 import { useGeographyMastery } from "../geography/mastery-context";
 import { ProfileSettings } from "./profile-settings";
 import { GeographyStatistics } from "./geography-statistics";
-import { NumerixStatistics } from "./numerix-statistics";
+import { NumerixStatistics, NumerixDevelopment } from "./numerix-statistics";
 
+const profileTabs=[["oversikt","Oversikt"],["numerix","Numerix"],["land-for-land","Land for land"],["utvikling","Utvikling over tid"]] as const;
+type ProfileTab=typeof profileTabs[number][0];
+function profileAnchor(){return location.hash.split("#").pop()??"";}
+function profileTabFromLocation():ProfileTab {
+  const anchor=profileAnchor();
+  if(anchor==="numerix-statistikk")return "numerix";
+  if(anchor==="land-for-land-statistikk")return "land-for-land";
+  if(anchor==="utvikling-over-tid")return "utvikling";
+  const value=new URLSearchParams(location.search).get("fane");
+  return profileTabs.find(([id])=>id===value)?.[0]??"oversikt";
+}
 const avatarNames = { orbit: "Bane", prism: "Prisme", wave: "Bølge", spark: "Gnist" };
 function Avatar({ id }: { id: typeof avatars[number] }) {
   return <span className="gp-avatar-art">{/* eslint-disable-next-line @next/next/no-img-element */}
@@ -25,6 +36,29 @@ export function Profile() {
   const xp = total(progression), level = levelAt(xp);
   const mastery=useGeographyMastery();
   const [editing, setEditing] = useState(false);
+  const [tab,setTab]=useState<ProfileTab>("oversikt");
+  useEffect(()=>{
+    const sync=()=>{
+      const anchor=profileAnchor();
+      if(location.hash.indexOf("#",1)!==-1){
+        const url=new URL(location.href);url.hash=anchor;window.history.replaceState(null,"",url);
+      }
+      setTab(profileTabFromLocation());
+    };
+    sync();window.addEventListener("popstate",sync);window.addEventListener("hashchange",sync);
+    return ()=>{window.removeEventListener("popstate",sync);window.removeEventListener("hashchange",sync);};
+  },[]);
+  useEffect(()=>{
+    const anchor=profileAnchor();
+    if(["numerix-statistikk","land-for-land-statistikk","utvikling-over-tid"].includes(anchor)){
+      const frame=requestAnimationFrame(()=>document.getElementById(anchor)?.scrollIntoView());
+      return ()=>cancelAnimationFrame(frame);
+    }
+  },[tab]);
+  function selectTab(next:ProfileTab){
+    const url=new URL(location.href);url.searchParams.set("fane",next);url.hash="";
+    window.history.pushState(null,"",url);setTab(next);
+  }
   return <section className="gp-section">
     <div className="gp-heading"><div><p className="gp-eyebrow">Spillerprofil</p><h1>Min profil</h1>
       <p>Din fremdrift i spillene på denne enheten.</p><a href="#innstillinger" className="gp-text-link">Gå til innstillinger ↓</a></div></div>
@@ -40,6 +74,11 @@ export function Profile() {
           onClick={() => setPlayer(p => ({ ...p, avatar: id }))}><Avatar id={id} />{avatarNames[id]}</button>)}
       </div></fieldset>
     </div>}
+    <nav className="gp-profile-tabs" aria-label="Profilfaner">
+      {profileTabs.map(([id,label])=><a key={id} href={"?fane="+id} aria-current={tab===id?"page":undefined}
+        onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();selectTab(id);}}}>{label}</a>)}
+    </nav>
+    {tab==="oversikt"&&<>
     <section className="gp-section"><h2>Spillnivåer</h2>
       <div className="gp-profile-grid">{games.map(g=>{
         const x=progression.xp[g.id],l=gameLevel(x);
@@ -55,9 +94,7 @@ export function Profile() {
         <p>De første medaljene venter i samlingen.</p>}
       <Link className="gp-text-link" href="/spill/prestasjoner" prefetch={false}>Utforsk prestasjoner →</Link>
     </section>
-    <NumerixStatistics player={player}/>
-    <GeographyStatistics/>
-    <GeographyMasterySummary model={mastery.model}/>
+
     <div className="gp-profile-grid">
       <article className="gp-panel"><h2>Dagens og nylig spill</h2>
         {player.results.length ? <ul className="gp-list">{player.results.slice(-5).reverse().map(r =>
@@ -69,6 +106,10 @@ export function Profile() {
       </article>
 
     </div>
+    </>}
+    {tab==="numerix"&&<NumerixStatistics player={player}/>}
+    {tab==="land-for-land"&&<><GeographyStatistics/><GeographyMasterySummary model={mastery.model}/></>}
+    {tab==="utvikling"&&<NumerixDevelopment player={player}/>}
     <ProfileSettings/>
     <div className="gp-actions"><Link className="gp-text-link" href="/spill/progresjon-demo" prefetch={false}>Progresjonsdemo →</Link>
       <Link className="gp-text-link" href="/spill/feiring-demo" prefetch={false}>Feiringsdemo →</Link></div>

@@ -13,10 +13,12 @@ try {
   const p=await context.newPage(), errors=[];
   p.on("pageerror",e=>errors.push(e.message));
   const shot=async (name,locator)=>{if(shots) await (locator || p).screenshot({path:path.join(shots,name+".png")});};
-  await p.goto(origin+"/spill/min-profil");
+  await p.goto(origin+"/spill/min-profil?fane=numerix");
   await p.getByRole("heading",{name:"Numerix-statistikk"}).waitFor();
+  await p.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Utvikling over tid"}).click();
   assert.ok(await p.getByText(/Ingen kvalifiserte tider/).isVisible());
   assert.equal(await p.locator(".gp-chart svg").count(),0);
+  await p.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Numerix",exact:true}).click();
   await p.getByRole("link",{name:/Spill Numerix/}).first().click();
   const start=p.getByRole("button",{name:/Start oppgaven/});
   await start.waitFor();
@@ -58,7 +60,7 @@ try {
   assert.ok(await chart.locator("svg").isVisible());
   assert.match(await chart.locator(".gp-chart-detail").innerText(),/Oppgave/);
   await p.setViewportSize({width:390,height:844});
-  await p.goto(origin+"/spill/min-profil");
+  await p.goto(origin+"/spill/min-profil?fane=numerix");
   await p.getByRole("heading",{name:"Numerix-statistikk"}).waitFor();
   await shot("mobil-profil");
   assert.equal(await p.evaluate(()=>localStorage.getItem("game-platform:profile:v1")),null);
@@ -70,7 +72,7 @@ try {
     localStorage.setItem("william-min-okonomi-v1","syntetisk økonomi");
   });
   const gp=await geo.newPage();
-  await gp.goto(origin+"/spill/min-profil");
+  await gp.goto(origin+"/spill/min-profil?fane=land-for-land");
   await gp.getByText("75 % · 150 land",{exact:true}).waitFor();
   assert.equal(await gp.evaluate(()=>localStorage.getItem("william-min-okonomi-v1")),"syntetisk økonomi");
   await gp.evaluate(()=>{

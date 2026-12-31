@@ -142,6 +142,7 @@ try {
   assert.equal(await p.getByRole("button",{name:/Start oppgaven/}).count(),0);
   assert.ok(await p.locator(".gp-tile").first().evaluate(el => el === document.activeElement));
   await nav(p).getByRole("link", { name:"Min profil" }).click();
+  await p.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Numerix",exact:true}).click();
   await p.getByRole("heading",{name:"Numerix-statistikk"}).waitFor();
   assert.deepEqual(await p.locator(".gp-numerix-stats > .gp-stat-totals strong").allTextContents(),["2","1","1","0","2","10","1","1"]);
   assert.equal(await p.evaluate(()=>localStorage.getItem("game-platform:profile:v1")),null);
@@ -270,7 +271,10 @@ try {
   await play(r);
   assert.match(await r.locator(".gp-win").innerText(),/10 XP/);
   await nav(r).getByRole("link",{name:"Min profil"}).click();
+  await r.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Numerix",exact:true}).click();
   await r.getByRole("heading",{name:"Numerix-statistikk"}).waitFor();
+  await r.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Utvikling over tid"}).click();
+  await r.getByRole("heading",{name:"Utvikling over tid"}).waitFor();
   assert.equal(await r.getByText("Ingen tid ennå").count(),2);
   await resumed.close();
   console.log("Godkjent lokal nettleserkontroll av ruter, historikk, hint/XP, lagring og seks bredder.");

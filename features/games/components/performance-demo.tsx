@@ -1,6 +1,6 @@
 import { freshPlayer } from "../progression/progression";
 import { difficulties } from "../config/registry";
-import { NumerixStatistics } from "./numerix-statistics";
+import { NumerixStatistics, NumerixDevelopment } from "./numerix-statistics";
 import type { Player } from "../types";
 
 // Never passed to the platform provider or written to storage.
@@ -20,5 +20,5 @@ export function demoPlayer(): Player {
 export default function PerformanceDemo() {
   return <><div className="gp-heading"><div><p className="gp-eyebrow">Isolert demonstrasjon</p><h1>Eksempel på spillerhistorikk</h1>
     <p>168 fiktive forsøk. Ingenting lagres eller overføres til din profil.</p></div></div>
-    <NumerixStatistics player={demoPlayer()}/></>;
+    <NumerixStatistics player={demoPlayer()}/><NumerixDevelopment player={demoPlayer()}/></>;
 }

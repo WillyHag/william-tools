@@ -12,7 +12,7 @@ export function ProfileSettings(){
   const history=useGeographyHistory(),mastery=useGeographyMastery();
   const [open,setOpen]=useState(false),[importHistory,setImportHistory]=useState(false),[notice,setNotice]=useState("");
   useEffect(()=>{
-    const sync=()=>{if(location.hash==="#innstillinger")setOpen(true);};
+    const sync=()=>{if(location.hash.split("#").pop()==="innstillinger")setOpen(true);};
     sync();window.addEventListener("hashchange",sync);
     return ()=>window.removeEventListener("hashchange",sync);
   },[]);

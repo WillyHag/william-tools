@@ -127,6 +127,7 @@ try{
  await local.route("**/api/leaderboard**",r=>r.fulfill({json:{entries:[]}}));
  const p=await local.newPage();
  await p.goto(origin+"/spill/min-profil");
+ await p.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Land for land",exact:true}).click();
  await p.getByRole("heading",{name:"Mestring",exact:true}).waitFor();
  await shot(p,"profile");
  await p.goto(origin+"/spill/min-profil#innstillinger");
@@ -135,6 +136,7 @@ try{
  await (await setting(p,"Lagre geografimestring")).waitFor();
  assert.equal(await p.evaluate(key=>localStorage.getItem(key),MASTERY_KEY),null);
  assert.equal(await p.evaluate(()=>localStorage.getItem("unrelated-test-sentinel")),"keep");
+ await p.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Land for land",exact:true}).click();
  await p.getByRole("link",{name:/Spill Land for land/}).click();
  await p.getByRole("button",{name:/Start quizzen/}).click();
  await p.getByRole("searchbox").pressSequentially("Norge");

@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||"playwright");
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||"/usr/bin/chromium",headless:true,args:["--no-sandbox"]});
 const origin=process.env.TEST_ORIGIN||"http://127.0.0.1:3100";
-const screenshots="docs/polymath-phase-2/screenshots/geography";
+const screenshots=process.env.SCREENSHOT_DIR||"docs/polymath-phase-2/screenshots/geography";
 mkdirSync(screenshots,{recursive:true});
 try {
  for(const width of [320,390,430,768,1024,1440]) for(const theme of ["light","dark"]) {
@@ -28,6 +28,7 @@ try {
   if(width===1440&&theme==="light") {
    await page.getByRole("link",{name:"Innstillinger for Land for land"}).click();
    await (await setting(page,"Lagre nye geografirunder")).click();
+   await page.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Land for land",exact:true}).click();
    await page.getByRole("link",{name:"Spill Land for land"}).click();
    await page.getByRole("button",{name:/Start quizzen/}).click();
    const input=page.getByRole("searchbox");

@@ -594,3 +594,7 @@
 .gp-performance-panel .gp-chart:not(.gp-chart-large) svg { max-height:190px }
 .gp-performance-panel .gp-chart-large svg { max-height:360px }
 .gp-chart > .gp-text-button { margin-right:12px }
+.gp-profile-tabs { display:flex; gap:16px; flex-wrap:wrap; border-bottom:1px solid var(--line); margin:16px 0 }
+.gp-profile-tabs a { padding:10px 2px; color:var(--muted); text-decoration:none; border-bottom:2px solid transparent }
+.gp-profile-tabs a[aria-current=page] { color:var(--ink); border-color:var(--accent); font-weight:650 }
+@media(max-width:480px) { .gp-profile-tabs { gap:4px 12px } .gp-profile-tabs a { font-size:14px } }
