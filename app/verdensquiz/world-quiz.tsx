@@ -14,6 +14,8 @@ import { SuccessBurst } from "@/features/games/feedback/success-burst";
 import WorldMap, { type MapStatus } from "./world-map";
 import {useGameViewport,useMobileGame} from "./mobile-game";
 import {MobileGameMenu} from "./mobile-game-menu";
+import {IsolatedAnswer} from "./isolated-answer";
+import type {InputVariant} from "@/features/games/geography/input-variants";
 
 function AnswerContainer({compact,onSubmit,children}:{compact:boolean;onSubmit:(event:FormEvent<HTMLFormElement>)=>void;children:React.ReactNode}){
   const className="geo-answer-form flex min-w-0 flex-1 gap-1";
@@ -37,8 +39,8 @@ type ActiveGeoRound = { id:string; startedAt:string; mode:"text"|"map"; scope:st
 function observe(g:ActiveGeoRound, observation:Omit<GeoObservation,"utcDate">) {
   if(g.observations.length<1000) g.observations.push({...observation,utcDate:new Date().toISOString().slice(0,10)});
 }
-export default function WorldQuiz({ initialDaily = false, showArcadeLink = false, integrated=false, platformTheme, platformStreak, onRound, previousRounds, onDailyStart }: {
-  initialDaily?: boolean; showArcadeLink?: boolean; integrated?:boolean; platformTheme?:"light"|"dark"; platformStreak?:number; onRound?:(r:GeoRound)=>void; previousRounds?:GeoRound[]; onDailyStart?:(day:string)=>void;
+export default function WorldQuiz({ initialDaily = false, showArcadeLink = false, integrated=false, platformTheme, platformStreak, onRound, previousRounds, onDailyStart,inputVariant="a" }: {
+  initialDaily?: boolean; showArcadeLink?: boolean; integrated?:boolean; platformTheme?:"light"|"dark"; platformStreak?:number; onRound?:(r:GeoRound)=>void; previousRounds?:GeoRound[]; onDailyStart?:(day:string)=>void; inputVariant?:InputVariant;
 }) {
   const compact=useMobileGame();
   const geoRound=useRef<ActiveGeoRound|null>(null);
@@ -746,12 +748,22 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
                   </div>
                 ) : (
                   <AnswerContainer compact={compact} onSubmit={submit}>
+                    {(() => {
+                      const search=!compact||inputVariant==="b"||inputVariant==="d";
+                      const isolated=compact&&(inputVariant==="c"||inputVariant==="d");
+                      const field=<>
                     <label htmlFor={compact?"game-entry":"quiz-answer"} className="sr-only">{compact?"Svar i geografispillet":"Skriv et land"}</label>
-                    <input ref={inputRef} id={compact?"game-entry":"quiz-answer"} name={compact?undefined:"quiz-answer"} type={compact?"text":"search"} inputMode={compact?"text":"search"} lang={compact?"nb":undefined}
+                    <input ref={inputRef} id={compact?"game-entry":"quiz-answer"} name={compact?undefined:"quiz-answer"} type={search?"search":"text"} inputMode={search?"search":"text"} lang={compact?"nb":undefined}
                       enterKeyHint="done" autoComplete="off" autoCorrect={compact?"on":"off"} autoCapitalize="none" spellCheck={compact} value={guess} onCompositionStart={()=>{composing.current=true;}}
-                      onKeyDown={event=>{if(compact&&event.key==="Enter"&&!event.nativeEvent.isComposing){event.preventDefault();checkGuess(guess,true);}}}
+                      onKeyDown={event=>{
+                        if(isolated&&event.key==="Escape"){event.preventDefault();event.stopPropagation();pause();}
+                        if(compact&&event.key==="Enter"&&!event.nativeEvent.isComposing){event.preventDefault();checkGuess(guess,true);}
+                      }}
                       onCompositionEnd={event=>{composing.current=false;setGuess(event.currentTarget.value);checkGuess(event.currentTarget.value,false);}}
                       onChange={event=>{setGuess(event.target.value);checkGuess(event.target.value,false);}} placeholder={compact?"Skriv svar":"Norge / Norway"} className="min-w-0 w-full rounded-md border border-rule bg-panel px-3 py-2 text-base focus:border-ink"/>
+                      </>;
+                      return isolated?<IsolatedAnswer inputRef={inputRef}>{field}</IsolatedAnswer>:field;
+                    })()}
                     {compact&&<button type="button" className="geo-clear-answer" aria-label="Tøm svarfelt"
                       onMouseDown={e=>e.preventDefault()} onClick={()=>{retained.current="";setGuess("");inputRef.current?.focus({preventScroll:true});}}>×</button>}
                   </AnswerContainer>

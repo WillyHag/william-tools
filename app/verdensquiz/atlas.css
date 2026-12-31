@@ -114,6 +114,7 @@
 .geo-menu-language { align-items:center; font-size:.9rem }
 .geo-menu-language a { text-decoration:underline }
 .geo-menu-secondary summary { color:var(--muted); font-size:.875rem }
+.geo-isolated-answer { display:block; width:100%; height:44px; border:0; background:transparent }
 
 @media (max-width:760px), (max-height:500px) and (pointer:coarse) {
   html:has(.geo-mobile-playing), html:has(.geo-mobile-paused) { overflow:hidden; overscroll-behavior:none }
