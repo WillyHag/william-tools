@@ -3,9 +3,9 @@ import {useLayoutEffect,useRef} from "react";
 import {continents,isInContinent,type Country} from "../lib/countries";
 import type {MobileMapCommand} from "./mobile-map";
 
-export function MobileGameMenu({kind,active,found,confirm,setConfirm,onResume,onEnd,onRestart,onMap,
+export function MobileGameMenu({kind,active,found,timeLabel,confirm,setConfirm,onResume,onEnd,onRestart,onMap,
   language,onLanguage,settingsHref}:{kind:"pause"|"settings";active:Country[];found:ReadonlySet<string>;
-  confirm:boolean;setConfirm:(v:boolean)=>void;onResume:()=>void;onEnd:()=>void;onRestart:()=>void;
+  timeLabel:string;confirm:boolean;setConfirm:(v:boolean)=>void;onResume:()=>void;onEnd:()=>void;onRestart:()=>void;
   onMap:(command:MobileMapCommand)=>void;language:"no"|"en";onLanguage:(v:"no"|"en")=>void;settingsHref?:string}){
   const dialog=useRef<HTMLDialogElement>(null);
   useLayoutEffect(()=>{
@@ -17,6 +17,7 @@ export function MobileGameMenu({kind,active,found,confirm,setConfirm,onResume,on
   return <dialog ref={dialog} className="geo-mobile-dialog" aria-labelledby="geo-menu-title"
     onCancel={e=>{e.preventDefault();onResume();}}>
     <h2 id="geo-menu-title">{kind==="settings"?"Innstillinger":"Runden er pauset"}</h2>
+    <p className="text-sm">Tid igjen · {timeLabel}</p>
     <button type="button" className="geo-menu-primary" onClick={onResume}>Fortsett runden</button>
     <details open>
       <summary>Fremgang per verdensdel</summary>

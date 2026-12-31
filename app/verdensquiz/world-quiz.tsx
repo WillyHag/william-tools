@@ -802,7 +802,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
               {integrated && phase==="finished" && isMapMode && missedTargets.current.size>0 && <button type="button" onClick={practiceMapMisses} className="gp-secondary">Øv på land du bommet på eller hoppet over ↗</button>}
             </div>
           )}
-            {compact&&phase==="paused"&&<MobileGameMenu kind={menuKind} active={activeCountries} found={found}
+            {compact&&phase==="paused"&&<MobileGameMenu kind={menuKind} active={activeCountries} found={found} timeLabel={minutes+":"+secs}
             confirm={confirmEnd} setConfirm={setConfirmEnd} onResume={resume} onEnd={finishRound} onRestart={start}
             onMap={type=>{setMobileCommand({type,sequence:++commandSequence.current});resume();}}
             language={displayLanguage} onLanguage={chooseDisplayLanguage}

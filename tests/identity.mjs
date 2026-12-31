@@ -217,7 +217,8 @@ async function interactions() {
   assert.equal(await view(), initial);
   await button(page,/Start quizzen/).click();
   await button(page,"Pause").click();
-  const paused = page.getByText(/Runden er pauset/);
+  await page.getByRole("heading",{name:"Runden er pauset"}).waitFor();
+  const paused = page.getByText(/Tid igjen ·/);
   const time = await paused.innerText();
   await page.waitForTimeout(1200);
   assert.equal(await paused.innerText(), time);
@@ -239,7 +240,7 @@ async function interactions() {
   const position = await mapPoint(map, wrong);
   assert.ok(position, "wrong country is visible");
   await page.mouse.click(position.x, position.y);
-  await page.getByText(/−2 sek · du valgte/).waitFor();
+  await page.getByRole("status").filter({hasText:/−2 sek · du valgte/}).waitFor();
   await button(page, "Hopp over").click();
   await endGame(page);
 
@@ -249,7 +250,7 @@ async function interactions() {
   await button(page, "Dagens utfordring").click();
   await button(page, /Start quizzen/).click();
   await page.getByText(/Første forsøk/).waitFor();
-  await button(page, "Avslutt runden").click();
+  await endGame(page);
   const daily = button(page, /vis på kartet/);
   assert.equal(await daily.count(), 30);
   const country = await daily.first().innerText();

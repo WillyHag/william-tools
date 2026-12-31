@@ -218,11 +218,12 @@ try {
   await outage.keyboard.press("Enter");
   await outage.waitForFunction(previous=>document.querySelector("#quiz-review-map svg[role=img]")?.getAttribute("viewBox")!==previous,viewBox);
   assert.notEqual(await map.getAttribute("viewBox"), viewBox);
+  const zoomedView = await map.getAttribute("viewBox");
   await control(/Nullstill kart til/).click();
   await outage.waitForFunction(zoomed=>{
     const value=document.querySelector("#quiz-review-map svg[role=img]")?.getAttribute("viewBox");
     return value&&Number(value.split(" ")[2])>Number(zoomed.split(" ")[2]);
-  },await map.getAttribute("viewBox"));
+  },zoomedView);
   assert.deepEqual((await map.getAttribute("viewBox")).split(" ").map(Number),portraitFrames[region],
     "Nullstilling viser hele den valgte verdensdelen");
   await outage.keyboard.press("Escape");
