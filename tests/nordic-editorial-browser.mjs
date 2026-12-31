@@ -49,9 +49,8 @@ async function activeNumerix(page) {
 try {
   const mascotContext = await browser.newContext({ reducedMotion:"no-preference" });
   const mascotPage = await mascotContext.newPage();
-  await mascotPage.goto(origin + "/spill", { waitUntil:"networkidle" });
-  const mascot = mascotPage.getByRole("button", { name:"La papirfuglen lande" });
-  await mascot.click();
+  await mascotPage.goto(origin + "/spill", { waitUntil:"domcontentloaded" });
+  // The daily homepage starts the bird's landing automatically after hydration.
   await mascotPage.locator(".gp-mascot-flight").waitFor();
   assert.equal(await mascotPage.getByRole("button", { name:"Papirfuglen flyr inn" }).getAttribute("aria-disabled"), "true");
   const resting = mascotPage.getByRole("button", { name:"Beveg elefantens øre" });
@@ -78,7 +77,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(origin + "/spill", { waitUntil:"networkidle" });
-  await page.getByRole("button", { name:"La papirfuglen lande" }).click();
+  // Reduced motion skips the flight and exposes the ear interaction directly.
   await page.getByRole("button", { name:"Beveg elefantens øre" }).waitFor();
   assert.equal(await page.locator(".gp-mascot-flight").count(), 0);
   if (capture) {
@@ -89,7 +88,6 @@ try {
         await page.setViewportSize({ width, height:device === "mobile" ? 844 : 900 });
         await ready(page, route, theme);
         if (name === "today") {
-          await page.getByRole("button", { name:"La papirfuglen lande" }).click();
           await page.getByRole("button", { name:"Beveg elefantens øre" }).waitFor();
         }
         if (name === "numerix") await activeNumerix(page);

@@ -171,4 +171,15 @@ function solve(values,target){
   }
   assert.deepEqual(errors,[]);console.log("Daglige spillreiser, skjermbredder, tema og PNG-eksport bestått.");
   ws.close();
-})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{proc.kill();fs.rmSync(dir,{recursive:true,force:true});});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
+  // Chromium can still write its profile while its child processes shut down.
+  if(proc.exitCode===null&&proc.signalCode===null){
+    await new Promise(resolve=>{
+      const timeout=setTimeout(()=>{proc.kill("SIGKILL");resolve();},3000);
+      proc.once("exit",()=>{clearTimeout(timeout);resolve();});
+      proc.kill();
+    });
+  }
+  await fs.promises.rm(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200})
+    .catch(error=>console.warn("Kunne ikke rydde midlertidig Chromium-profil:",error.message));
+});
