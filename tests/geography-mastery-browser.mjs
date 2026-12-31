@@ -169,9 +169,12 @@ try{
  await p.getByRole("link",{name:"Se statistikk"}).click();
  await p.getByRole("heading",{name:"Mestring",exact:true}).waitFor();
  await p.getByRole("button",{name:"Lagre geografimestring"}).click();
+ // Web Locks can defer the write until after the click has returned.
+ await p.waitForFunction(key=>!!localStorage.getItem(key),MASTERY_KEY);
  await p.goto(base);
  await p.getByRole("button",{name:/Start quizzen/}).click();
  await p.getByRole("searchbox").pressSequentially("Norge");
+ await p.waitForFunction(()=>document.querySelector(".hud strong")?.textContent?.trim()==="1");
  await p.getByRole("button",{name:"Avslutt runden"}).click();
  await p.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||"{}").countries?.norway?.recall?.n===1,MASTERY_KEY);
  await local.close();
