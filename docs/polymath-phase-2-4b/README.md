@@ -34,7 +34,7 @@ Den beskyttede demonstrasjonen finnes på `/spill/daglig-demo` med tolv scenario
 
 Kjør `node --test tests/daily-sharing.test.mjs tests/progression-balance.test.mjs` for reglene. `tests/daily-sharing-browser.cjs` kjører lokale Chromium-reiser mot en lokal server og simulerer toppliste-API-et. Sett eventuelt `CAPTURE_DIR` til en mappe for skjermbilder og eksempel-PNG-er. Eksempler ligger i [examples](examples/) og skjermbilder i [screenshots](screenshots/).
 
-Fysisk mobil, faktisk deling til en ekstern app, skjermleser og Safari/WebKit krever egen kontroll. PNG-nedlasting og systemdeling avhenger av nettleserens støtte og sikker kontekst. Ingen nye analysetjenester eller infrastruktur er lagt til.
+Fysisk mobil, faktisk deling til en ekstern app, skjermleser og Safari krever egen kontroll. PNG-nedlasting og systemdeling avhenger av nettleserens støtte og sikker kontekst. Ingen nye analysetjenester eller infrastruktur er lagt til.
 
 ## Målt kostnad
 
@@ -54,6 +54,8 @@ Et syntetisk eksempel med 400 dager og to resultater per dag øker ukomprimert J
 
 TypeScript, ESLint, produksjonsbygg og de fokuserte enhetstestene er kjørt lokalt. Chromium dekker begge ekte spillinnganger, oppdatering av profil og kalender, to faner, gjenåpning, fem skjermbredder, lyst og mørkt tema, samt eksport av begge PNG-formatene. De eksisterende profil-, progresjons- og geografitestene er også kjørt lokalt. Topplistekall i de aktuelle nettlesertestene er simulert.
 
+En lokal WebKitGTK 2.54.3-kontroll verifiserte rutene, oppstart av Numerix og generering av et kvadratisk resultatkort. Safari og native deling er ikke verifisert.
+
 Lokale skjermer i [screenshots](screenshots/) omfatter ny og tilbakevendende spiller, delvis og fullført dag, kalender, rekke, feiring, mobil og mørk modus. [Eksempelbilder](examples/) er laget med fiktive resultater.
 
-Løsningen er klar for uavhengig beta-QA. Safari/WebKit, fysisk mobil, skjermlesere og faktisk systemdeling til en ekstern app gjenstår. Offentlig aktivering er ikke gjennomført.
+Løsningen er klar for uavhengig beta-QA. Safari, fysisk mobil, skjermlesere og faktisk systemdeling til en ekstern app gjenstår. Offentlig aktivering er ikke gjennomført.
