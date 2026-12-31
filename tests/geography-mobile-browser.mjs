@@ -17,6 +17,19 @@ const map=page=>page.locator("#quiz-review-map svg[role=img]");
 const field=page=>page.locator("#quiz-answer");
 const count=async page=>Number(await page.locator(".hud strong").first().innerText());
 const view=async page=>(await map(page).getAttribute("viewBox")).split(" ").map(Number);
+async function settleMap(page){
+ await map(page).evaluate(svg=>new Promise((resolve,reject)=>{
+  let last="",stable=0,frames=0;
+  function frame(){
+   const r=svg.getBoundingClientRect(),value=[svg.getAttribute("viewBox"),r.width,r.height].join(":");
+   stable=value===last?stable+1:0;last=value;
+   if(stable>=5)resolve();
+   else if(++frames>120)reject(new Error("Kartet stabiliserte seg ikke"));
+   else requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+ }));
+}
 async function contextFor(viewport,dark=false){
  const mobile=viewport.width<=760 || viewport.height<=500;
  const context=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce"});
@@ -82,6 +95,7 @@ try{
   assert.ok(layout.map.height>=height*.65,"Kartandel "+width+" "+layout.map.height);
   if(width===390){
    await shot(page,"after-mobile");
+   await settleMap(page);
    const before=await view(page);
    await page.evaluate(()=>window.__geoViewport(510));
    await page.waitForFunction(()=>document.querySelector(".geo-mobile-playing").getBoundingClientRect().height===510);
@@ -91,7 +105,10 @@ try{
    await shot(page,"after-keyboard-simulated",510);
    await page.evaluate(()=>window.__geoViewport(844));
    await page.waitForFunction(()=>document.querySelector(".geo-mobile-playing").getBoundingClientRect().height===844);
-   assert.ok(Math.abs((await view(page))[0]+(await view(page))[2]/2-(before[0]+before[2]/2))<2);
+   await settleMap(page);
+   const restored=await view(page);
+   assert.ok(Math.abs(restored[0]+restored[2]/2-(before[0]+before[2]/2))<2,
+     "Kartets sentrum etter tastatur: "+JSON.stringify({before,restored}));
    await input.fill("kuqait");
    // A native replacement may replace the entire word and append whitespace.
    await input.selectText();
