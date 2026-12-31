@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 import { games, type GameDefinition } from "../config/registry";
 import { numerixDailyId } from "../config/daily";
 import { formatDay, formatNumber, t } from "../i18n/messages";
-import { bestTime, levelFor, totalXp } from "../progression/progression";
+import { bestTime } from "../progression/progression";
+import {levelAt,total} from "../progression/balance";
 import { formatTime } from "../progression/performance";
 import { readStored, subscribeStored } from "@/app/lib/browser-store";
 import { HISTORY_SETTING, readHistory } from "@/app/lib/quiz-history";
@@ -58,13 +59,13 @@ function GameCard({ game, daily = false, geo = "unknown" }: {
   </article>;
 }
 export function Today() {
-  const { player, day } = usePlatform();
+  const { player, day,progression } = usePlatform();
   const legacyGeo = useGeoDaily(day);
   const {rounds}=useGeographyHistory();
   const dailyRounds=rounds.filter(r=>r.scope==="Daily" && r.startedAt.slice(0,10)===day && r.recordEligible);
   const geo:GeoDaily=dailyRounds.some(r=>r.state==="complete") ? "complete" :
     legacyGeo==="complete" ? "complete" : dailyRounds.some(r=>r.correct>0) || legacyGeo==="played" ? "played" : "unknown";
-  const xp = totalXp(player), level = levelFor(xp);
+  const xp = total(progression), level = levelAt(xp);
   const numDone = player.results.some(r => r.id === numerixDailyId(day));
   const complete = numDone && geo === "complete";
   const count = Number(numDone) + Number(geo !== "unknown");

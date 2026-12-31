@@ -9,11 +9,16 @@ import { utcDay } from "../config/daily";
 import { t } from "../i18n/messages";
 import type { Difficulty } from "../config/registry";
 import type { GameCompletion, GameResult, Player } from "../types";
-import { complete, freshPlayer, levelFor, markAssisted, markSeen, totalXp, xpRules } from "../progression/progression";
-import { deleteStorage, enableStorage, loadPlayer, savePlayer } from "../storage/player-storage";
+import { complete, freshPlayer, markAssisted, markSeen, xpRules } from "../progression/progression";
+import { CONSENT_KEY, STORAGE_KEY, deleteStorage, enableStorage, loadPlayer, parsePlayer, savePlayer } from "../storage/player-storage";
 import type { Board } from "../numerix/board";
+import {useProgression} from "../progression/use-progression";
+import {gameLevel,levelAt,total,type Event,type Ledger,type Outcome} from "../progression/balance";
+import {clearLedger} from "../progression/ledger-storage";
+import {ProgressionCelebration} from "../feedback/progression-celebration";
 
 type PlatformState = {
+  progression:Ledger; award:(e:Event)=>Outcome; dismissCelebration:()=>void;
   player: Player; setPlayer: React.Dispatch<React.SetStateAction<Player>>;
   day: string; theme: "light" | "dark"; toggleTheme: () => void;
   persistent: boolean; storageNotice: string; enable: () => void; disable: () => void; reset: () => void;
@@ -41,6 +46,17 @@ export default function GamePlatform({ children, initialDay }: { children: React
   const [persistent, setPersistent] = useState(false);
   const [ready, setReady] = useState(false);
   const [storageNotice, setStorageNotice] = useState("");
+  const progression=useProgression(player,persistent,ready);
+  const awardProgression=progression.award;
+  const [celebration,setCelebration]=useState<Outcome|null>(null);
+  const dismissCelebration=useCallback(()=>setCelebration(null),[]);
+  const award=useCallback((event:Event)=>{
+    const o=awardProgression(event);
+    const globalUp=levelAt(o.after).level>levelAt(o.before).level;
+    const gameUp=gameLevel(o.gameAfter).level>gameLevel(o.gameBefore).level;
+    if(o.unlocked.length||globalUp||gameUp)setCelebration(o);
+    return o;
+  },[awardProgression]);
   const [boards, setBoards] = useState<Record<string, Board>>({});
   const [session, setSession] = useState<GameResult[]>([]);
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
@@ -76,15 +92,38 @@ export default function GamePlatform({ children, initialDay }: { children: React
   }, []);
   useEffect(() => {
     if (!ready || !persistent) return;
-    let active = true;
-    queueMicrotask(() => {
-      if (!active) return;
-      try {
-        if (!savePlayer(window.localStorage, player)) setStorageNotice("Kunne ikke lagre fremdriften. Den beholdes i økten.");
-      } catch { setStorageNotice("Lokal lagring er utilgjengelig."); }
-    });
-    return () => { active = false; };
+    let active=true;
+    if(!navigator.locks){queueMicrotask(()=>setStorageNotice("Sikker lagring mellom faner støttes ikke i denne nettleseren."));return;}
+    void navigator.locks.request(STORAGE_KEY,()=>{
+      if(!active||localStorage.getItem(CONSENT_KEY)!=="yes")return;
+      const raw=localStorage.getItem(STORAGE_KEY),stored=raw===null?null:parsePlayer(raw);
+      if(raw!==null&&!stored)throw new Error("Ukjent spillprofil");
+      const results=[...new Map([...(stored?.results??[]),...player.results].map(r=>[r.id,r])).values()]
+        .sort((a,b)=>a.completedAt.localeCompare(b.completedAt));
+      const union=(a:string[],b:string[])=>[...new Set([...a,...b])];
+      const merged:Player={...player,results,assisted:union(stored?.assisted??[],player.assisted),
+        revealed:union(stored?.revealed??[],player.revealed??[]),
+        seen:union(stored?.seen??[],player.seen??[]).slice(-512),
+        active:union(stored?.active??[],player.active??[]).filter(id=>!results.some(r=>r.id===id))};
+      if(!savePlayer(localStorage,merged))throw new Error("Lagring mislyktes");
+    }).catch(()=>setStorageNotice("Kunne ikke lagre spillprofilen sikkert. Den beholdes i økten."));
+    return ()=>{active=false;};
   }, [player, persistent, ready]);
+  useEffect(()=>{
+    function sync(e:StorageEvent){
+      if(e.key===CONSENT_KEY&&e.newValue!=="yes"){setPersistent(false);setStorageNotice("Lokal lagring er slått av i en annen fane.");}
+      if(e.key===STORAGE_KEY&&e.newValue&&localStorage.getItem(CONSENT_KEY)==="yes"){
+        const stored=parsePlayer(e.newValue);
+        if(stored)setPlayer(p=>{
+          const results=[...new Map([...stored.results,...p.results].map(r=>[r.id,r])).values()]
+            .sort((a,b)=>a.completedAt.localeCompare(b.completedAt));
+          return {...p,results,assisted:[...new Set([...stored.assisted,...p.assisted])],
+            revealed:[...new Set([...(stored.revealed??[]),...(p.revealed??[])])]};
+        });
+      }
+    }
+    window.addEventListener("storage",sync);return ()=>window.removeEventListener("storage",sync);
+  },[]);
 
   function enable() {
     try {
@@ -96,14 +135,15 @@ export default function GamePlatform({ children, initialDay }: { children: React
   }
   function disable() {
     try {
-      if (!deleteStorage(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
+      if (!deleteStorage(window.localStorage) || !clearLedger(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
       setPersistent(false); setStorageNotice("Lokal kopi er slettet. Øktens fremdrift beholdes.");
     } catch { setStorageNotice("Kunne ikke slette den lokale kopien."); }
   }
   function reset() {
     try {
-      if (!deleteStorage(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
+      if (!deleteStorage(window.localStorage) || !clearLedger(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
     } catch { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
+    progression.reset(); dismissCelebration();
     setPersistent(false); setPlayer(freshPlayer()); setBoards({}); setSession([]); opened.current.clear(); setPracticeReady({});
     setIndices({ easy: 0, medium: 0, hard: 0, expert: 0 }); setDifficulty("easy");
     setStorageNotice("Spillprofilen og den lokale kopien er nullstilt.");
@@ -128,9 +168,10 @@ export default function GamePlatform({ children, initialDay }: { children: React
     setIndices(p => ({ ...p, [d]:index }));
     setBoards(p => { const rest={ ...p }; delete rest[previous]; return rest; });
   }, []);
-  const value: PlatformState = { player, setPlayer, day, theme,
+  const value: PlatformState = { progression:progression.ledger,award,dismissCelebration,player, setPlayer, day, theme,
     toggleTheme: () => setTheme(t => t === "light" ? "dark" : "light"), persistent, storageNotice,
-    enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready, openPractice, advance, assist, finish, session, begin, practiceReady, claimNavigation };
+    enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready:ready&&progression.loaded, openPractice, advance, assist, finish, session, begin, practiceReady, claimNavigation };
+  const globalLevel=levelAt(total(progression.ledger)).level;
   const nav = [["/spill", t.today], ["/spill/arkade", t.arcade], ["/spill/min-profil", t.profile]];
   return <Context.Provider value={value}>
     <GeographyHistoryProvider><GeographyMasteryProvider><div className="game-platform" data-theme={theme}>
@@ -143,8 +184,8 @@ export default function GamePlatform({ children, initialDay }: { children: React
           {nav.map(([href, label]) => <Link key={href} href={href} prefetch={false} aria-current={path === href || (href === "/spill/arkade" && (path.startsWith("/spill/numerix") || path.startsWith("/spill/land-for-land"))) ? "page" : undefined}>{label}</Link>)}
         </nav>
         <div className="gp-header-tools">
-          <Link href="/spill/min-profil" prefetch={false} className="gp-level" aria-label={"Nivå " + levelFor(totalXp(player)).level}>
-            Nivå {levelFor(totalXp(player)).level}
+          <Link href="/spill/min-profil" prefetch={false} className="gp-level" aria-label={"Nivå " + globalLevel}>
+            Nivå {globalLevel}
           </Link>
           <button type="button" className="gp-icon-button" onClick={value.toggleTheme}
             aria-label={theme === "light" ? "Bytt til mørk modus" : "Bytt til lys modus"} title="Bytt tema">
@@ -153,7 +194,9 @@ export default function GamePlatform({ children, initialDay }: { children: React
           </button>
         </div>
       </div></header>
-      <div className="gp-content">{children}</div>
+      <div className="gp-content">{ready&&progression.loaded?children:<p role="status">Laster spillflaten …</p>}</div>
+      {progression.notice&&<p className="gp-note" role="status">{progression.notice}</p>}
+      {celebration&&<ProgressionCelebration outcome={celebration} onDismiss={dismissCelebration}/>}
       <footer className="gp-footer"><span>{brand.name} · {brand.tagline}</span>
         <nav aria-label="Andre sider"><Link href="/" prefetch={false}>Alle verktøy</Link><Link href="/personvern" prefetch={false}>Personvern</Link></nav>
       </footer>

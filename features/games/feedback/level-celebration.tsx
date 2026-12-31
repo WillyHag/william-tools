@@ -1,23 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
-import { SuccessBurst } from "./success-burst";
-import { Mascot } from "../components/mascot";
-
-// The overlay never owns focus or blocks the next puzzle.
-export function LevelCelebration({ from, to, scope = "player" }: { from:number; to:number; scope?:"game"|"player" }) {
+import {useState} from "react";
+import {ProgressionCelebration} from "./progression-celebration";
+import {emptyLedger, type Outcome} from "../progression/balance";
+// Legacy demonstration component uses the same manually dismissed presentation.
+export function LevelCelebration({from,to,scope="player"}:{from:number;to:number;scope?:"game"|"player"}) {
   const [visible,setVisible]=useState(true);
-  useEffect(()=>{
-    const timer=window.setTimeout(()=>setVisible(false),1700);
-    return ()=>window.clearTimeout(timer);
-  },[]);
-  if (!visible) return null;
-  return <div className="gp-level-celebration">
-    <div className="gp-level-stage">
-      <Mascot motion="celebrate" automatic decorative />
-      <span className="gp-level-badge" aria-hidden="true"><SuccessBurst tier={3}/><b className="gp-badge-before">{from}</b><b className="gp-badge-after">{to}</b></span>
-      <strong>{scope === "game" ? "Nytt spillnivå!" : "Nytt spillernivå!"}</strong>
-      <span>Nivå {from} → {to}</span>
-    </div>
-    <button type="button" onClick={()=>setVisible(false)}>Hopp over feiring</button>
-  </div>;
+  const before=scope==="player"?(from-1)*100:0;
+  const outcome:Outcome={ledger:emptyLedger(),xp:0,bonus:0,game:"numerix",unlocked:[],
+    before,after:scope==="player"?Math.max(before+100,(to-1)*100):0,
+    gameBefore:scope==="game"?0:0,gameAfter:scope==="game"?Math.max(75,(to-1)*75):0};
+  return visible?<ProgressionCelebration outcome={outcome} onDismiss={()=>setVisible(false)}/>:null;
 }

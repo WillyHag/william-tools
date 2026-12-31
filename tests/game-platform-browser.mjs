@@ -226,9 +226,9 @@ try {
   assert.equal(await p.locator(".gp-reward-icon .gp-burst").evaluate(el=>getComputedStyle(el).display),"none");
   await p.emulateMedia({ reducedMotion:"no-preference" });
   await p.getByRole("button",{name:"Nivåøkning",exact:true}).click();
-  await p.getByText("Nytt spillernivå!",{exact:true}).waitFor();
-  await p.getByRole("button",{name:"Hopp over feiring"}).click();
-  assert.equal(await p.locator(".gp-level-celebration").count(),0);
+  await p.getByText("Nytt spillernivå",{exact:true}).waitFor();
+  await p.getByRole("button",{name:"Fortsett"}).click();
+  assert.equal(await p.locator(".gp-progression-celebration").count(),0);
   assert.deepEqual(await p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(sentinels)),sentinels);
   await context.close();
   const touch = await browser.newContext({ viewport:{width:390,height:844}, hasTouch:true, isMobile:true });

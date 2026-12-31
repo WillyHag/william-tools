@@ -546,3 +546,33 @@
   .geo-status-filters button, .geo-camera-nav button { min-height:40px }
   .geo-results { max-height:150px }
 }
+
+/* Progression and Nordic Enamel */
+.game-platform progress { width:100%; height:7px; accent-color:var(--accent); border:0; border-radius:8px; overflow:hidden; background:var(--line) }
+.game-platform progress::-webkit-progress-bar { background:var(--line) }
+.game-platform progress::-webkit-progress-value { background:var(--accent) }
+.gp-game-level { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:.85rem; margin:10px 0 }
+.gp-game-level progress { max-width:140px }
+.gp-medal-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.gp-medal-card { display:flex; align-items:flex-start; gap:14px; padding:16px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface) }
+.gp-medal-card h3 { margin:3px 0 6px }
+.gp-medal-card p { margin:3px 0 }
+.gp-medal-art { flex:0 0 auto; display:inline-flex }
+.gp-medal-art img { display:block; object-fit:contain }
+.gp-medal-art.locked { filter:grayscale(1); opacity:.52 }
+.gp-progression-celebration { position:fixed; z-index:40; inset:auto 18px 18px auto; max-width:min(400px,calc(100vw - 36px)); pointer-events:none }
+.gp-celebration-card { pointer-events:auto; padding:20px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); box-shadow:0 12px 40px #0003; display:grid; gap:8px }
+.gp-celebration-card h2,.gp-celebration-card p { margin:0 }
+.gp-celebration-medals { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; max-height:42vh; overflow:auto }
+.gp-celebration-medals > div { display:grid; justify-items:center; text-align:center; font-size:.9rem }
+.gp-celebration-medals img { width:148px; height:148px; object-fit:contain }
+.gp-celebration-medals:has(> :nth-child(2)) img { width:92px; height:92px }
+.gp-celebration-card button { justify-self:start }
+.gp-demo-controls { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 }
+@media(max-width:760px) {
+  .gp-medal-grid { grid-template-columns:1fr }
+  .gp-progression-celebration { inset:auto 10px 10px 10px; max-width:none }
+  .gp-celebration-card { padding:12px }
+  .gp-celebration-card button { justify-self:end }
+}
+@media(max-width:380px) { .gp-medal-card { gap:8px; padding:10px } }

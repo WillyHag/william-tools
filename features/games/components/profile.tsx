@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePlatform } from "./platform";
 import { Mascot } from "./mascot";
-import { achievements, avatars, levelFor, totalXp } from "../progression/progression";
+import { avatars } from "../progression/progression";
+import {levelAt,gameLevel,total} from "../progression/balance";
+import {AchievementCards} from "./achievements";
 import { games } from "../config/registry";
 import { formatDay, formatNumber } from "../i18n/messages";
 
@@ -19,8 +21,8 @@ function Avatar({ id }: { id: typeof avatars[number] }) {
     <img src={"/game-platform/avatar-" + id + ".svg"} alt="" width="64" height="64" /></span>;
 }
 export function Profile() {
-  const { player, setPlayer, persistent, enable, disable, reset, storageNotice } = usePlatform();
-  const xp = totalXp(player), level = levelFor(xp);
+  const { player, setPlayer, persistent, enable, disable, reset, storageNotice,progression } = usePlatform();
+  const xp = total(progression), level = levelAt(xp);
   const mastery=useGeographyMastery();
   const [editing, setEditing] = useState(false);
   return <section className="gp-section">
@@ -38,14 +40,25 @@ export function Profile() {
           onClick={() => setPlayer(p => ({ ...p, avatar: id }))}><Avatar id={id} />{avatarNames[id]}</button>)}
       </div></fieldset>
     </div>}
+    <section className="gp-section"><h2>Spillnivåer</h2>
+      <div className="gp-profile-grid">{games.map(g=>{
+        const x=progression.xp[g.id],l=gameLevel(x);
+        return <article key={g.id} className="gp-panel"><h3>{g.name}</h3><p>Nivå {l.level} · {formatNumber(x)} XP</p>
+          <progress value={x-l.from} max={l.to-l.from} aria-label={"Fremdrift i "+g.name}/>
+          <p className="gp-note">{formatNumber(l.to-x)} XP til neste nivå</p>
+          <Link className="gp-text-link" href={g.href} prefetch={false}>Åpne spill →</Link></article>;
+      })}</div>
+    </section>
+    <section className="gp-section"><div className="gp-section-rule"><h2>Nylige prestasjoner</h2>
+      <Link className="gp-text-link" href="/spill/prestasjoner" prefetch={false}>Hele samlingen →</Link></div>
+      {Object.keys(progression.unlocked).length?<AchievementCards ledger={progression} compact/>:
+        <p>De første medaljene venter i samlingen.</p>}
+      <Link className="gp-text-link" href="/spill/prestasjoner" prefetch={false}>Utforsk prestasjoner →</Link>
+    </section>
     <NumerixStatistics player={player}/>
     <GeographyStatistics/>
     <GeographyMasterySummary model={mastery.model}/>
     <div className="gp-profile-grid">
-      <article className="gp-panel"><h2>Prestasjoner</h2>
-        {achievements(player).length ? <ul className="gp-list">{achievements(player).map(a => <li key={a}>{a}</li>)}</ul> :
-          <p>Prestasjoner vises når du har fullført oppgaver.</p>}
-      </article>
       <article className="gp-panel"><h2>Dagens og nylig spill</h2>
         {player.results.length ? <ul className="gp-list">{player.results.slice(-5).reverse().map(r =>
           <li key={r.id}><span>{r.mode === "daily" ? "Dagens Numerix" : "Numerix · klassisk"}</span>
@@ -73,6 +86,9 @@ export function Profile() {
         <p role="status">{storageNotice}</p>
       </article>
       <GeographySettings/>
+      <article className="gp-panel"><h2>Forhåndsvisning</h2>
+        <Link className="gp-text-link" href="/spill/progresjon-demo" prefetch={false}>Utforsk fiktiv progresjon →</Link>
+        <Link className="gp-text-link" href="/spill/feiring-demo" prefetch={false}>Prøv feiringer →</Link></article>
     </section>
   </section>;
 }

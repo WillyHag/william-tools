@@ -10,6 +10,7 @@ import { hintFor } from "./hints";
 import { elapsed, newBoard, resetBoard, selectTile, undoMove } from "./board";
 import { directionalFocus, type Direction } from "./focus-navigation";
 import { rewardFor } from "../progression/rewards";
+import {gameLevel} from "../progression/balance";
 import { RewardPanel } from "../feedback/reward-panel";
 
 const currentTime = () => Date.now();
@@ -88,11 +89,13 @@ export default function Numerix({ daily }: { daily: boolean }) {
     if (next.status === "won" && board.status !== "won") {
       setCelebrationId(id);
       const duplicate = player.results.some(r => r.id === id);
-      const usedHint = next.usedHint || player.assisted.includes(id);
+      const usedHint = next.usedHint || player.assisted.includes(id) || player.results.some(r=>r.id===id&&r.usedHint);
       next.rewardXp = duplicate || usedHint ? 0 : xpRules[puzzle.difficulty];
       const result = { id, game: "numerix" as const, mode: daily ? "daily" as const : "practice" as const, difficulty: puzzle.difficulty,
         durationMs: next.elapsed, usedHint, strategyUsed:next.strategyUsed === true, recordEligible:next.recordEligible, completedAt: new Date().toISOString() };
-      next.reward=rewardFor(player,session,result,next.rewardXp);
+      const outcome=platform.award({type:"numerix",result});
+      next.rewardXp=outcome.xp+outcome.bonus;
+      next.reward=rewardFor(player,session,result,next.rewardXp,outcome);
       finish(result);
     }
     if (next.status === "won") pendingFocus.current = "win";
@@ -128,7 +131,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
   function nextPuzzle() {
     const index=choosePracticeIndex(difficulty,indices[difficulty]+1,player.seen ?? player.results.map(r => r.id));
     const next=practicePuzzle(difficulty,index);
-    setCelebrationId(null); setCopyNotice(""); focusTile(0);
+    platform.dismissCelebration(); setCelebrationId(null); setCopyNotice(""); focusTile(0);
     advance(difficulty,index,id);
     if (!boards[next.id]) {
       const interrupted=(player.active ?? []).includes(next.id) || claimNavigation(next.id);
@@ -177,6 +180,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
           <div><span>Rekord</span><strong>{daily ? "Klassisk" : best === null ? "–" : formatTime(best)}</strong></div>
           <div><span>På rad</span><strong>{currentStreak}</strong></div>
           <div><span>Økt-XP</span><strong>+{sessionXp}</strong></div>
+          <div><span>Spillnivå</span><strong>{gameLevel(platform.progression.xp.numerix).level}</strong></div>
           {!started && <button type="button" className="gp-text-button" aria-pressed={!!player.hideTimer}
             onClick={()=>platform.setPlayer(p=>({...p,hideTimer:!p.hideTimer}))}>{player.hideTimer ? "Vis tid" : "Skjul tid"}</button>}
         </div>

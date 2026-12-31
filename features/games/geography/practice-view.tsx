@@ -15,7 +15,7 @@ import {DemoNavigation} from "./mastery-view";
 const none=new Set<string>();
 type PracticeSkill=Extract<Skill,"name"|"locate">;
 export function PracticeView({demo,initialSkill,initialCountry}:{demo:Demo|null;initialSkill:string;initialCountry:string}){
-  const real=useGeographyMastery(),{theme}=usePlatform();
+  const real=useGeographyMastery(),{theme,award}=usePlatform();
   const [example,setExample]=useState<Mastery|null>(()=>demo?demoMastery(demo):null);
   const model=example??real.model;
   const [skill,setSkill]=useState<PracticeSkill>(initialSkill==="locate"?"locate":"name");
@@ -73,7 +73,11 @@ export function PracticeView({demo,initialSkill,initialCountry}:{demo:Demo|null;
     finished.current=true;
     const outcome=practiceResult(before.current,events,queue.map(c=>c.id),skill);
     setResult(outcome);
-    if(demo)setExample(events.reduce(applyMastery,before.current));else real.record(events);
+    if(demo)setExample(events.reduce(applyMastery,before.current));else {
+      real.record(events);
+      for(const e of events)award({type:"geo",round:{id:e.id,day:e.day,skill:e.skill,scope:"Adaptive",daily:false,
+        state:"complete",answers:e.answers.map(a=>({...a,day:e.day}))}});
+    }
     setPhase("done");
   }
   const suffix=demo?"?demo="+demo:"";

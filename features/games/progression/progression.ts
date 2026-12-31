@@ -1,16 +1,12 @@
 import type { Difficulty } from "../config/registry";
 import { eligible } from "./performance";
+import { levelAt } from "./balance";
 import type { GameCompletion, Player } from "../types";
 
 export const xpRules: Record<Difficulty, number> = { easy: 10, medium: 20, hard: 35, expert: 50 };
 export const avatars = ["orbit", "prism", "wave", "spark"] as const;
 export const freshPlayer = (): Player => ({ version: 1, name: "", avatar: "orbit", results: [], assisted: [], seen: [], revealed: [], active: [] });
-export function levelFor(xp: number) {
-  let level = 1;
-  const threshold = (n: number) => 25 * (n - 1) * n;
-  while (level < 1000 && xp >= threshold(level + 1)) level++;
-  return { level, from: threshold(level), to: threshold(level + 1) };
-}
+export const levelFor = levelAt;
 export const totalXp = (p: Player) => p.results.reduce((sum, r) => sum + r.xp, 0);
 export function markAssisted(p: Player, id: string, revealed = false): Player {
   const assisted=p.assisted.includes(id) ? p.assisted : [...p.assisted,id];

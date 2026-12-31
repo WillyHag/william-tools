@@ -1,10 +1,9 @@
 "use client";
 import type { Reward } from "../progression/rewards";
 import { SuccessBurst } from "./success-burst";
-import { Mascot } from "../components/mascot";
-import { LevelCelebration } from "./level-celebration";
 import { formatTime } from "../progression/performance";
 import { levelFor } from "../progression/progression";
+import {gameLevel} from "../progression/balance";
 
 const messages = ["Perfekt!", "Der satt den!", "Blinkskudd!", "Utmerket!", "Løst!", "Elegant løst!"];
 export function successMessage(seed: string, reward: Reward) {
@@ -23,10 +22,9 @@ export function RewardPanel({ reward:r, seed, durationMs, assisted = false, cele
   const old=levelFor(r.before);
   const progress=fraction(r.before,old.from,old.to);
   return <div className={"gp-reward tier-" + r.tier}>
-    {celebrate && r.tier === 3 && <LevelCelebration from={r.levelBefore} to={r.levelAfter}/>}
-    {celebrate && r.tier === 2 && <div className="gp-reward-mascot"><Mascot motion="celebrate" automatic decorative /></div>}
     <div className="gp-reward-title"><span className="gp-reward-icon" aria-hidden="true">✓{celebrate && <SuccessBurst tier={r.tier}/>}</span>
       <h2>{successMessage(seed,r)}</h2>{r.xp > 0 && <b className="gp-xp">+{r.xp} XP</b>}</div>
+    {!!r.bonus&&<p>Dagens bonus · +{r.bonus} XP</p>}
     <p>{formatTime(durationMs)}
       {r.recordDelta !== null && <> · {seconds.format(r.recordDelta/1000)} sekunder raskere enn før</>}</p>
     {r.tier === 0 ? <p>{assisted ? "Du brukte hjelp denne runden. Oppgaven gir 0 XP og ingen tidsrekord." : "Oppgaven er allerede registrert og gir 0 XP."}</p> :
@@ -34,6 +32,7 @@ export function RewardPanel({ reward:r, seed, durationMs, assisted = false, cele
         {r.levelAfter > r.levelBefore && <p><strong>Du gikk opp til nivå {r.levelAfter}.</strong></p>}
         {r.insight && r.recordDelta === null && <p>{r.insight}</p>}
         {r.streak > 1 && !r.insight && <p>{r.streak} oppgaver på rad uten konkrete hint i økten.</p>}
+        {r.gameAfter!==undefined&&<p>Numerix · nivå {gameLevel(r.gameAfter).level} · {gameLevel(r.gameAfter).to-r.gameAfter} XP til neste spillnivå</p>}
         <div className="gp-reward-progress">
           <span>Nivå {r.levelAfter}</span><span>{r.after-r.from} / {r.to-r.from} XP</span>
           <div className="gp-progress-track" role="progressbar" aria-label="Fremdrift mot neste nivå"
