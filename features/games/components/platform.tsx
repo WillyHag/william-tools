@@ -10,7 +10,7 @@ import { t } from "../i18n/messages";
 import type { GameId,Difficulty } from "../config/registry";
 import type { GameCompletion, GameResult, Player } from "../types";
 import { complete, freshPlayer, markAssisted, markSeen, xpRules } from "../progression/progression";
-import { CONSENT_KEY, STORAGE_KEY, deleteStorage, enableStorage, loadPlayer, parsePlayer, savePlayer } from "../storage/player-storage";
+import { CONSENT_KEY, STORAGE_KEY, deleteStorage, enableStorage, loadPlayer, mergePlayer, parsePlayer, savePlayer } from "../storage/player-storage";
 import type { Board } from "../numerix/board";
 import {useProgression} from "../progression/use-progression";
 import {gameLevel,levelAt,total,type Event,type Ledger,type Outcome} from "../progression/balance";
@@ -42,6 +42,7 @@ export function usePlatform(): PlatformState {
 export default function GamePlatform({ children, initialDay }: { children: React.ReactNode; initialDay: string }) {
   const path = usePathname();
   const [player, setPlayer] = useState<Player>(freshPlayer);
+  const syncedPlayer=useRef<Player|null>(null);
   const [day, setDay] = useState(initialDay);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [persistent, setPersistent] = useState(false);
@@ -88,6 +89,7 @@ export default function GamePlatform({ children, initialDay }: { children: React
       if (!active) return;
       try {
         const loaded = loadPlayer(window.localStorage);
+        syncedPlayer.current=loaded.player;
         setPlayer(loaded.player); setPersistent(loaded.enabled); setStorageNotice(loaded.warning);
       } catch { setStorageNotice("Lokal lagring er utilgjengelig. Fremdriften beholdes i økten."); }
       setReady(true);
@@ -107,44 +109,45 @@ export default function GamePlatform({ children, initialDay }: { children: React
   }, []);
   useEffect(() => {
     if (!ready || !persistent) return;
-    let active=true;
     if(!navigator.locks){queueMicrotask(()=>setStorageNotice("Sikker lagring mellom faner støttes ikke i denne nettleseren."));return;}
+    const previous=syncedPlayer.current;
+    if(previous===player)return;
+    let active=true;
     void navigator.locks.request(STORAGE_KEY,()=>{
       if(!active||localStorage.getItem(CONSENT_KEY)!=="yes")return;
       const raw=localStorage.getItem(STORAGE_KEY),stored=raw===null?null:parsePlayer(raw);
-      if(raw!==null&&!stored)throw new Error("Ukjent spillprofil");
-      const results=[...new Map([...(stored?.results??[]),...player.results].map(r=>[r.id,r])).values()]
-        .sort((a,b)=>a.completedAt.localeCompare(b.completedAt));
-      const union=(a:string[],b:string[])=>[...new Set([...a,...b])];
-      const merged:Player={...player,results,assisted:union(stored?.assisted??[],player.assisted),
-        revealed:union(stored?.revealed??[],player.revealed??[]),
-        seen:union(stored?.seen??[],player.seen??[]).slice(-512),
-        active:union(stored?.active??[],player.active??[]).filter(id=>!results.some(r=>r.id===id))};
+      if(!stored)throw new Error("Ukjent spillprofil");
+      const merged=mergePlayer(stored,player,previous??stored);
       if(!savePlayer(localStorage,merged))throw new Error("Lagring mislyktes");
+      syncedPlayer.current=merged;
+      setPlayer(p=>p===player?merged:p);
     }).catch(()=>setStorageNotice("Kunne ikke lagre spillprofilen sikkert. Den beholdes i økten."));
     return ()=>{active=false;};
   }, [player, persistent, ready]);
   useEffect(()=>{
+    if(!persistent)return;
     function sync(e:StorageEvent){
       if(e.key===CONSENT_KEY&&e.newValue!=="yes"){setPersistent(false);setStorageNotice("Lokal lagring er slått av i en annen fane.");}
-      if(e.key===STORAGE_KEY&&e.newValue&&localStorage.getItem(CONSENT_KEY)==="yes"){
+      if(e.key!==STORAGE_KEY||!e.newValue)return;
+      try {
+        if(localStorage.getItem(CONSENT_KEY)!=="yes"||localStorage.getItem(STORAGE_KEY)!==e.newValue)return;
         const stored=parsePlayer(e.newValue);
-        if(stored)setPlayer(p=>{
-          const results=[...new Map([...stored.results,...p.results].map(r=>[r.id,r])).values()]
-            .sort((a,b)=>a.completedAt.localeCompare(b.completedAt));
-          return {...p,results,assisted:[...new Set([...stored.assisted,...p.assisted])],
-            revealed:[...new Set([...(stored.revealed??[]),...(p.revealed??[])])]};
-        });
-      }
+        if(!stored)return;
+        const previous=syncedPlayer.current;
+        syncedPlayer.current=stored;
+        // A storage event is not a local edit. Preserve any pending local input.
+        setPlayer(p=>!previous||p===previous?stored:mergePlayer(stored,p,previous));
+      }catch{setStorageNotice("Kunne ikke lese spillprofilen fra en annen fane.");}
     }
     window.addEventListener("storage",sync);return ()=>window.removeEventListener("storage",sync);
-  },[]);
+  },[persistent]);
 
   function enable() {
     try {
       if (!enableStorage(window.localStorage, player)) {
         setStorageNotice("Kunne ikke aktivere lagring. En tidligere kopi kan finnes. Slett lokal kopi før du prøver igjen."); return;
       }
+      syncedPlayer.current=player;
       setPersistent(true); setStorageNotice("Fremdriften lagres på denne enheten.");
     } catch { setStorageNotice("Lokal lagring er utilgjengelig."); }
   }

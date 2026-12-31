@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <rect width="1200" height="630" fill="#f5eedc"/>
 <path d="M64 110H1136 M64 520H1136" stroke="#b7ad91" stroke-width="2"/>
-<text x="64" y="86" font-family="Noto Serif" font-size="38" fill="#293c30">Polymath<tspan fill="#88432e">.</tspan></text>
+<text x="64" y="86" font-family="Noto Serif" font-size="38" fill="#293c30">Spill<tspan fill="#88432e">.</tspan></text>
 <text x="64" y="240" font-family="Noto Sans" font-weight="bold" font-size="20" letter-spacing="3" fill="#88432e">SPILL I EGET TEMPO</text>
 <text x="64" y="330" font-family="Noto Serif" font-size="64" fill="#293c30">Dagens</text>
 <text x="64" y="408" font-family="Noto Serif" font-style="italic" font-size="64" fill="#88432e">utfordringer</text>

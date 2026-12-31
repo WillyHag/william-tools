@@ -2,7 +2,7 @@ import { pageMetadata, canonical, breadcrumbs } from "../lib/seo";
 import StructuredData from "../components/structured-data";
 import ToolIntro from "../components/tool-intro";
 import WorldQuiz from "./world-quiz";
-import { gamePreviewEnabled } from "@/features/games/config/release";
+import { gameRoutesEnabled } from "@/features/games/config/release";
 
 export const metadata = pageMetadata("Verdensquiz – hvor mange land kan du?", "Test geografikunnskapene med en quiz om land i verden eller velg et kontinent. Spill med navn eller på kartet.", "/verdensquiz");
 
@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       breadcrumbs([{ name: "Verktøy", path: "/" }, { name: "Land for land", path: "/verdensquiz" }]),
     ] }} />
     <WorldQuiz key={modus === "dagens" ? "daily" : "world"} initialDaily={modus === "dagens"}
-      showArcadeLink={fra === "arkade" && gamePreviewEnabled(process.env)} />
+      showArcadeLink={fra === "arkade" && gameRoutesEnabled(process.env)} />
     <ToolIntro title="Slik spiller du Land for land">Velg hele verden eller et kontinent. Skriv landnavn på norsk eller engelsk, eller velg kartquizen og finn landet på kartet. Du kan også prøve dagens utfordring og sammenligne tellende resultater på topplisten.</ToolIntro>
   </>;
 }

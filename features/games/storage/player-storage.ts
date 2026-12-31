@@ -49,11 +49,31 @@ export function enableStorage(store: Store, player: Player): boolean {
     if (player.results.length > 10000 || player.assisted.length > 10000 || (player.active?.length ?? 0) > 10000) return false;
     const old = store.getItem(STORAGE_KEY);
     if (old !== null) return false;
-    store.setItem(STORAGE_KEY, JSON.stringify(player));
-    store.setItem(CONSENT_KEY, "yes");
+    const raw=JSON.stringify(player);
+    store.setItem(STORAGE_KEY, raw);
+    try { store.setItem(CONSENT_KEY, "yes"); }
+    catch {
+      if(store.getItem(STORAGE_KEY)===raw)store.removeItem(STORAGE_KEY);
+      return false;
+    }
     return true;
   } catch { return false; }
 }
 export function deleteStorage(store: Store): boolean {
   try { store.removeItem(CONSENT_KEY); store.removeItem(STORAGE_KEY); return true; } catch { return false; }
+}
+
+// Merge gameplay while applying only the profile fields edited in this tab.
+export function mergePlayer(stored:Player, local:Player, previous:Player):Player {
+  const results=[...new Map([...local.results,...stored.results].map(r=>[r.id,r])).values()]
+    .sort((a,b)=>a.completedAt.localeCompare(b.completedAt));
+  const union=(a:string[]=[],b:string[]=[])=>[...new Set([...a,...b])];
+  const completed=new Set(results.map(r=>r.id));
+  return {...local,results,
+    name:local.name===previous.name?stored.name:local.name,
+    avatar:local.avatar===previous.avatar?stored.avatar:local.avatar,
+    hideTimer:local.hideTimer===previous.hideTimer?stored.hideTimer:local.hideTimer,
+    assisted:union(stored.assisted,local.assisted),revealed:union(stored.revealed,local.revealed),
+    seen:union(stored.seen,local.seen).slice(-512),
+    active:union(stored.active,local.active).filter(id=>!completed.has(id))};
 }

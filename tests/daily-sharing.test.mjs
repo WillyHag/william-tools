@@ -99,3 +99,25 @@ test("delingsdata har fast innhold uten svar, navn, intern ID eller lenke",()=>{
   assert.equal(release.gamePreviewEnabled({NODE_ENV:"production",VERCEL_ENV:"production"}),false);
   assert.equal(release.gamePreviewEnabled({NODE_ENV:"development"}),true);
 });
+
+test("offentlige utfordringslenker er faste og inneholder ingen spillerdata",()=>{
+  const base="https://tools.williamhagen.no/spill";
+  for(const kind of ["numerix","land-for-land"])
+    assert.equal(share.publicChallengeUrl(kind,true),base+"/"+kind+"?modus=dagens");
+  for(const kind of ["both","level","achievement","streak","record"])
+    assert.equal(share.publicChallengeUrl(kind,true),base);
+  const card=share.shareContent({kind:"level",day:"2027-01-01",game:"numerix",value:2});
+  assert.equal(card.brand,"Spill");assert.equal(card.title,"Numerix");assert.equal(card.metric,"2");
+});
+
+test("omspill etter omlasting uten kalender overskriver ikke godkjent dag",()=>{
+  const d="2026-12-31";
+  const first=b.applyEvent(b.emptyLedger(),geo(d));
+  const disk=store.forStorage(first.ledger,false);
+  const round=geo(d,{comparison:{eligible:false}});
+  round.round.answers.push({countryId:countries[8].id,correct:true,day:d});
+  const again=b.applyEvent(disk,round);
+  assert.equal(again.xp,1);assert.equal(again.bonus,0);
+  assert.deepEqual(again.ledger.daily,["land-for-land"]);
+  assert.equal(again.daily,undefined);assert.equal(again.ledger.dailyHistory,undefined);
+});

@@ -63,6 +63,23 @@ try{
   await p.getByRole("heading",{name:"Prestasjoner",exact:true}).waitFor();
   assert.equal(await p.locator(".gp-medal-card").count(),8);
   await shot(p,"04-samling-laptop");console.log("Spill og profil");
+  // A remote edit must settle without the other tab writing stale preferences back.
+  const peer=await ctx.newPage();
+  await peer.goto(origin+"/spill/min-profil");
+  await peer.getByRole("button",{name:"Rediger profil"}).click();
+  await peer.locator("#gp-name").fill("Testspiller");
+  await p.waitForFunction(()=>JSON.parse(localStorage.getItem("game-platform:profile:v1")).name==="Testspiller");
+  await p.goto(origin+"/spill/min-profil");
+  await p.getByRole("heading",{name:"Testspiller"}).waitFor();
+  await p.evaluate(()=>{window.profileWrites=0;window.addEventListener("storage",e=>{
+    if(e.key==="game-platform:profile:v1")window.profileWrites++;
+  });});
+  await peer.locator("#gp-name").fill("Testspiller 2");
+  await p.getByRole("heading",{name:"Testspiller 2"}).waitFor();
+  await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(()=>window.profileWrites),1);
+  assert.equal(await peer.evaluate(()=>JSON.parse(localStorage.getItem("game-platform:profile:v1")).name),"Testspiller 2");
+  await peer.close();
   // Two tabs finish the same country on the same UTC day.
   const a=await ctx.newPage(),c=await ctx.newPage();
   for(const tab of [a,c]){

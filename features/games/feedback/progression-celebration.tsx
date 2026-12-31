@@ -16,7 +16,7 @@ export function ProgressionCelebration({outcome,onDismiss,previewOnly=false}:{ou
       geoCorrect:entry?.["land-for-land"]?.correct,geoTotal:entry?.["land-for-land"]?.total}:outcome.unlocked.length?
     {kind:"achievement",day:day??new Date().toISOString().slice(0,10),medal:outcome.unlocked[0]}:
     globalTo>globalFrom?{kind:"level",day:day??new Date().toISOString().slice(0,10),value:globalTo}:
-    {kind:outcome.game,day:day??new Date().toISOString().slice(0,10)};
+    {kind:"level",game:outcome.game,value:gameTo,day:day??new Date().toISOString().slice(0,10)};
   useEffect(()=>{
     if(both||sharing)return;
     const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();onDismiss();}};

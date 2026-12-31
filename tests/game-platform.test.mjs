@@ -165,3 +165,58 @@ test("tiden går også mens et feilslått brett venter på angre eller nullstill
   assert.equal(board.elapsed(b,900),800);
   assert.equal(board.elapsed(board.resetBoard(b,p),1000),900);
 });
+
+test("bare eksplisitt produksjonsvalg åpner vanlige spill, aldri demoer",()=>{
+  const prod={NODE_ENV:"production",VERCEL_ENV:"production"};
+  for(const env of [prod,{...prod,SPILL_PUBLIC_BETA:"true"},{NODE_ENV:"production",SPILL_PUBLIC_BETA:"1"}])
+    assert.equal(release.gameRoutesEnabled(env),false);
+  const beta={...prod,SPILL_PUBLIC_BETA:"1"};
+  assert.equal(release.gameRoutesEnabled(beta),true);
+  assert.equal(release.gamePreviewEnabled(beta),false);
+  for(const demo of ["ny","erfaren","",["ny","underveis"]]){
+    assert.equal(release.gameRoutesEnabled(beta,demo),false);
+    assert.equal(release.gameRoutesEnabled({...beta,VERCEL_ENV:"preview"},demo),true);
+  }
+  assert.equal(release.publicBetaEnabled({...beta,VERCEL_ENV:"preview"}),false);
+});
+
+test("kvotefeil ved samtykke etterlater ingen profildata",()=>{
+  const data=new Map([["budget-v2","syntetisk"]]);
+  const store={getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k),setItem(k,v){
+    if(k===storage.CONSENT_KEY)throw new Error("quota");
+    data.set(k,v);
+  }};
+  assert.equal(storage.enableStorage(store,progress.freshPlayer()),false);
+  assert.deepEqual([...data],[["budget-v2","syntetisk"]]);
+});
+
+test("en lokal spillhendelse skal ikke angre en annen fanes profilredigering",()=>{
+  const previous=progress.freshPlayer();
+  const stored={...previous,name:"Syntetisk",avatar:"prism",hideTimer:true};
+  const id="numerix:practice:v1:easy:1";
+  const merged=storage.mergePlayer(stored,{...previous,active:[id]},previous);
+  assert.deepEqual(merged,{...stored,active:[id]});
+  assert.equal(storage.mergePlayer(stored,{...previous,name:"Ny"},previous).name,"Ny");
+});
+
+test("avvis demoer før strømming, la vanlige mestringsruter og økonomi være i fred",()=>{
+  const {config,proxy}=require("../proxy.ts");
+  const {NextRequest}=require("next/server");
+  const {unstable_doesMiddlewareMatch:matches}=require("next/experimental/testing/server");
+  const old=process.env.VERCEL_ENV;
+  try{
+    for(const url of ["/budget","/min-okonomi","/aarsplan","/verdensquiz","/api/leaderboard"])
+      assert.equal(matches({config,url}),false);
+    for(const path of ["/spill/feiring-demo","/spill/daglig-demo","/spill/progresjon-demo",
+      "/spill/land-for-land/mestring?demo=ny","/spill/land-for-land/oving?demo="]){
+      assert.equal(matches({config,url:path}),true);
+      const request=new NextRequest("https://tools.williamhagen.no"+path);
+      process.env.VERCEL_ENV="production";
+      assert.equal(proxy(request).status,404);
+      process.env.VERCEL_ENV="preview";
+      assert.equal(proxy(request).status,200);
+    }
+    process.env.VERCEL_ENV="production";
+    assert.equal(proxy(new NextRequest("https://tools.williamhagen.no/spill/land-for-land/oving?skill=name")).status,200);
+  }finally{if(old===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=old;}
+});

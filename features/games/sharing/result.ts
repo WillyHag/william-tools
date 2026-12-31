@@ -31,7 +31,7 @@ export function shareContent(d:ShareData) {
     const m=medals.find(m=>m.id===d.medal);
     out={...out,kicker:"Prestasjon",title:"Nytt merke",metric:m?.name??"Prestasjon",unit:"Nordisk emalje",detail:"Opplåst",tag:"Prestasjon",medal:m?.id};
   }
-  if(d.kind==="level")out={...out,kicker:"Nytt spillernivå",title:"Globalt nivå",metric:String(number(d.value,99999)),unit:"Nivå",detail:"Ny milepæl i spillhistorikken",tag:"Nivåøkning"};
+  if(d.kind==="level")out={...out,kicker:d.game?"Nytt spillnivå":"Nytt spillernivå",title:d.game?game:"Globalt nivå",metric:String(number(d.value,99999)),unit:"Nivå",detail:"Ny milepæl i spillhistorikken",tag:"Nivåøkning"};
   if(assisted&&["numerix","land-for-land","both","record"].includes(d.kind))out={...out,kicker:"Dagens utfordring",tag:"Med hint"};
   return {...out,date:shareDate(d.day),brand:brand.name};
 }
@@ -39,5 +39,9 @@ export function shareText(d:ShareData) {
   const c=shareContent(d);
   return [c.brand,c.title,c.metric+" · "+c.unit,c.detail,c.tag,c.date].filter(Boolean).join(" · ");
 }
-// Public destinations stay unavailable while the platform is preview-only.
-export function publicChallengeUrl(kind:ShareKind):string|null { void kind; return null; }
+export function publicChallengeUrl(kind:ShareKind,publicBeta=false):string|null {
+  if(!publicBeta)return null;
+  return kind==="numerix"||kind==="land-for-land"
+    ? brand.publicBaseUrl+"/"+kind+"?modus=dagens"
+    : brand.publicBaseUrl;
+}

@@ -1,6 +1,7 @@
 "use client";
+import {PublicBeta} from "../config/public-beta";
 import Link from "next/link";
-import {useState} from "react";
+import {useContext,useState} from "react";
 import WorldQuiz from "../../../app/verdensquiz/world-quiz";
 import { usePlatform } from "../components/platform";
 import { GeographySettingsLink } from "./settings";
@@ -11,6 +12,7 @@ import {ShareResult} from "../sharing/share-dialog";
 import {gameLevel,geoFromRound,type Outcome} from "../progression/balance";
 
 export default function GeographyGame({daily}:{daily:boolean}) {
+  const publicBeta=useContext(PublicBeta);
   const {theme,progression,award,setDailyAttempt,day}=usePlatform();
   const {record,rounds}=useGeographyHistory();
   const mastery=useGeographyMastery();
@@ -23,7 +25,7 @@ export default function GeographyGame({daily}:{daily:boolean}) {
       <Link href="/spill/min-profil#land-for-land-statistikk" prefetch={false}>Min statistikk</Link>
       <Link href="/spill/land-for-land/mestring" prefetch={false}>Mestringskart</Link>
       <Link href="/spill/land-for-land/oving" prefetch={false}>Øv på det du ikke kan</Link>
-      <Link href="/spill/land-for-land/mestring?demo=ny" prefetch={false}>Eksempelprofiler</Link>
+      {!publicBeta&&<Link href="/spill/land-for-land/mestring?demo=ny" prefetch={false}>Eksempelprofiler</Link>}
       <GeographySettingsLink/>
     </nav>
     <div className="gp-game-level"><span>Land for land · nivå {level.level}</span>

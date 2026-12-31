@@ -69,7 +69,7 @@ export function DailyCalendar({ledger,day,compact=false}:{ledger:Ledger;day:stri
         <li key={g}><div><strong>{names[g]}</strong><p>{r.assisted?"Med hint":r.qualified?"Kvalifisert":"Fullført"}{r.durationMs>0?" · "+clockText(r.durationMs):""}
           {r.correct!==undefined?" · "+r.correct+"/"+r.total+" riktige":""}{!(r as DisplayResult).summaryMissing?" · "+r.xp+" XP":""}</p>
           {r.medals.length>0&&<p>Ny prestasjon registrert</p>}{r.level&&<p>Nivå {r.level}</p>}</div>
-          <ShareResult data={{kind:g,day:selected,...r}}/></li>)}</ul>:<p>Ingen lagrede dagsresultater for denne dagen.</p>}
+          {!(r as DisplayResult).summaryMissing&&<ShareResult data={{kind:g,day:selected,...r}}/>}</li>)}</ul>:<p>Ingen lagrede dagsresultater for denne dagen.</p>}
     </div>}
     <p className="gp-note"><span className="gp-legend-num">●</span> Numerix · <span className="gp-legend-geo">●</span> Land for land</p>
   </section>;

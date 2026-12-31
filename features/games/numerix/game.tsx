@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { usePlatform } from "../components/platform";
+import { PublicBeta } from "../config/public-beta";
 import { difficulties, difficultyLabel, type Difficulty } from "../config/registry";
 import { eligible, formatTime, streaks } from "../progression/performance";
 import { bestTime, xpRules } from "../progression/progression";
@@ -39,6 +40,7 @@ function spatialFocus(root: HTMLElement, key: Direction) {
 }
 export default function Numerix({ daily }: { daily: boolean }) {
   const platform = usePlatform();
+  const publicBeta=useContext(PublicBeta);
   const { day, progression, difficulty, setDifficulty, indices, advance, openPractice, ready, boards, putBoard, player, assist, finish, session, begin, practiceReady, claimNavigation } = platform;
   const [pinnedDay,setPinnedDay]=useState<string|null>(()=>
     daily?Object.entries(boards).filter(([id,b])=>id.startsWith("numerix:daily:")&&b.startedAt!==null)
@@ -263,7 +265,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
           <details><summary>Tastatur og regler</summary>
             <p>Piltaster flytter fokus. Enter eller mellomrom velger. +, −, *, / velger regnetegn. Backspace angrer, R starter på nytt og Escape avbryter valget.</p>
             <p>Deling må gi et helt tall. Negative mellomresultater er tillatt. Strategitips gir full XP. Konkrete hint og løsning gir 0 XP og ingen tidsrekord.</p>
-            <p><Link href="/numerix-feiring" prefetch={false}>Se eksempler på feiringer</Link></p>
+            {!publicBeta&&<p><Link href="/numerix-feiring" prefetch={false}>Se eksempler på feiringer</Link></p>}
           </details>
         </section>
       </aside>

@@ -1,6 +1,7 @@
 "use client";
+import {PublicBeta} from "../config/public-beta";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { usePlatform } from "./platform";
 import { Mascot } from "./mascot";
 import { avatars } from "../progression/progression";
@@ -34,6 +35,7 @@ function Avatar({ id }: { id: typeof avatars[number] }) {
     <img src={"/game-platform/avatar-" + id + ".svg"} alt="" width="64" height="64" /></span>;
 }
 export function Profile() {
+  const publicBeta=useContext(PublicBeta);
   const { player, setPlayer,progression,day,persistent,dailyPersistent } = usePlatform();
   const xp = total(progression), level = levelAt(xp);
   const mastery=useGeographyMastery();
@@ -119,8 +121,8 @@ export function Profile() {
     {tab==="land-for-land"&&<><DailyGameResults game="land-for-land"/><GeographyStatistics/><GeographyMasterySummary model={mastery.model}/></>}
     {tab==="utvikling"&&<><DailyCalendar ledger={progression} day={day}/><NumerixDevelopment player={player}/></>}
     <ProfileSettings/>
-    <div className="gp-actions"><Link className="gp-text-link" href="/spill/daglig-demo" prefetch={false}>Daglig demonstrasjon →</Link><Link className="gp-text-link" href="/spill/progresjon-demo" prefetch={false}>Progresjonsdemo →</Link>
-      <Link className="gp-text-link" href="/spill/feiring-demo" prefetch={false}>Feiringsdemo →</Link></div>
+    {!publicBeta&&<div className="gp-actions"><Link className="gp-text-link" href="/spill/daglig-demo" prefetch={false}>Daglig demonstrasjon →</Link><Link className="gp-text-link" href="/spill/progresjon-demo" prefetch={false}>Progresjonsdemo →</Link>
+      <Link className="gp-text-link" href="/spill/feiring-demo" prefetch={false}>Feiringsdemo →</Link></div>}
   </section>;
 }
 

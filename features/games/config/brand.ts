@@ -1,6 +1,6 @@
 export const brand = {
-  name: "Polymath",
-  shortName: "Polymath",
+  name: "Spill",
+  shortName: "Spill",
   tagline: "Spill i eget tempo",
   logo: "/game-platform/symbol.svg",
   symbol: "/game-platform/symbol.svg",

@@ -117,7 +117,8 @@ export function applyEvent(previous:Ledger,event:Event):Outcome {
     const completed=r?Boolean(validNumeric(r)):Boolean(g&&["complete","timeout","ended"].includes(g.state));
     if(day&&validDay(day)&&day===completedDay&&completed&&(dailyQualified||assisted||g&&(xp>0||g.comparison?.eligible!==false))){
       const old=l.dailyHistory?.days[day]?.[game];
-      if(!old?.qualified){
+      const alreadyPaid=l.day===day&&l.daily.includes(game)&&!dailyQualified;
+      if(!old?.qualified&&!alreadyPaid){
         const result:DailyResult={qualified:dailyQualified,assisted,durationMs:Math.min(86400000,Math.max(0,r?.durationMs??g?.durationMs??0)),
           xp:xp+bonus,medals:[...unlocked],...(levelAt(total(l)).level>levelAt(before).level?{level:levelAt(total(l)).level}:{}),
           ...(g?{correct:g.answers.filter(a=>a.correct).length,total:g.available??30}:{})};

@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {PublicBeta} from "../config/public-beta";
+import {useContext,useEffect,useRef,useState} from "react";
 import {publicChallengeUrl,shareContent,shareText,type ShareData} from "./result";
 
 export function Modal({children,onClose,label}:{children:React.ReactNode;onClose:()=>void;label:string}) {
@@ -20,6 +21,7 @@ async function copyText(text:string) {
   if(!ok)throw new Error("Kopiering er utilgjengelig.");
 }
 export function SharePanel({data,onClose,previewOnly=false}:{data:ShareData;onClose:()=>void;previewOnly?:boolean}) {
+  const challenge=publicChallengeUrl(data.kind,useContext(PublicBeta)&&!previewOnly);
   const [format,setFormat]=useState<"square"|"story">("square");
   const [file,setFile]=useState<{blob:Blob;url:string}|null>(null),[message,setMessage]=useState("");
   const [native,setNative]=useState(false);
@@ -53,9 +55,9 @@ export function SharePanel({data,onClose,previewOnly=false}:{data:ShareData;onCl
       {native&&<button className="gp-button" onClick={()=>void share()}>Del bilde</button>}
       {file&&<a className="gp-secondary" href={file.url} download="dagens-resultat.png">Lagre bilde</a>}
       <button className="gp-secondary" onClick={()=>void copyText(shareText(data)).then(()=>setMessage("Resultatet er kopiert.")).catch(()=>setMessage("Kopiering er utilgjengelig."))}>Kopier resultat</button>
-      {publicChallengeUrl(data.kind)&&<button className="gp-secondary" onClick={()=>void copyText(publicChallengeUrl(data.kind)!).then(()=>setMessage("Lenken er kopiert.")).catch(()=>setMessage("Kopiering er utilgjengelig."))}>Kopier utfordringslenke</button>}
+      {challenge&&<button className="gp-secondary" onClick={()=>void copyText(challenge).then(()=>setMessage("Lenken er kopiert.")).catch(()=>setMessage("Kopiering er utilgjengelig."))}>Kopier utfordringslenke</button>}
     </div>
-    <p className="gp-note">Bildet lages på enheten. Utfordringslenker er tilgjengelige når spillflaten er offentlig.</p>
+    <p className="gp-note">Bildet lages på enheten.{!challenge&&" Utfordringslenker er tilgjengelige når spillflaten er offentlig."}</p>
     {message&&<p role="status" className="gp-note">{message}</p>}
   </div>;
 }
