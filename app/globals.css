@@ -354,3 +354,20 @@ input[type="number"] {
 @media(max-width:370px) {
   .catalogue-guide { margin-left: 54px; }
 }
+
+.games-catalogue { margin-top: var(--space); }
+.games-catalogue-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ink);
+}
+.catalogue-entry > a:first-child > .catalogue-game-art {
+  width: 100%;
+  max-width: 88px;
+  height: auto;
+  justify-self: center;
+}
