@@ -482,6 +482,7 @@
 .geo-mastery .gp-heading p:not(.gp-eyebrow), .geo-practice .gp-heading p:not(.gp-eyebrow) { font-size:16px }
 .geo-mastery-grid > div > div:has(> svg[role=img]) { margin:0 }
 .geo-mastery .map-toolbar, .geo-practice .map-toolbar { padding:4px 8px; justify-content:flex-end }
+.game-platform[data-theme="dark"] :is(.geo-mastery, .geo-practice) .map-toolbar { background:var(--surface) }
 .geo-mastery .map-toolbar > span, .geo-practice .map-toolbar > span,
 .geo-mastery .map-toolbar > div > span, .geo-practice .map-toolbar > div > span { display:none }
 @media(max-width:600px) {

@@ -22,6 +22,32 @@ const shot=async(page,name)=>{
 };
 const base=origin+"/spill/land-for-land";
 try{
+ // Zoom first so that reset and zoom out are active, not dimmed disabled controls.
+ for(const route of ["mestring","oving"]){
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
+  const page=await context.newPage();
+  await page.goto(base+"/"+route);
+  await page.getByRole("button",{name:"Bytt til mørk modus"}).tap();
+  await page.locator('.game-platform[data-theme="dark"]').waitFor();
+  if(route==="oving")await page.getByRole("button",{name:/Start øvingsøkt/}).tap();
+  await page.getByRole("button",{name:"Zoom inn på kartet"}).tap();
+  await page.locator(".map-toolbar button:enabled").nth(2).waitFor();
+  const ratios=await page.locator(".map-toolbar button:enabled").evaluateAll(buttons=>{
+   function luminance(color){
+    const [r,g,b]=color.match(/\d+/g).map(n=>Number(n)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+    return .2126*r+.7152*g+.0722*b;
+   }
+   return buttons.map(button=>{
+    let panel=button;
+    while(getComputedStyle(panel).backgroundColor==="rgba(0, 0, 0, 0)")panel=panel.parentElement;
+    const a=luminance(getComputedStyle(button).color),b=luminance(getComputedStyle(panel).backgroundColor);
+    return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+   });
+  });
+  assert.equal(ratios.length,3);
+  assert.ok(ratios.every(r=>r>=4.5),route+" kontrast i mørk modus "+ratios.join(", "));
+  await context.close();
+ }
  for(const viewport of [{width:320,height:740},{width:390,height:844},{width:1280,height:800},{width:1440,height:900}]){
   for(const theme of ["light","dark"]){
    const context=await browser.newContext({viewport,hasTouch:viewport.width<500,isMobile:viewport.width<500,reducedMotion:"reduce"});
