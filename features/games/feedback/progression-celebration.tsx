@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import Link from "next/link";
 import {gameLevel,levelAt,medals,type Outcome} from "../progression/balance";
 import {streakAt} from "../progression/daily-history";
@@ -17,8 +17,12 @@ export function ProgressionCelebration({outcome,onDismiss,previewOnly=false}:{ou
     {kind:"achievement",day:day??new Date().toISOString().slice(0,10),medal:outcome.unlocked[0]}:
     globalTo>globalFrom?{kind:"level",day:day??new Date().toISOString().slice(0,10),value:globalTo}:
     {kind:outcome.game,day:day??new Date().toISOString().slice(0,10)};
-  return <Modal label={both?"Dagens utfordringer fullført":"Ny belønning"} onClose={onDismiss}>
-    {sharing?<SharePanel data={data} previewOnly={previewOnly} onClose={()=>setSharing(false)}/>:<div className="gp-award-dialog">
+  useEffect(()=>{
+    if(both||sharing)return;
+    const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();onDismiss();}};
+    window.addEventListener("keydown",key);return ()=>window.removeEventListener("keydown",key);
+  },[both,sharing,onDismiss]);
+  const content=<div className="gp-award-dialog">
       <p className="gp-eyebrow">{both?"Dagens segl":"Din fremdrift"}</p>
       <h2>{both?"En god dag i spill":outcome.unlocked.length?"Ny prestasjon":globalTo>globalFrom?"Nytt spillernivå":"Nytt spillnivå"}</h2>
       {both&&<><p className="gp-award-seal" aria-hidden="true">2 / 2</p>
@@ -40,6 +44,15 @@ export function ProgressionCelebration({outcome,onDismiss,previewOnly=false}:{ou
         <button className="gp-secondary" onClick={()=>setSharing(true)}>Del resultat</button>
         {both&&<Link className="gp-text-link" href="/spill/arkade" onClick={onDismiss}>Til Arkade →</Link>}
       </div>
-    </div>}
+    </div>;
+  const share=<SharePanel data={data} previewOnly={previewOnly} onClose={()=>setSharing(false)}/>;
+  if(both)return <Modal label="Dagens utfordringer fullført" onClose={onDismiss}>
+    {sharing?share:<div className="gp-progression-celebration">{content}</div>}
   </Modal>;
+  return <>
+    <aside className="gp-progression-celebration" aria-label="Ny belønning">
+      <div className="gp-celebration-card" role="status">{content}</div>
+    </aside>
+    {sharing&&<Modal label="Del resultat" onClose={()=>setSharing(false)}>{share}</Modal>}
+  </>;
 }

@@ -560,7 +560,8 @@
 .gp-medal-art { flex:0 0 auto; display:inline-flex }
 .gp-medal-art img { display:block; object-fit:contain }
 .gp-medal-art.locked { filter:grayscale(1); opacity:.52 }
-.gp-progression-celebration { position:fixed; z-index:40; inset:auto 18px 18px auto; max-width:min(400px,calc(100vw - 36px)); pointer-events:none }
+
+.gp-progression-celebration:has(> .gp-celebration-card) { position:fixed; z-index:40; inset:auto 18px 18px auto; max-width:min(400px,calc(100vw - 36px)); pointer-events:none }
 .gp-celebration-card { pointer-events:auto; padding:20px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); box-shadow:0 12px 40px #0003; display:grid; gap:8px }
 .gp-celebration-card h2,.gp-celebration-card p { margin:0 }
 .gp-celebration-medals { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; max-height:42vh; overflow:auto }
@@ -570,8 +571,9 @@
 .gp-celebration-card button { justify-self:start }
 .gp-demo-controls { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 }
 @media(max-width:760px) {
+  .gp-progression-celebration:has(> .gp-celebration-card) { inset:auto 10px 10px 10px; max-width:none }
   .gp-medal-grid { grid-template-columns:1fr }
-  .gp-progression-celebration { inset:auto 10px 10px 10px; max-width:none }
+
   .gp-celebration-card { padding:12px }
   .gp-celebration-card button { justify-self:end }
 }

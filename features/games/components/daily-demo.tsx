@@ -47,7 +47,7 @@ export function DailyDemo({initialScenario}:{initialScenario?:string}) {
   const [scenario,setScenario]=useState<Scenario>(scenarios.find(([id])=>id===initialScenario)?.[0]??"first");
   const [day,setDay]=useState("2026-12-31"),[theme,setTheme]=useState<"light"|"dark">("light");
   const [celebration,setCelebration]=useState(false),[hydrated,setHydrated]=useState(false);
-  useEffect(()=>{const frame=requestAnimationFrame(()=>setHydrated(true));return ()=>cancelAnimationFrame(frame);},[]);
+  useEffect(()=>{let active=true;queueMicrotask(()=>{if(active)setHydrated(true);});return ()=>{active=false;};},[]);
   const l=fixture(scenario,day),xp=total(l),level=levelAt(xp).level;
   const entry=l.dailyHistory?.days[day]??{},count=Number(Boolean(entry.numerix))+Number(Boolean(entry["land-for-land"]));
   const outcome:Outcome={ledger:fixture(scenario==="level"?"level":scenario==="achievement"?"achievement":"both",day),game:"numerix",xp:10,bonus:5,unlocked:scenario==="achievement"?["both"]:[],

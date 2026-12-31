@@ -8,7 +8,7 @@ const origin=process.env.TEST_ORIGIN||"http://127.0.0.1:3180";
 if(!["127.0.0.1","localhost"].includes(new URL(origin).hostname))throw Error("Kun lokal testing.");
 const output=process.env.CAPTURE_DIR;
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"polymath-daily-"));
-const proc=spawn(process.env.CHROMIUM_PATH||"/usr/bin/chromium",["--headless","--no-sandbox","--disable-dev-shm-usage",
+const proc=spawn(process.env.CHROMIUM_PATH||process.env.CHROME_PATH||"/usr/bin/chromium",["--headless","--no-sandbox","--disable-dev-shm-usage",
   "--remote-debugging-port=0","--user-data-dir="+dir,"about:blank"],{stdio:"ignore"});
 const sleep=n=>new Promise(r=>setTimeout(r,n));
 function solve(values,target){
@@ -145,19 +145,18 @@ function solve(values,target){
   assert.deepEqual(after,before);
   second.close();await cmd("Target.closeTarget",{targetId:secondTarget.id});await cmd("Page.bringToFront");
   }
+  await cmd("Page.bringToFront");
   await open("/spill/daglig-demo?scenario=seven");await wait("!!document.querySelector('[data-demo-ready=true]')");
   await ev("document.querySelector('.gp-streak-stats')?.scrollIntoView({block:'start',behavior:'instant'});true");await shotAt("09-sju-dager",".gp-streak-stats");
   await byText("button","Vis fullføringsfeiring");await wait("!!document.querySelector('dialog[open]')");
   await byText("dialog[open] button","Del resultat");await wait("!!document.querySelector('.gp-share-preview img')");
   await shot("10-delingskort");
   async function savePng(name){
-    if(!output)return;
     const encoded=await ev("(async()=>{const b=await (await fetch(document.querySelector('.gp-share-preview img').src)).blob();return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)})})()");
-    fs.mkdirSync(path.join(output,"examples"),{recursive:true});
     const bytes=Buffer.from(encoded,"base64");assert.equal(bytes.toString("hex",0,8),"89504e470d0a1a0a");
     assert.equal(bytes.readUInt32BE(16),1080);
     assert.equal(bytes.readUInt32BE(20),name.endsWith("hoyde")?1920:1080);
-    fs.writeFileSync(path.join(output,"examples",name+".png"),bytes);
+    if(output){fs.mkdirSync(path.join(output,"examples"),{recursive:true});fs.writeFileSync(path.join(output,"examples",name+".png"),bytes);}
   }
   await savePng("begge-spill");
   await ev("document.querySelector('.gp-share-format select').value='story';document.querySelector('.gp-share-format select').dispatchEvent(new Event('change',{bubbles:true}));true");

@@ -42,9 +42,18 @@ Begge versjoner ble bygget med samme lokale Next.js-oppsett. Tabellen viser diff
 
 | Rute | JavaScript | CSS |
 | --- | ---: | ---: |
-| I dag | +6 148 B | +766 B |
-| Numerix | +5 122 B | +766 B |
-| Land for land | +5 016 B | +766 B |
-| Min profil | +7 370 B | +766 B |
+| I dag | +6 921 B | +774 B |
+| Numerix | +5 895 B | +774 B |
+| Land for land | +5 788 B | +774 B |
+| Min profil | +8 143 B | +774 B |
 
 Et syntetisk eksempel med 400 dager og to resultater per dag øker ukomprimert JSON-progresjon fra 209 til 86 315 byte. Kortillustrasjonen og fontene lastes ved deling. Sammenligningen kan gjentas med `node tests/daily-sharing-costs.cjs <grunnlagsmappe> <arbeidsmappe>` etter lokale bygg av begge versjoner.
+
+
+## Verifisering
+
+TypeScript, ESLint, produksjonsbygg og de fokuserte enhetstestene er kjørt lokalt. Chromium dekker begge ekte spillinnganger, oppdatering av profil og kalender, to faner, gjenåpning, fem skjermbredder, lyst og mørkt tema, samt eksport av begge PNG-formatene. De eksisterende profil-, progresjons- og geografitestene er også kjørt lokalt. Topplistekall i de aktuelle nettlesertestene er simulert.
+
+Lokale skjermer i [screenshots](screenshots/) omfatter ny og tilbakevendende spiller, delvis og fullført dag, kalender, rekke, feiring, mobil og mørk modus. [Eksempelbilder](examples/) er laget med fiktive resultater.
+
+Løsningen er klar for uavhengig beta-QA. Safari/WebKit, fysisk mobil, skjermlesere og faktisk systemdeling til en ekstern app gjenstår. Offentlig aktivering er ikke gjennomført.
