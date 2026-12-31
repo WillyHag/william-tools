@@ -25,7 +25,9 @@ try {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+" "+theme+" overflow");
   if(width===390||width===1440) await page.screenshot({path:`${screenshots}/entry-${theme}-${width}.png`,fullPage:true});
   if(width===1440&&theme==="light") {
+   await page.getByRole("link",{name:"Innstillinger for Land for land"}).click();
    await page.getByRole("button",{name:"Lagre nye geografirunder"}).click();
+   await page.getByRole("link",{name:"Spill Land for land"}).click();
    await page.getByRole("button",{name:/Start quizzen/}).click();
    const input=page.getByRole("searchbox");
    const count=async()=>Number(await page.locator(".hud strong").first().innerText());
@@ -58,7 +60,9 @@ try {
    await page.getByRole("searchbox").waitFor();
    await page.getByRole("button",{name:"Avslutt runden"}).click();
    await page.getByRole("link",{name:"← Arkade"}).click();
-   await page.getByRole("link",{name:/Dagens utfordring/}).last().click();
+   await page.waitForURL("**/spill/arkade");
+   await page.locator('a[href="/spill/land-for-land?modus=dagens"]').click();
+   await page.waitForURL("**/spill/land-for-land?modus=dagens");
    await page.getByRole("button",{name:/Start quizzen/}).waitFor();
    assert.ok((await page.locator(".challenge").innerText()).includes("Dagens utfordring"));
    assert.equal(posts.length,0,"No leaderboard submission or daily start was made");
@@ -100,7 +104,7 @@ try {
  });
  const privatePage=await privateContext.newPage();
  await privatePage.goto(origin+"/spill/land-for-land");
- await privatePage.getByRole("button",{name:"Lagre nye geografirunder"}).waitFor();
+ await privatePage.getByRole("link",{name:"Innstillinger for Land for land"}).waitFor();
  await privatePage.getByRole("button",{name:/Start quizzen/}).click();
  await privatePage.getByRole("searchbox").pressSequentially("Norge");
  await privatePage.getByRole("button",{name:"Avslutt runden"}).click();
@@ -120,7 +124,7 @@ try {
  assert.equal(await privatePage.evaluate(()=>localStorage.getItem("polymath-geography-history-v1")),null);
  await privatePage.getByRole("button",{name:"Lagre nye geografirunder"}).click();
  const second=await privateContext.newPage();
- await second.goto(origin+"/spill/land-for-land");
+ await second.goto(origin+"/spill/min-profil#innstillinger");
  await second.getByRole("button",{name:"Slå av og slett detaljert historikk"}).waitFor();
  privatePage.once("dialog",d=>d.accept());
  await privatePage.getByRole("button",{name:"Slå av og slett detaljert historikk"}).click();
