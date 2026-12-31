@@ -1,3 +1,4 @@
+import {addDaily,type DailyHistory,type DailyResult} from "./daily-history";
 import type { GameId } from "../config/registry";
 import type { GameResult } from "../types";
 import { validRound, type GeoRound } from "../geography/history";
@@ -32,13 +33,14 @@ export type Ledger={
   numeric:Record<string,number>; numericDaily:Record<string,string>; day:string; countries:string[]; scopeBonus:number; daily:GameId[];
   days:string[]; geoRecordsSeen:string[]; unlocked:Partial<Record<MedalId,string>>;
   records:Record<string,{count:number;best:number}>;
+  dailyHistory?:DailyHistory;
 };
 export type NumericEvent=Omit<GameResult,"xp">;
 export type GeoInput={id:string;day:string;skill:Skill;scope:string;daily:boolean;
-  state:"complete"|"timeout"|"ended"|"abandoned"; dailyDay?:string; comparison?:{mode:"text"|"map";durationMs:number;eligible:boolean}; answers:{countryId:string;correct:boolean;day:string}[]};
+  state:"complete"|"timeout"|"ended"|"abandoned"; dailyDay?:string; durationMs?:number; available?:number; assisted?:boolean; comparison?:{mode:"text"|"map";durationMs:number;eligible:boolean}; answers:{countryId:string;correct:boolean;day:string}[]};
 export type Event={type:"numerix";result:NumericEvent}|{type:"geo";round:GeoInput};
 export type Outcome={ledger:Ledger;xp:number;game:GameId;bonus:number;unlocked:MedalId[];
-  before:number;after:number;gameBefore:number;gameAfter:number};
+  before:number;after:number;gameBefore:number;gameAfter:number; daily?:{day:string;result:DailyResult}};
 export const emptyLedger=():Ledger=>({version:2,rules:rulesVersion,xp:{numerix:0,"land-for-land":0},
   numeric:{},numericDaily:{},day:"",countries:[],scopeBonus:0,daily:[],days:[],geoRecordsSeen:[],unlocked:{},records:{}});
 export const total=(l:Ledger)=>l.xp.numerix+l.xp["land-for-land"];
@@ -106,8 +108,29 @@ function validNumeric(r:NumericEvent){
 export function applyEvent(previous:Ledger,event:Event):Outcome {
   const game:GameId=event.type==="numerix"?"numerix":"land-for-land";
   const l=structuredClone(previous),before=total(l),gb=l.xp[game],unlocked:MedalId[]=[];
-  let xp=0,bonus=0;
-  const finish=():Outcome=>({ledger:l,xp,bonus,game,unlocked,before,after:total(l),gameBefore:gb,gameAfter:l.xp[game]});
+  let xp=0,bonus=0,dailyQualified=false,daily:Outcome["daily"];
+  const finish=():Outcome=>{
+    const r=event.type==="numerix"?event.result:null,g=event.type==="geo"?event.round:null;
+    const day=r?.mode==="daily"?r.id.split(":").at(-1):g?.daily?g.dailyDay:undefined;
+    const completedDay=r?dayOf(r.completedAt):g?.day;
+    const assisted=Boolean(r&&(r.usedHint||r.solutionRevealed)||g?.assisted);
+    const completed=r?Boolean(validNumeric(r)):Boolean(g&&["complete","timeout","ended"].includes(g.state));
+    if(day&&validDay(day)&&day===completedDay&&completed&&(dailyQualified||assisted||g&&(xp>0||g.comparison?.eligible!==false))){
+      const old=l.dailyHistory?.days[day]?.[game];
+      if(!old?.qualified){
+        const result:DailyResult={qualified:dailyQualified,assisted,durationMs:Math.min(86400000,Math.max(0,r?.durationMs??g?.durationMs??0)),
+          xp:xp+bonus,medals:[...unlocked],...(levelAt(total(l)).level>levelAt(before).level?{level:levelAt(total(l)).level}:{}),
+          ...(g?{correct:g.answers.filter(a=>a.correct).length,total:g.available??30}:{})};
+        if(r&&!assisted&&dailyQualified&&r.recordEligible!==false){
+          const prior=previous.records[numericKey(r)];
+          if(prior&&r.durationMs<prior.best)result.record=true;
+        }
+        l.dailyHistory=addDaily(l.dailyHistory,day,game,result);
+        daily={day,result};
+      }
+    }
+    return {ledger:l,xp,bonus,game,unlocked,before,after:total(l),gameBefore:gb,gameAfter:l.xp[game],daily};
+  };
   if(event.type==="numerix"){
     const r=event.result,day=dayOf(r.completedAt);
     if(!validDay(day)||!validNumeric(r)||
@@ -115,7 +138,7 @@ export function applyEvent(previous:Ledger,event:Event):Outcome {
     // An old tab cannot roll back the daily deduplication window.
     if(!currentDay(l,day))return finish();
     markNumeric(l,r.id,numXp[r.difficulty]);xp=numXp[r.difficulty];
-    if(r.mode==="daily"&&day===r.id.split(":").at(-1)&&!l.daily.includes(game)){bonus=5;l.daily.push(game);}
+    if(r.mode==="daily"&&day===r.id.split(":").at(-1)&&!l.daily.includes(game)){bonus=5;dailyQualified=true;l.daily.push(game);}
     if(r.difficulty==="expert")unlock(l,"genius",day,unlocked);
     if(numericCount(l)>=100)unlock(l,"number",day,unlocked);
     if(r.recordEligible!==false&&Number.isFinite(r.durationMs)&&r.durationMs>0){
@@ -159,7 +182,7 @@ export function applyEvent(previous:Ledger,event:Event):Outcome {
       l.geoRecordsSeen.push(r.id);
       compareTime(l,["geo",r.scope,r.comparison.mode,"v1"].join(":"),r.comparison.durationMs,day,unlocked);
     }
-    if(r.daily&&r.dailyDay===day&&finished&&correctToday>=8&&!l.daily.includes(game)){bonus+=5;l.daily.push(game);}
+    if(r.daily&&r.dailyDay===day&&finished&&correctToday>=8&&r.comparison?.eligible!==false&&!r.assisted&&!l.daily.includes(game)){bonus+=5;dailyQualified=true;l.daily.push(game);}
   }
   l.xp[game]+=xp+bonus;
   if(xp+bonus>0)activity(l,event.type==="numerix"?dayOf(event.result.completedAt):event.round.day,unlocked);
@@ -194,7 +217,7 @@ export function geoFromRound(r:GeoRound):GeoInput {
     seen.add(o.countryId);answers.push({countryId:o.countryId,correct:o.kind!=="incorrect",day:o.utcDate});
   }
   return {id:r.id,day:dayOf(r.completedAt),skill:r.mode==="map"?"locate":"recall",scope:r.scope,
-    daily:r.scope==="Daily",dailyDay:dayOf(r.startedAt),state:r.state,
+    daily:r.scope==="Daily",dailyDay:dayOf(r.startedAt),state:r.state,durationMs:r.durationMs,available:r.available,assisted:r.assistance!=="none",
     comparison:{mode:r.mode,durationMs:r.durationMs,eligible:r.recordEligible&&r.assistance==="none"},answers:r.assistance==="none"?answers:[]};
 }
 export function medalProgress(l:Ledger,id:MedalId):{value:number;target:number}{

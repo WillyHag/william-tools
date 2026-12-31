@@ -598,3 +598,61 @@
 .gp-profile-tabs a { padding:10px 2px; color:var(--muted); text-decoration:none; border-bottom:2px solid transparent }
 .gp-profile-tabs a[aria-current=page] { color:var(--ink); border-color:var(--accent); font-weight:650 }
 @media(max-width:480px) { .gp-profile-tabs { gap:4px 12px } .gp-profile-tabs a { font-size:14px } }
+
+/* Daily challenges, calendar and local sharing */
+.game-platform .gp-today .gp-editorial-intro { grid-template-columns:minmax(0,1fr) clamp(90px,13vw,170px); padding-bottom:12px }
+.game-platform .gp-today .gp-editorial-intro h1 { font-size:clamp(35px,4.6vw,62px) }
+.game-platform .gp-today .gp-editorial-intro p:not(.gp-eyebrow) { font-size:16px }
+.gp-today-bar,.gp-calendar-heading,.gp-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.gp-today-bar { padding:3px 0 }
+.gp-today-streak { color:var(--muted); font-size:14px }
+.gp-today-streak strong { color:var(--ink) }
+.gp-today .gp-art { aspect-ratio: 3.5 / 1 }
+.gp-today .gp-card-body h2 { font-size:clamp(27px,3vw,38px) }
+.gp-today .gp-below-grid { align-items:start }
+.gp-today-next { display:grid; gap:12px }
+.gp-calendar { min-width:0; display:grid; gap:10px; padding:16px 0; border-top:1px solid var(--line) }
+.gp-calendar-heading h2 { font-size:clamp(25px,3vw,36px) }
+.gp-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px }
+.gp-weekday { text-align:center; font-size:12px; color:var(--muted) }
+.gp-weekday abbr { text-decoration:none }
+.gp-calendar-day { min-width:0; min-height:44px; display:grid; justify-items:center; align-content:center; gap:3px; padding:3px 0; background:transparent; border:1px solid var(--line); border-radius:var(--radius); font-size:14px }
+.gp-calendar-day:hover,.gp-calendar-day[aria-pressed=true] { background:var(--surface2); border-color:var(--accent) }
+.gp-calendar-day[aria-current=date] span { text-decoration:underline; text-decoration-color:var(--rust); text-underline-offset:3px; font-weight:700 }
+.gp-calendar-day.outside { color:var(--muted); border-color:transparent }
+.gp-calendar-day i { display:flex; gap:3px }
+.gp-calendar-day i b { display:block; width:7px; height:7px; border:1px solid var(--line); border-radius:50% }
+.gp-calendar-day i b.on,.gp-legend-num { background:var(--accent); color:var(--accent) }
+.gp-calendar-day i b.on.geo,.gp-legend-geo { background:var(--rust); color:var(--rust) }
+.gp-calendar.compact .gp-calendar-day { min-height:39px }
+.gp-calendar-details { padding:10px 0; border-top:1px solid var(--line) }
+.gp-streak-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.gp-streak-stats > div { border-left:2px solid var(--line); padding:4px 9px; display:grid; gap:2px }
+.gp-streak-stats strong { font-family:var(--serif); font-size:32px; line-height:1 }
+.gp-streak-stats span { color:var(--muted); font-size:12px }
+.gp-dialog { position:fixed; inset:0; margin:auto; max-width:min(520px,calc(100vw - 24px)); width:100%; max-height:calc(100dvh - 24px); overflow:auto; padding:clamp(16px,4vw,28px); background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 18px 60px #0004 }
+.gp-dialog::backdrop { background:#18221bb3 }
+.gp-award-dialog,.gp-share-panel { display:grid; gap:13px; min-width:0 }
+.gp-award-dialog h2,.gp-share-panel h2 { font-size:clamp(28px,5vw,40px) }
+.gp-award-seal { width:96px; height:96px; border:2px solid var(--rust); outline:1px solid var(--line); outline-offset:4px; border-radius:50%; display:grid; place-items:center; color:var(--rust); font-family:var(--serif); font-size:32px; animation:gp-seal-enter .5s ease-out both }
+@keyframes gp-seal-enter { from { opacity:0; transform:scale(.86) } to { opacity:1; transform:scale(1) } }
+.gp-share-preview { display:grid; place-items:center; background:var(--surface2); padding:8px; min-height:120px }
+.gp-share-preview img { display:block; max-width:100%; max-height:46vh; width:auto; height:auto }
+.gp-share-format { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.gp-share-format select,.gp-demo-controls select { border:1px solid var(--line); background:var(--surface); padding:7px; min-height:40px }
+.gp-demo-controls { display:grid; gap:8px }
+.gp-demo-controls label { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+@media(max-width:640px) {
+  .game-platform .gp-today .gp-editorial-intro { grid-template-columns:minmax(0,1fr) 80px }
+  .game-platform .gp-today .gp-editorial-intro > div { display:block; grid-column:auto }
+  .game-platform .gp-today .gp-editorial-intro h1 { margin:5px 0; font-size:clamp(30px,8vw,42px) }
+  .game-platform .gp-today .gp-editorial-intro p:not(.gp-eyebrow) { font-size:14px }
+  .gp-today .gp-art { aspect-ratio:4 / 1 }
+  .gp-calendar-grid { gap:2px }
+  .gp-calendar-day { font-size:12px }
+  .gp-streak-stats strong { font-size:26px }
+}
+@media(prefers-reduced-motion:reduce) { .gp-award-seal { animation:none } }
+.gp-today .gp-below-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(20px,3vw,40px) }
+.gp-today-next { padding:16px 0; border-top:1px solid var(--line) }
+@media(max-width:640px) { .gp-today .gp-below-grid { grid-template-columns:minmax(0,1fr); gap:8px } }

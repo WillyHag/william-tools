@@ -7,7 +7,7 @@ import {useGeographyHistory} from "../geography/history-context";
 import {useGeographyMastery} from "../geography/mastery-context";
 
 export function ProfileSettings(){
-  const {persistent,enable,disable,reset,storageNotice}=usePlatform();
+  const {persistent,dailyPersistent,setDailyStorage,enable,disable,reset,storageNotice}=usePlatform();
   const legacy=useStoredValue(HISTORY_SETTING)==="yes";
   const history=useGeographyHistory(),mastery=useGeographyMastery();
   const [open,setOpen]=useState(false),[importHistory,setImportHistory]=useState(false),[notice,setNotice]=useState("");
@@ -25,6 +25,11 @@ export function ProfileSettings(){
         <p>Valgfri lagring av fremdrift på denne enheten. Uten lagring beholdes den i økten.</p></div>
         <button type="button" role="switch" aria-checked={persistent} aria-label={persistent?"Slå av og slett lokal kopi":"Lagre fremdrift på denne enheten"} className="gp-switch"
           onClick={()=>persistent?disable():enable()}/></div>
+      <div className="gp-setting-row"><div><strong>Dagsrekke og aktivitetskalender</strong>
+        <p>Valgfritt tillegg til spillprofilen. Lagrer dagsresultater og rekke lokalt, med inntil 400 dager med detaljer. Uten dette valget beholdes kalenderen bare i økten.</p></div>
+        <button type="button" role="switch" aria-checked={dailyPersistent} disabled={!persistent}
+          aria-label={dailyPersistent?"Slå av og slett lagret dagskalender":"Lagre dagskalender på enheten"} className="gp-switch"
+          onClick={()=>void setDailyStorage(!dailyPersistent)}/></div>
       <div className="gp-setting-row"><div><strong>Land for land · eldre rekorder</strong>
         <p>Styrer eldre quizrekorder og øvingsdata.</p></div>
         <button type="button" role="switch" aria-checked={legacy} aria-label="Husk resultatene mine" className="gp-switch"

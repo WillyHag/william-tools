@@ -11,6 +11,8 @@ import { formatDay, formatNumber } from "../i18n/messages";
 
 import { GeographyMasterySummary } from "../geography/mastery-summary";
 import { useGeographyMastery } from "../geography/mastery-context";
+import {DailyCalendar,StreakSummary,dayResults} from "./daily-calendar";
+import {ShareResult} from "../sharing/share-dialog";
 import { ProfileSettings } from "./profile-settings";
 import { GeographyStatistics } from "./geography-statistics";
 import { NumerixStatistics, NumerixDevelopment } from "./numerix-statistics";
@@ -32,7 +34,7 @@ function Avatar({ id }: { id: typeof avatars[number] }) {
     <img src={"/game-platform/avatar-" + id + ".svg"} alt="" width="64" height="64" /></span>;
 }
 export function Profile() {
-  const { player, setPlayer,progression } = usePlatform();
+  const { player, setPlayer,progression,day,persistent,dailyPersistent } = usePlatform();
   const xp = total(progression), level = levelAt(xp);
   const mastery=useGeographyMastery();
   const [editing, setEditing] = useState(false);
@@ -79,6 +81,12 @@ export function Profile() {
         onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();selectTab(id);}}}>{label}</a>)}
     </nav>
     {tab==="oversikt"&&<>
+    <section className="gp-section"><h2>Dagsrekke</h2><StreakSummary history={progression.dailyHistory} day={day}/>
+      <p className="gp-note">Én kvalifisert daglig utfordring er nok til å fortsette rekken.</p>
+      {persistent&&!dailyPersistent&&<p className="gp-note">Dagsrekken beholdes i økten. <a href="#innstillinger">Aktiver kalenderlagring i innstillingene</a> for å beholde den.</p>}
+      {[7,30].includes(progression.dailyHistory?.streak.current??0)&&
+        progression.dailyHistory?.streak.last===day&&<ShareResult data={{kind:"streak",day,value:progression.dailyHistory.streak.current}}/>}
+    </section>
     <section className="gp-section"><h2>Spillnivåer</h2>
       <div className="gp-profile-grid">{games.map(g=>{
         const x=progression.xp[g.id],l=gameLevel(x);
@@ -107,11 +115,22 @@ export function Profile() {
 
     </div>
     </>}
-    {tab==="numerix"&&<NumerixStatistics player={player}/>}
-    {tab==="land-for-land"&&<><GeographyStatistics/><GeographyMasterySummary model={mastery.model}/></>}
-    {tab==="utvikling"&&<NumerixDevelopment player={player}/>}
+    {tab==="numerix"&&<><DailyGameResults game="numerix"/><NumerixStatistics player={player}/></>}
+    {tab==="land-for-land"&&<><DailyGameResults game="land-for-land"/><GeographyStatistics/><GeographyMasterySummary model={mastery.model}/></>}
+    {tab==="utvikling"&&<><DailyCalendar ledger={progression} day={day}/><NumerixDevelopment player={player}/></>}
     <ProfileSettings/>
-    <div className="gp-actions"><Link className="gp-text-link" href="/spill/progresjon-demo" prefetch={false}>Progresjonsdemo →</Link>
+    <div className="gp-actions"><Link className="gp-text-link" href="/spill/daglig-demo" prefetch={false}>Daglig demonstrasjon →</Link><Link className="gp-text-link" href="/spill/progresjon-demo" prefetch={false}>Progresjonsdemo →</Link>
       <Link className="gp-text-link" href="/spill/feiring-demo" prefetch={false}>Feiringsdemo →</Link></div>
+  </section>;
+}
+
+function DailyGameResults({game}:{game:"numerix"|"land-for-land"}){
+  const {progression,day}=usePlatform();
+  const dates=Object.keys(progression.dailyHistory?.days??{}).sort().reverse().filter(d=>progression.dailyHistory?.days[d]?.[game]).slice(0,7);
+  if(!dates.length&&dayResults(progression,day)[game])dates.push(day);
+  return <section className="gp-panel"><h2>Daglige resultater</h2>
+    {dates.length?<ul className="gp-list">{dates.map(d=>{const r=dayResults(progression,d)[game]!;
+      return <li key={d}><span>{formatDay(d)} · {r.assisted?"Med hint":"Fullført"}{r.durationMs>0?" · "+Math.floor(r.durationMs/1000)+" sek":""}</span>
+        <ShareResult data={{kind:game,day:d,...r}}/></li>;})}</ul>:<p>Ingen dagsresultater registrert i denne økten.</p>}
   </section>;
 }

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { brand } from "@/features/games/config/brand";
 import { gamePreviewEnabled } from "@/features/games/config/release";
 import { utcDay } from "@/features/games/config/daily";
-import GamePlatform from "@/features/games/components/platform";
+import PlatformBoundary from "@/features/games/components/platform-boundary";
 import "./platform.css";
 
 export const dynamic = "force-dynamic";
@@ -18,5 +18,5 @@ export const metadata: Metadata = {
 };
 export default function SpillLayout({ children }: { children: React.ReactNode }) {
   if (!gamePreviewEnabled(process.env)) notFound();
-  return <GamePlatform initialDay={utcDay()}>{children}</GamePlatform>;
+  return <PlatformBoundary initialDay={utcDay()}>{children}</PlatformBoundary>;
 }

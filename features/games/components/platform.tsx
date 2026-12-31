@@ -7,21 +7,22 @@ import { GeographyMasteryProvider } from "../geography/mastery-context";
 import { brand } from "../config/brand";
 import { utcDay } from "../config/daily";
 import { t } from "../i18n/messages";
-import type { Difficulty } from "../config/registry";
+import type { GameId,Difficulty } from "../config/registry";
 import type { GameCompletion, GameResult, Player } from "../types";
 import { complete, freshPlayer, markAssisted, markSeen, xpRules } from "../progression/progression";
 import { CONSENT_KEY, STORAGE_KEY, deleteStorage, enableStorage, loadPlayer, parsePlayer, savePlayer } from "../storage/player-storage";
 import type { Board } from "../numerix/board";
 import {useProgression} from "../progression/use-progression";
 import {gameLevel,levelAt,total,type Event,type Ledger,type Outcome} from "../progression/balance";
-import {clearLedger} from "../progression/ledger-storage";
+import {DAILY_CONSENT_KEY,clearLedger} from "../progression/ledger-storage";
 import {ProgressionCelebration} from "../feedback/progression-celebration";
 
 type PlatformState = {
+  dailyAttempts:Partial<Record<GameId,{day:string;state:"progress"|"interrupted"}>>; setDailyAttempt:(game:GameId,day:string,state:"progress"|"interrupted")=>void;
   progression:Ledger; award:(e:Event)=>Outcome; dismissCelebration:()=>void;
   player: Player; setPlayer: React.Dispatch<React.SetStateAction<Player>>;
   day: string; theme: "light" | "dark"; toggleTheme: () => void;
-  persistent: boolean; storageNotice: string; enable: () => void; disable: () => void; reset: () => void;
+  persistent: boolean; dailyPersistent:boolean; setDailyStorage:(on:boolean)=>Promise<void>; storageNotice: string; enable: () => void; disable: () => void; reset: () => void;
   boards: Record<string, Board>; putBoard: (id: string, board: Board) => void;
   difficulty: Difficulty; setDifficulty: (d: Difficulty) => void;
   indices: Record<Difficulty, number>; ready: boolean;
@@ -54,9 +55,13 @@ export default function GamePlatform({ children, initialDay }: { children: React
     const o=awardProgression(event);
     const globalUp=levelAt(o.after).level>levelAt(o.before).level;
     const gameUp=gameLevel(o.gameAfter).level>gameLevel(o.gameBefore).level;
-    if(o.unlocked.length||globalUp||gameUp)setCelebration(o);
+    if(o.unlocked.length||globalUp||gameUp||o.daily&&o.bonus===5&&o.ledger.daily.length===2)setCelebration(o);
     return o;
   },[awardProgression]);
+  const [dailyAttempts,setAttempts]=useState<PlatformState["dailyAttempts"]>({});
+  const setDailyAttempt=useCallback((game:GameId,date:string,state:"progress"|"interrupted")=>{
+    setAttempts(p=>({...p,[game]:{day:date,state}}));
+  },[]);
   const [boards, setBoards] = useState<Record<string, Board>>({});
   const [session, setSession] = useState<GameResult[]>([]);
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
@@ -87,8 +92,18 @@ export default function GamePlatform({ children, initialDay }: { children: React
       } catch { setStorageNotice("Lokal lagring er utilgjengelig. Fremdriften beholdes i økten."); }
       setReady(true);
     });
-    const timer = window.setInterval(() => setDay(utcDay()), 30_000);
-    return () => { active = false; window.clearInterval(timer); };
+    let timer:number;
+    function refreshDay(){
+      const now=new Date();setDay(utcDay(now));
+      window.clearTimeout(timer);
+      const midnight=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1);
+      timer=window.setTimeout(refreshDay,Math.max(1,midnight-now.getTime()+5));
+    }
+    refreshDay();
+    window.addEventListener("focus",refreshDay);
+    document.addEventListener("visibilitychange",refreshDay);
+    return () => { active = false; window.clearTimeout(timer);window.removeEventListener("focus",refreshDay);
+      document.removeEventListener("visibilitychange",refreshDay); };
   }, []);
   useEffect(() => {
     if (!ready || !persistent) return;
@@ -135,16 +150,18 @@ export default function GamePlatform({ children, initialDay }: { children: React
   }
   function disable() {
     try {
+      window.localStorage.removeItem(DAILY_CONSENT_KEY);
       if (!deleteStorage(window.localStorage) || !clearLedger(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
       setPersistent(false); setStorageNotice("Lokal kopi er slettet. Øktens fremdrift beholdes.");
     } catch { setStorageNotice("Kunne ikke slette den lokale kopien."); }
   }
   function reset() {
     try {
+      window.localStorage.removeItem(DAILY_CONSENT_KEY);
       if (!deleteStorage(window.localStorage) || !clearLedger(window.localStorage)) { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
     } catch { setStorageNotice("Kunne ikke slette den lokale kopien."); return; }
     progression.reset(); dismissCelebration();
-    setPersistent(false); setPlayer(freshPlayer()); setBoards({}); setSession([]); opened.current.clear(); setPracticeReady({});
+    setPersistent(false); setAttempts({}); setPlayer(freshPlayer()); setBoards({}); setSession([]); opened.current.clear(); setPracticeReady({});
     setIndices({ easy: 0, medium: 0, hard: 0, expert: 0 }); setDifficulty("easy");
     setStorageNotice("Spillprofilen og den lokale kopien er nullstilt.");
   }
@@ -168,7 +185,8 @@ export default function GamePlatform({ children, initialDay }: { children: React
     setIndices(p => ({ ...p, [d]:index }));
     setBoards(p => { const rest={ ...p }; delete rest[previous]; return rest; });
   }, []);
-  const value: PlatformState = { progression:progression.ledger,award,dismissCelebration,player, setPlayer, day, theme,
+  const value: PlatformState = { dailyAttempts,setDailyAttempt,progression:progression.ledger,award,dismissCelebration,player, setPlayer, day, theme,
+    dailyPersistent:progression.dailyPersistent,setDailyStorage:progression.setDailyStorage,
     toggleTheme: () => setTheme(t => t === "light" ? "dark" : "light"), persistent, storageNotice,
     enable, disable, reset, boards, putBoard, difficulty, setDifficulty, indices, ready:ready&&progression.loaded, openPractice, advance, assist, finish, session, begin, practiceReady, claimNavigation };
   const globalLevel=levelAt(total(progression.ledger)).level;

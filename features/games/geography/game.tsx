@@ -6,10 +6,12 @@ import { usePlatform } from "../components/platform";
 import { GeographySettingsLink } from "./settings";
 import { useGeographyHistory } from "./history-context";
 import { useGeographyMastery } from "./mastery-context";
+import {streakAt} from "../progression/daily-history";
+import {ShareResult} from "../sharing/share-dialog";
 import {gameLevel,geoFromRound,type Outcome} from "../progression/balance";
 
 export default function GeographyGame({daily}:{daily:boolean}) {
-  const {theme,progression,award}=usePlatform();
+  const {theme,progression,award,setDailyAttempt,day}=usePlatform();
   const {record,rounds}=useGeographyHistory();
   const mastery=useGeographyMastery();
   const [result,setResult]=useState<Outcome|null>(null);
@@ -26,7 +28,8 @@ export default function GeographyGame({daily}:{daily:boolean}) {
     </nav>
     <div className="gp-game-level"><span>Land for land · nivå {level.level}</span>
       <progress value={progression.xp["land-for-land"]-level.from} max={level.to-level.from} aria-label="Spillnivå"/></div>
-    <WorldQuiz integrated platformTheme={theme} onRound={r=>{
+    <WorldQuiz integrated platformTheme={theme} platformStreak={streakAt(progression.dailyHistory,day).current} onDailyStart={day=>setDailyAttempt("land-for-land",day,"progress")} onRound={r=>{
+      if(r.scope==="Daily"&&r.state==="abandoned")setDailyAttempt("land-for-land",r.startedAt.slice(0,10),"interrupted");
       record(r);mastery.recordRound(r);
       const o=award({type:"geo",round:geoFromRound(r)});
       if(r.state!=="abandoned")setResult(o);
@@ -35,6 +38,8 @@ export default function GeographyGame({daily}:{daily:boolean}) {
       <h2>Fremdrift fra runden</h2><p>+{result.xp+result.bonus} XP
       {result.bonus>0&&<> · bonus +{result.bonus} XP</>}</p>
       <p>Nivå {level.level} · {level.to-progression.xp["land-for-land"]} XP til neste nivå</p>
+      {result.daily&&<div className="gp-actions"><ShareResult data={{kind:"land-for-land",day:result.daily.day,...result.daily.result}}/>
+        <Link className="gp-text-link" href="/spill" prefetch={false}>Til I dag →</Link></div>}
     </section>}
   </section>;
 }

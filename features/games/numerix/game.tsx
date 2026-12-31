@@ -11,6 +11,7 @@ import { elapsed, newBoard, resetBoard, selectTile, undoMove } from "./board";
 import { directionalFocus, type Direction } from "./focus-navigation";
 import { rewardFor } from "../progression/rewards";
 import {gameLevel} from "../progression/balance";
+import { ShareResult } from "../sharing/share-dialog";
 import { RewardPanel } from "../feedback/reward-panel";
 
 const currentTime = () => Date.now();
@@ -38,8 +39,11 @@ function spatialFocus(root: HTMLElement, key: Direction) {
 }
 export default function Numerix({ daily }: { daily: boolean }) {
   const platform = usePlatform();
-  const { day, difficulty, setDifficulty, indices, advance, openPractice, ready, boards, putBoard, player, assist, finish, session, begin, practiceReady, claimNavigation } = platform;
-  const puzzle = useMemo(() => daily ? dailyPuzzle(day) : practicePuzzle(difficulty, indices[difficulty]), [daily, day, difficulty, indices]);
+  const { day, progression, difficulty, setDifficulty, indices, advance, openPractice, ready, boards, putBoard, player, assist, finish, session, begin, practiceReady, claimNavigation } = platform;
+  const [pinnedDay,setPinnedDay]=useState<string|null>(()=>
+    daily?Object.entries(boards).filter(([id,b])=>id.startsWith("numerix:daily:")&&b.startedAt!==null)
+      .sort((a,b)=>(b[1].startedAt??0)-(a[1].startedAt??0))[0]?.[0].split(":").at(-1)??null:null);
+  const puzzle = useMemo(() => daily ? dailyPuzzle(pinnedDay??day) : practicePuzzle(difficulty, indices[difficulty]), [daily, pinnedDay, day, difficulty, indices]);
   const board = boards[puzzle.id] || newBoard(puzzle, player.assisted.includes(puzzle.id));
   const [celebrationId,setCelebrationId] = useState<string | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -74,6 +78,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
 
   function startPuzzle() {
     if (started || !ready || (!daily && !practiceReady[difficulty])) return;
+    if(daily)setPinnedDay(day);
     const interrupted=claimNavigation(id) || (player.active ?? []).includes(id);
     pendingFocus.current=0;
     putBoard(id,{ ...newBoard(puzzle,player.assisted.includes(id)), startedAt:currentTime(), recordEligible:!interrupted });
@@ -169,6 +174,7 @@ export default function Numerix({ daily }: { daily: boolean }) {
     <div className="gp-heading"><div><p className="gp-eyebrow">{daily ? "Dagens utfordring" : "Klassisk modus"}</p>
       <h1>Numerix</h1><p>Bruk alle fire tallene én gang for å treffe måltallet.</p></div>
       <Link href="/spill/arkade" className="gp-text-link" prefetch={false}>← Til Arkade</Link></div>
+    {daily&&pinnedDay&&pinnedDay!==day&&<p className="gp-note" role="status">Du spiller oppgaven fra {pinnedDay}. Den gir ingen dagsbonus etter UTC-midnatt.</p>}
     {!daily && <fieldset className="gp-difficulties"><legend>Vanskelighetsgrad</legend>
       <div>{difficulties.map(d => <button key={d} type="button" className={"gp-diff " + d}
         aria-pressed={difficulty === d} onClick={() => setDifficulty(d)}>{difficultyLabel(d)}</button>)}</div>
@@ -201,11 +207,15 @@ export default function Numerix({ daily }: { daily: boolean }) {
         {board.status === "won" ? <div className="gp-win" role="status" tabIndex={-1}>
           {board.reward && <RewardPanel reward={board.reward} seed={id} durationMs={board.elapsed} assisted={board.usedHint} celebrate={celebrationId === id}/>}
           <div className="gp-actions">
-            {daily ? <Link href="/spill/numerix" className="gp-button" prefetch={false}>Spill klassisk →</Link> :
+            {daily ? <><Link href="/spill" className="gp-button" prefetch={false}>Til I dag →</Link>
+              <ShareResult data={{kind:"numerix",day:id.split(":").at(-1)??day,durationMs:board.elapsed,assisted:board.usedHint,
+                record:Boolean(board.rewardXp&&progression.dailyHistory?.days[id.split(":").at(-1)??day]?.numerix?.record)}}/>
+              <button className="gp-secondary" onClick={()=>{setCelebrationId(null);putBoard(id,newBoard(puzzle,player.assisted.includes(id)));}}>Spill dagens igjen</button>
+              <Link href="/spill/numerix" className="gp-text-link" prefetch={false}>Spill klassisk →</Link></> :
               <button className="gp-button" onClick={nextPuzzle}>Neste oppgave →</button>}
             <button className="gp-secondary" onClick={showSolution}>Se løsning</button>
             <Link href="/spill/min-profil#numerix-statistikk" className="gp-text-link" prefetch={false}>Se statistikk</Link>
-            <button className="gp-text-button" onClick={() => void copyResult()}>Kopier resultat</button>
+            {!daily&&<button className="gp-text-button" onClick={() => void copyResult()}>Kopier resultat</button>}
             <Link href="/spill/arkade" className="gp-text-link" prefetch={false}>Til Arkade</Link>
           </div>
           {copyNotice && <p role="status">{copyNotice}</p>}

@@ -1,5 +1,11 @@
+import {validDailyHistory} from "./daily-history";
 import { countries } from "../../../app/lib/countries";
 import { emptyLedger, medals, numericCount, rulesVersion, type Ledger } from "./balance";
+export const DAILY_CONSENT_KEY="polymath:daily-history-consent:v1";
+export function forStorage(l:Ledger,includeDaily:boolean):Ledger {
+  if(includeDaily)return l;
+  const copy={...l};delete copy.dailyHistory;return copy;
+}
 export const LEDGER_KEY="polymath:progression:v2";
 const ids=new Set(countries.map(c=>c.id));
 const day=(s:unknown):s is string=>typeof s==="string"&&/^\d{4}-\d\d-\d\d$/.test(s)&&
@@ -25,6 +31,7 @@ export function parseLedger(raw:string):Ledger|null {
       !Object.entries(v.records).every(([k,r])=>(/^numerix:(daily|practice):(easy|medium|hard|expert):v[12]$/.test(k)||
         /^geo:(World|Africa|Asia|Europe|North America|South America|Oceania):(text|map):v1$/.test(k))&&
         r&&integer(r.count)&&r.count>0&&r.count<=6&&Number.isFinite(r.best)&&r.best>0))return null;
+    if(v.dailyHistory!==undefined&&!validDailyHistory(v.dailyHistory,medals.map(m=>m.id)))return null;
     const base=Object.values(v.numeric).reduce((a,b)=>a+b,0)+10*(numericCount(v)-Object.keys(v.numeric).length);
     const dailyCount=numericCount(v)-Object.keys(v.numeric).length;
     const bonus=v.xp.numerix-base;

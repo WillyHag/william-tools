@@ -28,8 +28,8 @@ type ActiveGeoRound = { id:string; startedAt:string; mode:"text"|"map"; scope:st
 function observe(g:ActiveGeoRound, observation:Omit<GeoObservation,"utcDate">) {
   if(g.observations.length<1000) g.observations.push({...observation,utcDate:new Date().toISOString().slice(0,10)});
 }
-export default function WorldQuiz({ initialDaily = false, showArcadeLink = false, integrated=false, platformTheme, onRound, previousRounds }: {
-  initialDaily?: boolean; showArcadeLink?: boolean; integrated?:boolean; platformTheme?:"light"|"dark"; onRound?:(r:GeoRound)=>void; previousRounds?:GeoRound[];
+export default function WorldQuiz({ initialDaily = false, showArcadeLink = false, integrated=false, platformTheme, platformStreak, onRound, previousRounds, onDailyStart }: {
+  initialDaily?: boolean; showArcadeLink?: boolean; integrated?:boolean; platformTheme?:"light"|"dark"; platformStreak?:number; onRound?:(r:GeoRound)=>void; previousRounds?:GeoRound[]; onDailyStart?:(day:string)=>void;
 }) {
   const geoRound=useRef<ActiveGeoRound|null>(null);
   const lastGeo=useRef<GeoRound|null>(null);
@@ -224,7 +224,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
       (round.splits.length===paceRound.splits.length && round.seconds<paceRound.seconds))){
       writeHistory(bestKey+"-pace",JSON.stringify(round));
     }
-    if(historyEnabled && selection==="Daily" && !isPractice && finalAnswers.length && dailyDate && (!streak.lastDate || streak.lastDate < dailyDate)){
+    if(!integrated && historyEnabled && selection==="Daily" && !isPractice && finalAnswers.length && dailyDate && (!streak.lastDate || streak.lastDate < dailyDate)){
       const next=dayDifference===86400000 ? (streak.streak??0)+1 : 1;
       writeHistory("william-world-quiz-daily-streak-v1",JSON.stringify({lastDate:dailyDate,streak:next}));
     }
@@ -363,6 +363,7 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
     const request=++dailyRequest.current;
     const startDate = new Date().toISOString().slice(0, 10);
     setRoundDate(startDate);
+    if(selection==="Daily"&&!isPractice)onDailyStart?.(startDate);
     if(selection==="Daily" && !isPractice){
       setDailyPending(true);
       fetch("/api/leaderboard",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"daily-start",mode:"Daily-"+startDate})})
@@ -639,7 +640,8 @@ export default function WorldQuiz({ initialDaily = false, showArcadeLink = false
         <div className={phase === "running" || phase === "paused" ? "hidden" : "settings"}>
           <div>
             <div className="challenge">
-              <div><p className="text-xs tracking-wide text-muted">Din utfordring</p><p className="subhead">{isMapMode ? "Finn landet på kartet" : isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-muted">{activeCountries.length} land · {isMapMode ? "60 sekunder" : selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p>{selection === "Daily" && <p className="mt-2 inline-flex items-center gap-1.5 border border-ink bg-sage px-2 py-1 text-xs text-ink"><span aria-hidden="true">✦</span>{dailyStreak > 0 ? dailyStreak + (dailyStreak === 1 ? " dag på rad" : " dager på rad") : "Spill dagens utfordring for å starte"}</p>}</div>
+              <div><p className="text-xs tracking-wide text-muted">Din utfordring</p><p className="subhead">{isMapMode ? "Finn landet på kartet" : isPractice ? "Øvingsrunde" : selection === "Daily" ? "Dagens utfordring" : selection === "World" ? "Hele verden" : continents.find((item) => item.id === selection)?.norwegian}</p><p className="mt-1 text-sm text-muted">{activeCountries.length} land · {isMapMode ? "60 sekunder" : selection === "Daily" ? "90 sekunder" : selection === "World" ? "15 minutter" : "6 minutter"}</p>{selection === "Daily" && <p className="mt-2 inline-flex items-center gap-1.5 border border-ink bg-sage px-2 py-1 text-xs text-ink"><span aria-hidden="true">✦</span>{integrated ? ((platformStreak??0)>0 ? "Dagsrekke · "+platformStreak : "Spill dagens utfordring for å starte") :
+          dailyStreak > 0 ? dailyStreak + (dailyStreak === 1 ? " dag på rad" : " dager på rad") : "Spill dagens utfordring for å starte"}</p>}</div>
               <div className="text-right"><p className="text-xs tracking-wide text-muted">Personlig rekord</p><p className="mt-2 whitespace-nowrap text-lg sm:text-2xl tabular-nums text-rust">{bestCount !== null ? bestCount+" land" : best === null ? "—" : `${best}%`}</p>{best === 100 && bestTime !== null && <p className="mt-1 text-xs text-muted">Raskeste tid · {formatDuration(bestTime)}</p>}</div>
             </div>
             <div className="mt-5 flex items-center justify-between gap-3 border-t border-rule pt-4">
