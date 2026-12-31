@@ -14,11 +14,12 @@ const links = [
   ["/verdensquiz/toppliste", "Toppliste"],
 ];
 
-export default function PlatformNav() {
+export default function PlatformNav({ gamesAvailable }: { gamesAvailable: boolean }) {
   const path = usePathname();
   const dark = useStoredValue("william-world-quiz-theme") === "dark";
   const game = path.startsWith("/verdensquiz");
-  const items = links.filter(([url]) => game || url !== "/verdensquiz/toppliste")
+  const items = [links[0], ...(gamesAvailable ? [["/spill", "Spill"]] : []), ...links.slice(1)]
+    .filter(([url]) => game || url !== "/verdensquiz/toppliste")
     .map(([url, label]) => <Link href={url} key={url} aria-current={path === url || (url === "/min-okonomi" && (path === "/budget" || path === "/aarsplan" || path.startsWith("/min-okonomi/"))) ? "page" : undefined}>{label}</Link>);
 
   return (

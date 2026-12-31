@@ -2,6 +2,7 @@ import { seo } from "./lib/seo";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import SiteChrome from "./components/site-chrome";
+import { gameRoutesEnabled } from "@/features/games/config/release";
 import "./globals.css";
 
 const display = localFont({
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="nb" className={`${display.variable} ${sans.variable}`}>
       <body id="topp">
-        <SiteChrome>{children}</SiteChrome>
+        <SiteChrome gamesAvailable={gameRoutesEnabled(process.env)}>{children}</SiteChrome>
       </body>
     </html>
   );

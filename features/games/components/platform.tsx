@@ -219,7 +219,12 @@ export default function GamePlatform({ children, initialDay }: { children: React
       {progression.notice&&<p className="gp-note" role="status">{progression.notice}</p>}
       {celebration&&<ProgressionCelebration outcome={celebration} onDismiss={dismissCelebration}/>}
       <footer className="gp-footer"><span>{brand.name} · {brand.tagline}</span>
-        <nav aria-label="Andre sider"><Link href="/" prefetch={false}>Alle verktøy</Link><Link href="/personvern" prefetch={false}>Personvern</Link></nav>
+        <nav aria-label="Andre sider">
+          {!path.startsWith("/spill/land-for-land") && !path.startsWith("/spill/numerix") &&
+            <a href="https://www.williamhagen.no">William Hagen</a>}
+          <Link href="/" prefetch={false}>Alle verktøy</Link>
+          <Link href="/personvern" prefetch={false}>Personvern</Link>
+        </nav>
       </footer>
     </div></GeographyMasteryProvider></GeographyHistoryProvider>
   </Context.Provider>;

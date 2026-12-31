@@ -4,6 +4,8 @@ import StructuredData from "./components/structured-data";
 import { Arrow, BirdMark } from "./components/artwork";
 import { tools, financeModules } from "./lib/products";
 import Link from "next/link";
+import { gameRoutesEnabled } from "@/features/games/config/release";
+import { games } from "@/features/games/config/registry";
 
 export const metadata = pageMetadata("Digitale verktøy og geografiquiz", "Åpne Min økonomi, sammenlign alternativer med Valgkompass eller spill Land for land.", "/");
 
@@ -35,6 +37,23 @@ export default function HomePage() {
         <p>Åpne den delen du trenger.</p>
         <ul>{financeModules.filter(module => module.href !== "/min-okonomi").map(module => <li key={module.href}><Link className="link" href={module.href}>{module.title} <Arrow /></Link></li>)}</ul>
       </section>
+      {gameRoutesEnabled(process.env) && <section className="games-catalogue" aria-labelledby="games-title">
+        <header className="games-catalogue-heading">
+          <h2 id="games-title">Spill</h2>
+          <Link className="link" href="/spill" prefetch={false}>Utforsk alle spill →</Link>
+        </header>
+        <ul className="catalogue">{(["land-for-land", "numerix"] as const).map(id => {
+          const game = games.find(item => item.id === id)!;
+          return <li key={game.id}><div className="catalogue-entry">
+            <Link href={game.href} prefetch={false}>
+              <Image unoptimized src={game.artwork} alt="" width={600} height={258} className="catalogue-game-art" />
+              <div><span className="caption">{game.category}</span><h2>{game.name}</h2>
+                <p>{id === "land-for-land" ? "Test hvor godt du kjenner verden." : "Bruk tallene og finn løsningen."}</p></div>
+              <span className="link">Spill {game.name} <Arrow /></span>
+            </Link>
+          </div></li>;
+        })}</ul>
+      </section>}
       <aside className="note">
         <div className="signature">
           <Image unoptimized src="/elephant-320.webp" alt="" width={320} height={213} />
