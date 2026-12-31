@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 const changeEvent = "william-tools-storage-change";
 const fallback = new Map<string, string>();
 
-function subscribe(callback: () => void) {
+export function subscribeStored(callback: () => void) {
   window.addEventListener("storage", callback);
   window.addEventListener(changeEvent, callback);
   return () => {
@@ -32,7 +32,7 @@ export function writeStored(key: string, value: string) {
 const serverValue = () => null;
 
 export function useStoredValue(key: string, enabled = true) {
-  return useSyncExternalStore(subscribe, () => enabled ? readStored(key) : null, serverValue);
+  return useSyncExternalStore(subscribeStored, () => enabled ? readStored(key) : null, serverValue);
 }
 
 // Remove only explicitly selected keys, including the in-memory fallback.

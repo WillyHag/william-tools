@@ -1,9 +1,7 @@
 import { seo } from "./lib/seo";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import Link from "next/link";
-import PlatformNav from "./components/platform-nav";
-import { Arrow } from "./components/artwork";
+import SiteChrome from "./components/site-chrome";
 import "./globals.css";
 
 const display = localFont({
@@ -29,18 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="nb" className={`${display.variable} ${sans.variable}`}>
       <body id="topp">
-        <a className="skip" href="#innhold">Hopp til hovedinnhold</a>
-        <PlatformNav />
-        <main id="innhold" tabIndex={-1}>{children}</main>
-        <footer className="wrap end">
-          <span>Hilsen William</span>
-          <nav aria-label="Flere sider">
-            <Link href="/">Alle verktøy</Link>
-            <Link href="/personvern">Personvern</Link>
-            <a href="https://www.williamhagen.no">William Hagen <Arrow /></a>
-          </nav>
-          <a href="#topp">Til toppen <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.6" aria-hidden="true"><path d="M12 22V3m-8 8 8-8 8 8"/></svg></a>
-        </footer>
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
   );

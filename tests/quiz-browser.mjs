@@ -41,9 +41,15 @@ try {
       assert.equal(await field.inputValue(), "", value);
       assert.equal(await field.evaluate(el => el === document.activeElement), true);
     }
+    await type("UK");
+    assert.equal(await field.inputValue(), "UK"); // Keep the prefix for Ukraine.
+    await field.press("Enter");
+    assert.equal(await field.inputValue(), "");
+    assert.match(await page.getByRole("status").last().innerText(), /allerede|already/);
     await type("Nigeria");
     assert.equal(await count(), 12);
-    assert.equal(await field.inputValue(), "Nigeria");
+    assert.equal(await field.inputValue(), "");
+    assert.match(await page.getByRole("status").last().innerText(), /allerede|already/);
     await field.press("Enter");
     assert.equal(await count(), 12);
     assert.equal(await field.inputValue(), "");
@@ -53,6 +59,26 @@ try {
     await field.press("ControlOrMeta+A");
     await type("Canada");
     assert.equal(await count(), 13);
+    await page.getByRole("button", { name: "Start på nytt" }).click();
+    await type("UK");
+    assert.equal(await count(), 1);
+    await type("UK");
+    assert.equal(await field.inputValue(), "UK");
+    await type("raine");
+    assert.equal(await count(), 2);
+    assert.equal(await field.inputValue(), "");
+    await type("Guinea");
+    assert.equal(await count(), 3);
+    await type("Guinea");
+    assert.equal(await field.inputValue(), "Guinea");
+    await type("-Bissau");
+    assert.equal(await count(), 4);
+    assert.equal(await field.inputValue(), "");
+    await type("Guinea");
+    assert.equal(await field.inputValue(), "Guinea");
+    await field.press("Enter");
+    assert.equal(await field.inputValue(), "");
+    assert.match(await page.getByRole("status").last().innerText(), /allerede|already/);
     await page.getByRole("button", { name: "Start på nytt" }).click();
     await type("Niger");
     assert.equal(await count(), 1);

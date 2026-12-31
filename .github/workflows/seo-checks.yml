@@ -62,6 +62,17 @@ jobs:
           PRIVACY_TOOLS=1 node tests/privacy-first-browser.mjs
           node tests/quiz-history-browser.mjs
 
+      - name: Spillplattformens lokale forhåndsvisning
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          VERCEL_ENV=preview npm run start -- --port 3180 > /tmp/game-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused http://localhost:3180/spill > /dev/null
+          TEST_ORIGIN="http://localhost:3180" PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" CHROME_PATH="/usr/bin/google-chrome" node tests/game-platform-browser.mjs
+          TEST_ORIGIN="http://localhost:3180" PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" CHROME_PATH="/usr/bin/google-chrome" node tests/numerix-performance-browser.mjs
+          TEST_ORIGIN="http://localhost:3180" PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" CHROME_PATH="/usr/bin/google-chrome" AXE_PATH="$RUNNER_TEMP/qa/node_modules/axe-core/axe.min.js" node tests/nordic-editorial-browser.mjs
+
       - name: Responsive application states, accessibility and interaction tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

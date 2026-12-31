@@ -81,3 +81,38 @@ test("Q1: character-by-character recognition registers overlaps immediately and 
   assert.deepEqual(type("Dominican Republic"), ["Dominican Republic"]);
   assert.deepEqual(type("NorgeJapan"), ["Norway", "Japan"]);
 });
+
+test("duplikater beholdes mens et annet land kan fullføres", () => {
+  const { hasCountryContinuation }=loadTypeScript(new URL("../app/verdensquiz/quiz-core.ts",import.meta.url));
+  assert.equal(hasCountryContinuation(countries,"UK","united-kingdom"),true);
+  assert.equal(hasCountryContinuation(countries,"Guinea","guinea"),true);
+  assert.equal(hasCountryContinuation(countries,"Niger","niger"),true);
+  assert.equal(hasCountryContinuation(countries,"Nigeria","nigeria"),false);
+  assert.equal(hasCountryContinuation(countries,"Norway","norway"),false);
+  assert.equal(hasCountryContinuation(countries,"",""),false);
+});
+
+test("fortsettelse bruker bare gjenstående godkjente aliaser", () => {
+  const {canExtendAnswer}=loadTypeScript(new URL("../app/verdensquiz/quiz-core.ts",import.meta.url));
+  for (const [prefix, short, long] of [["UK","united-kingdom","ukraine"],["Niger","niger","nigeria"],["Guinea","guinea","guinea-bissau"]]) {
+    assert.equal(canExtendAnswer(countries,prefix,new Set([short])),true);
+    assert.equal(canExtendAnswer(countries,prefix,new Set([short,long])),false);
+  }
+});
+
+test("alle overlappende navn og aliaser kan fortsette til et annet land", () => {
+  const {canExtendAnswer}=loadTypeScript(new URL("../app/verdensquiz/quiz-core.ts",import.meta.url));
+  const variants=countries.flatMap(c=>[c.norwegian,c.english,...(c.aliases??[])]
+    .map(name=>({id:c.id,name,normalized:normalizeAnswer(name)})));
+  const prefixes=new Map();
+  for(const short of variants) {
+    const longer=variants.find(v=>v.id!==short.id && v.normalized.startsWith(short.normalized) && v.normalized.length>short.normalized.length);
+    if(longer) prefixes.set(short.normalized,{short,longer});
+  }
+  for(const name of ["congo","guinea","niger","uk","dominica","us"]) assert.ok(prefixes.has(name),name);
+  for(const {short,longer} of prefixes.values()) {
+    const registered=new Set([short.id]);
+    assert.ok(canExtendAnswer(countries,short.name,registered),short.name+" → "+longer.name);
+    assert.ok(!canExtendAnswer(countries,short.name,new Set(countries.map(c=>c.id))),short.name);
+  }
+});

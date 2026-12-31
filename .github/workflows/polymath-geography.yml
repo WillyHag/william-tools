@@ -1,0 +1,42 @@
+name: Polymath geografi
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: TypeScript og ESLint
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+          npm run lint
+      - name: Geografi og Numerix
+        run: node --test tests/geography-history.test.mjs tests/geography-mastery.test.mjs tests/geography-map-camera.test.mjs tests/geography-profile.test.mjs tests/quiz.test.mjs tests/quiz-history.test.mjs tests/numerix-engine.test.mjs tests/numerix-performance.test.mjs tests/numerix-rewards.test.mjs tests/progression-balance.test.mjs tests/daily-sharing.test.mjs
+      - name: Bygg
+        run: npm run build
+      - name: Nettlesertest i lokal forhåndsvisning
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" --no-save --no-package-lock --ignore-scripts playwright@1.55.0
+          VERCEL_ENV=preview npm run start -- --port 3180 > /tmp/geography-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3180/spill > /dev/null
+          export TEST_ORIGIN=http://localhost:3180
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright"
+          export CHROME_PATH=/usr/bin/google-chrome
+          node tests/profile-refinements-browser.mjs
+          node tests/progression-browser.mjs
+          node tests/geography-platform-browser.mjs
+          node tests/geography-navigation-browser.mjs
+          node tests/geography-mastery-browser.mjs
+          node tests/geography-mastery-navigation-browser.mjs
+          node tests/daily-sharing-browser.cjs

@@ -227,7 +227,9 @@ try {
   await daily.clock.install({ time: new Date("2026-12-27T23:59:30Z") });
   await daily.goto(origin + "/verdensquiz");
   const dailyHistory = daily.getByRole("switch", { name: "Husk resultatene mine" });
-  if (await dailyHistory.getAttribute("aria-checked") !== "true") await dailyHistory.click();
+  // The switch can initially show its server-rendered value before storage is read.
+  if (await daily.evaluate(() => localStorage.getItem("william-quiz-history-enabled-v1")) !== "yes") await dailyHistory.click();
+  await daily.getByRole("switch", { name:"Husk resultatene mine", checked:true }).waitFor();
   const dailyButton = name => daily.getByRole("button", { name });
   await dailyButton("Dagens utfordring").click();
   await dailyButton(/Start quizzen/).click();
