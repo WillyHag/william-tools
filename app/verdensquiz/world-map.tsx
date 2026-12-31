@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useMemo, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent, SetStateAction } from "react";
 import { countries, isInContinent, type Country } from "../lib/countries";
+import {countryCamera,type MapView,type Projection} from "./map-camera";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 type Geo={type:string;arcs:unknown;properties?:{name?:string}};
 type Topo={arcs:number[][][];transform:{scale:[number,number];translate:[number,number]};objects:{countries:{geometries:Geo[]}}};
@@ -111,15 +112,25 @@ const masteryColors={
   dark:["#344440","#b98244","#84945f","#55906b","#b0d299"]
 };
 export type MapStatus = "loading" | "ready" | "error";
-export default function WorldMap({status, onStatus, activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId,onNavigate,masteryLevels,highlightCountry,hideLegend=false}:{status:MapStatus;onStatus:(status:MapStatus)=>void;activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null;onNavigate?:(scope:string,pointer:boolean)=>void;masteryLevels?:ReadonlyMap<string,number>;highlightCountry?:string|null;hideLegend?:boolean}) {
+export type CameraRequest={sequence:number;type:"country";id:string}|{sequence:number;type:"previous"}|
+  {sequence:number;type:"scope"}|{sequence:number;type:"continent"}|{sequence:number;type:"world"};
+export default function WorldMap({status, onStatus, activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId,onNavigate,masteryLevels,highlightCountry,hideLegend=false,cameraRequest,onCameraHistoryChange,onCameraRestored,visibleLevels,visibleCountryIds}:{status:MapStatus;onStatus:(status:MapStatus)=>void;activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null;onNavigate?:(scope:string,pointer:boolean)=>void;masteryLevels?:ReadonlyMap<string,number>;highlightCountry?:string|null;hideLegend?:boolean;cameraRequest?:CameraRequest|null;onCameraHistoryChange?:(available:boolean)=>void;onCameraRestored?:(id:string|null)=>void;visibleLevels?:ReadonlySet<number>;visibleCountryIds?:ReadonlySet<string>}) {
   const [projections,setProjections]=useState<{world:Shape[];pacific:Shape[]}>({world:[],pacific:[]});
-  const shapes=scope==="Oceania"?projections.pacific:projections.world;
-  const minX=scope==="Oceania"?500:0, maxX=scope==="Oceania"?1500:1000;
+  const [projectionOverride,setProjectionOverride]=useState<{scope:string;projection:Projection}|null>(null);
+  const projection=projectionOverride?.scope===scope?projectionOverride.projection:scope==="Oceania"?"pacific":"world";
+  const shapes=projection==="pacific"?projections.pacific:projections.world;
+  const minX=projection==="pacific"?500:0, maxX=minX+1000;
   const [attempt, setAttempt] = useState(0);
   const portrait = useSyncExternalStore(subscribePortrait, portraitSnapshot, serverPortrait);
   const baseView=(portrait && portraitViews[scope]) || continentViews[scope] || continentViews.World;
   const [viewState,setViewState]=useState(()=>({baseView,view:baseView}));
   const view=viewState.baseView===baseView?viewState.view:baseView;
+  const currentView=useRef(view);
+  useLayoutEffect(()=>{currentView.current=view;},[view]);
+  const cameraHistory=useRef<Array<{scope:string;projection:Projection;view:MapView;country:string|null}>>([]);
+  const cameraCountry=useRef<string|null>(null);
+  const lastManualCamera=useRef(0);
+  const handledCamera=useRef<number|null>(null);
   const animation=useRef<number|null>(null);
   const animationBase=useRef<typeof baseView|null>(null);
   const stopAnimation=useCallback(()=>{
@@ -134,6 +145,66 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
     stopAnimation();
     setViewState(previous => ({baseView, view:typeof update==="function"?update(previous.baseView===baseView?previous.view:baseView):update}));
   },[baseView,stopAnimation]);
+  const rememberCamera=useCallback((coalesce=false)=>{
+    if(!cameraRequest)return;
+    const now=performance.now();
+    if(coalesce&&now-lastManualCamera.current<350){lastManualCamera.current=now;return;}
+    cameraHistory.current=[...cameraHistory.current,{scope,projection,view:currentView.current,country:cameraCountry.current}].slice(-20);
+    lastManualCamera.current=coalesce?now:0;onCameraHistoryChange?.(true);
+  },[cameraRequest,scope,projection,onCameraHistoryChange]);
+  useEffect(()=>{
+    if(!cameraRequest||status!=="ready"||handledCamera.current===cameraRequest.sequence)return;
+    const scheduled=requestAnimationFrame(()=>{
+    handledCamera.current=cameraRequest.sequence;
+    lastManualCamera.current=0;
+    stopAnimation();
+    const history=cameraHistory.current.filter(entry=>entry.scope===scope);
+    cameraHistory.current=history;
+    if(cameraRequest.type==="scope"){
+      cameraHistory.current=[];cameraCountry.current=null;onCameraHistoryChange?.(false);
+      setProjectionOverride(null);setViewState({baseView,view:baseView});return;
+    }
+    let target:{projection:Projection;view:MapView}|null=null;
+    if(cameraRequest.type==="previous"){
+      const previous=history.pop();
+      target=previous??null;
+      if(previous){cameraCountry.current=previous.country;onCameraRestored?.(previous.country);}
+    }else if(cameraRequest.type==="continent"||cameraRequest.type==="world"){
+      target=cameraRequest.type==="world"?{projection:"world",view:continentViews.World}:
+        {projection:scope==="Oceania"?"pacific":"world",view:baseView};
+      if(target.projection!==projection||Object.keys(view).some(k=>view[k as keyof MapView]!==target!.view[k as keyof MapView])){
+        history.push({scope,projection,view,country:cameraCountry.current});cameraHistory.current=history.slice(-20);
+      }
+    }else if(cameraRequest.type==="country"){
+      target=countryCamera(projections.world,projections.pacific,cameraRequest.id,baseView.height/baseView.width);
+      if(target && (target.projection!==projection||Object.keys(view).some(k=>view[k as keyof MapView]!==target!.view[k as keyof MapView]))){
+        history.push({scope,projection,view,country:cameraCountry.current});cameraHistory.current=history.slice(-20);
+      }
+      if(target)cameraCountry.current=cameraRequest.id;
+    }
+    onCameraHistoryChange?.(cameraHistory.current.length>0);
+    if(!target)return;
+    setProjectionOverride({scope,projection:target.projection});
+    const to=target.view,from=view;
+    if(target.projection!==projection||window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      setViewState({baseView,view:to});
+      if(target.projection!==projection&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        svgRef.current?.animate([{opacity:.65},{opacity:1}],{duration:180,easing:"ease-out"});
+      return;
+    }
+    const start=performance.now();animationBase.current=baseView;
+    function frame(now:number){
+      const t=Math.max(0,Math.min(1,(now-start)/180)),ease=1-Math.pow(1-t,3);
+      const blend=(a:number,b:number)=>a+(b-a)*ease;
+      setViewState({baseView,view:{x:blend(from.x,to.x),y:blend(from.y,to.y),
+        width:blend(from.width,to.width),height:blend(from.height,to.height)}});
+      if(t<1)animation.current=requestAnimationFrame(frame);
+      else {animation.current=null;animationBase.current=null;}
+    }
+    animation.current=requestAnimationFrame(frame);
+    });
+    return ()=>cancelAnimationFrame(scheduled);
+  },[cameraRequest,status,scope,projections,baseView,view,projection,stopAnimation,onCameraHistoryChange,onCameraRestored]);
   function navigate(next:string,pointer:boolean,start:number) {
     stopAnimation();
     const target=(portrait && portraitViews[next]) || continentViews[next] || continentViews.World;
@@ -209,9 +280,11 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
     };
   }, [attempt, onStatus]);
 
-  const zoomBy=useCallback(function zoomBy(factor:number,focusX?:number,focusY?:number) {
+  const zoomBy=useCallback(function zoomBy(factor:number,focusX?:number,focusY?:number,coalesce=false) {
+    const limit=cameraRequest?Math.min(1000,500*baseView.width/baseView.height):baseView.width;
+    if(Math.max(MIN_MAP_WIDTH,Math.min(limit,currentView.current.width*factor))!==currentView.current.width)rememberCamera(coalesce);
     setView(current=>{
-      const width=Math.max(MIN_MAP_WIDTH,Math.min(baseView.width,current.width*factor));
+      const width=Math.max(MIN_MAP_WIDTH,Math.min(limit,current.width*factor));
       const height=width*baseView.height/baseView.width;
       const pointX=focusX??current.x+current.width/2;
       const pointY=focusY??current.y+current.height/2;
@@ -219,7 +292,7 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       const y=pointY-((pointY-current.y)/current.height)*height;
       return {x:Math.max(minX,Math.min(maxX-width,x)),y:Math.max(0,Math.min(500-height,y)),width,height};
     });
-  },[baseView,setView,minX,maxX]);
+  },[baseView,setView,minX,maxX,cameraRequest,rememberCamera]);
   function beginPan(event:PointerEvent<SVGSVGElement>) {
     if(event.pointerType==="mouse" && event.button!==0)return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -233,6 +306,7 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       gestureMoved.current=true;
     }
     if(pointers.current.size>=2){
+      if(pointers.current.size===2)rememberCamera();
       const [a,b]=Array.from(pointers.current.values());
       const centerX=(a.x+b.x)/2, centerY=(a.y+b.y)/2;
       pinchOrigin.current={distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),centerX,centerY,x:view.x,y:view.y,width:view.width,height:view.height};
@@ -262,7 +336,9 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
     }
     const origin=dragOrigin.current;
     if(!origin)return;
-    if(Math.hypot(event.clientX-origin.pointerX,event.clientY-origin.pointerY)>8)gestureMoved.current=true;
+    if(!gestureMoved.current&&Math.hypot(event.clientX-origin.pointerX,event.clientY-origin.pointerY)>8){
+      rememberCamera();gestureMoved.current=true;
+    }
     if(!gestureMoved.current)return;
     const dx=(event.clientX-origin.pointerX)/rect.width*origin.width;
     const dy=(event.clientY-origin.pointerY)/rect.height*origin.height;
@@ -298,7 +374,7 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
       zoomBy(Math.exp(Math.max(-.28,Math.min(.28,delta*.003))),
         bounds.x+(event.clientX-rect.left)/rect.width*bounds.width,
-        bounds.y+(event.clientY-rect.top)/rect.height*bounds.height);
+        bounds.y+(event.clientY-rect.top)/rect.height*bounds.height,true);
     }
     svg.addEventListener("wheel",wheel,{passive:false});
     return ()=>svg.removeEventListener("wheel",wheel);
@@ -379,6 +455,12 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
     markers.push({id:anchor.id,x:anchor.x,y:anchor.y,mx,my});
   }
   const active=new Set(activeCountries.map(c=>c.id));
+  const matches=(id:string|null)=>!visibleLevels&&!visibleCountryIds||!!id&&active.has(id)&&
+    (!visibleLevels||visibleLevels.has(masteryLevels?.get(id)??0))&&(!visibleCountryIds||visibleCountryIds.has(id));
+  function resetMap(){
+    if(cameraRequest)rememberCamera();
+    stopAnimation();setProjectionOverride(null);setViewState({baseView,view:baseView});
+  }
   return <div className="mt-2 overflow-hidden border border-rule bg-panel sm:mt-5">
     <div className="map-controls">
     {onNavigate && <nav className="geo-quick-nav" aria-label="Kartutsnitt">
@@ -399,8 +481,8 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       <div className="flex items-center justify-end gap-1.5 sm:w-auto">
         <span className="mr-1 tabular-nums text-xs normal-case tracking-normal text-muted">{Math.round(baseView.width/view.width*100)}%</span>
         <button type="button" onClick={()=>zoomBy(0.8)} disabled={view.width<=MIN_MAP_WIDTH+0.1} aria-label={language==="no"?"Zoom inn på kartet":"Zoom in on map"} className="h-10 w-10 border border-rule text-sm text-ink hover:border-ink hover:text-rust disabled:opacity-35 sm:h-8 sm:w-8">+</button>
-        <button type="button" onClick={()=>zoomBy(1.25)} disabled={view.width>=baseView.width-0.1} aria-label={language==="no"?"Zoom ut på kartet":"Zoom out on map"} className="h-10 w-10 border border-rule text-sm text-ink hover:border-ink hover:text-rust disabled:opacity-35 sm:h-8 sm:w-8">−</button>
-        <button type="button" onClick={()=>setView(baseView)} disabled={view.x===baseView.x&&view.y===baseView.y&&view.width===baseView.width} aria-label={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} title={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} className="ml-1 min-h-10 sm:min-h-8 border border-rule px-3 text-xs text-muted hover:border-rule hover:text-ink disabled:opacity-35">{language==="no"?"Nullstill":"Reset"}</button>
+        <button type="button" onClick={()=>zoomBy(1.25)} disabled={view.width>=(cameraRequest?Math.min(1000,500*baseView.width/baseView.height):baseView.width)-0.1} aria-label={language==="no"?"Zoom ut på kartet":"Zoom out on map"} className="h-10 w-10 border border-rule text-sm text-ink hover:border-ink hover:text-rust disabled:opacity-35 sm:h-8 sm:w-8">−</button>
+        <button type="button" onClick={resetMap} disabled={view.x===baseView.x&&view.y===baseView.y&&view.width===baseView.width&&projection===(scope==="Oceania"?"pacific":"world")} aria-label={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} title={language==="no"?"Nullstill til "+scopeLabel:"Reset to "+scopeLabel} className="ml-1 min-h-10 sm:min-h-8 border border-rule px-3 text-xs text-muted hover:border-rule hover:text-ink disabled:opacity-35">{language==="no"?"Nullstill":"Reset"}</button>
         <span className="ml-2 hidden text-rust sm:inline">{language==="no"?(status==="ready"?"Kart klart":status==="loading"?"Tegner kartet…":"Kart utilgjengelig"):(status==="ready"?"Map ready":status==="loading"?"Drawing map…":"Map unavailable")}</span>
       </div>
     </div>
@@ -410,13 +492,13 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       <rect x={minX} width={maxX-minX} height="500" fill="url(#map-atmosphere)"/><rect x={minX} width={maxX-minX} height="500" fill="url(#atlas-grid)"/><path d={`M${minX} 250H${maxX}M500 0V500`} stroke={theme==="light"?"#71917f":"#b2d48e"} strokeOpacity=".14" strokeDasharray="3 8"/>
       {/* Expand coastal hits only over water. Land interiors always win. */}
       {onCountrySelect && shapes.map((s,i)=>s.id && <path key={i} data-country-id={s.id} d={s.d} fill="none" stroke="transparent" vectorEffect="non-scaling-stroke" strokeWidth="9" strokeLinejoin="round" pointerEvents="stroke" aria-hidden="true"/>)}
-      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),wrong=s.id!==null&&s.id===incorrectCountryId,c=s.id?countries.find(x=>x.id===s.id):undefined;return <g key={s.name+i}><path data-country-id={s.id??undefined} fill={(s.id!==null&&s.id===highlightCountry)?"#e9a15c":masteryLevels&&s.id?masteryColors[theme][masteryLevels.get(s.id)??0]:wrong?"#ffad99":hit?(theme==="light"?"#286345":"#b2d48e"):on?(theme==="light"?"#b8c6a5":"#2d5046"):(theme==="light"?"#dfdfcf":"#101f22")} stroke={(s.id!==null&&s.id===highlightCountry)?"#b75e36":s.id===focusRequest?.id?"#45b9d2":wrong?"#ffd0c3":on?(theme==="light"?"#5d795e":"#5e8580"):(theme==="light"?"#9db6b1":"#26383a")} strokeWidth={(s.id!==null&&s.id===highlightCountry)||s.id===focusRequest?.id?borderWeight*3:borderWeight} pointerEvents="fill" strokeLinejoin="round" opacity={on?1:.48} filter={wrong?"url(#country-miss-glow)":hit?"url(#country-glow)":undefined} className={"hover:brightness-125 "+(wrong?"animate-[country-miss_.75s_ease-out] transition-colors duration-300":hit?"animate-[country-reveal_.55s_ease-out] transition-colors duration-300":"transition-colors duration-300")} d={s.d}>{(hit || reveal) && c && <title>{language==="no"?c.norwegian:c.english}</title>}</path></g>})}
+      {shapes.map((s,i)=>{const on=s.id!==null&&active.has(s.id),hit=s.id!==null&&found.has(s.id),wrong=s.id!==null&&s.id===incorrectCountryId,c=s.id?countries.find(x=>x.id===s.id):undefined;return <g key={s.name+i}><path data-country-id={s.id??undefined} fill={(s.id!==null&&s.id===highlightCountry)?"#e9a15c":masteryLevels&&s.id?masteryColors[theme][masteryLevels.get(s.id)??0]:wrong?"#ffad99":hit?(theme==="light"?"#286345":"#b2d48e"):on?(theme==="light"?"#b8c6a5":"#2d5046"):(theme==="light"?"#dfdfcf":"#101f22")} stroke={(s.id!==null&&s.id===highlightCountry)?"#b75e36":s.id===focusRequest?.id?"#45b9d2":wrong?"#ffd0c3":on?(theme==="light"?"#5d795e":"#5e8580"):(theme==="light"?"#9db6b1":"#26383a")} strokeWidth={(s.id!==null&&s.id===highlightCountry)||s.id===focusRequest?.id?borderWeight*3:borderWeight} pointerEvents="fill" strokeLinejoin="round" opacity={visibleLevels?(matches(s.id)?1:.2):on?1:.48} filter={wrong?"url(#country-miss-glow)":hit?"url(#country-glow)":undefined} className={"hover:brightness-125 "+(wrong?"animate-[country-miss_.75s_ease-out] transition-colors duration-300":hit?"animate-[country-reveal_.55s_ease-out] transition-colors duration-300":"transition-colors duration-300")} d={s.d}>{(hit || reveal) && c && <title>{language==="no"?c.norwegian:c.english}</title>}</path></g>})}
       {markers.map(marker=>{
         const country=countries.find(country=>country.id===marker.id)!;
         const hit=found.has(marker.id),wrong=incorrectCountryId===marker.id;
         const color=marker.id===highlightCountry?"#d57b42":masteryLevels?masteryColors[theme][masteryLevels.get(marker.id)??0]:marker.id===focusRequest?.id?"#45b9d2":wrong?"#f78168":hit?(theme==="light"?"#28754b":"#b2d48e"):(theme==="light"?"#a1491a":"#ffc17a");
         const name=hit||reveal?(language==="no"?country.norwegian:country.english):(language==="no"?"Ikke funnet · lite land eller øy":"Not found · small country or island");
-        return <g key={marker.id}>
+        return <g key={marker.id} opacity={matches(marker.id)?1:.22}>
           <path d={"M"+marker.x+","+marker.y+"L"+marker.mx+","+marker.my} stroke={color} strokeWidth={unit} opacity=".7" pointerEvents="none"/>
           <circle data-country-id={marker.id} cx={marker.mx} cy={marker.my} r={markerRadius+2*unit} fill={theme==="light"?"#fffdf6":"#081416"} stroke="none" pointerEvents="all" aria-hidden="true"/>
           <circle data-country-id={marker.id} cx={marker.mx} cy={marker.my} r={markerRadius} fill={hit||wrong||masteryLevels||marker.id===highlightCountry?color:(theme==="light"?"#fffdf6":"#10262b")} stroke={color} strokeWidth={1.6*unit} pointerEvents="all" aria-hidden="true"><title>{name}</title></circle>

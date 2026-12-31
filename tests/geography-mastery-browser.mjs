@@ -41,11 +41,11 @@ try{
    await page.getByLabel("Ferdighet",{exact:true}).selectOption("locate");
    await page.getByLabel("Område",{exact:true}).selectOption("Oceania");
    await page.getByLabel("Søk etter land").fill("Fiji");
-   await page.getByLabel("Velg land fra listen").selectOption("fiji");
+   await page.getByLabel("Søk etter land").press("Enter");
    await page.getByRole("heading",{name:"Fiji"}).waitFor();
    assert.ok((await page.locator(".geo-detail").innerText()).includes("Tellende dager"));
    await page.getByLabel("Søk etter land").fill("");
-   await page.getByLabel("Velg land fra listen").selectOption("");
+   await page.getByRole("button",{name:"Til verdenskartet"}).click();
    await page.getByLabel("Område",{exact:true}).selectOption("World");
    await page.getByLabel("Ferdighet",{exact:true}).selectOption("recall");
    if(viewport.width===1440&&theme==="light"){
@@ -53,7 +53,7 @@ try{
     await page.getByLabel("Område",{exact:true}).selectOption("Europe");
     await shot(page,"continent");
     await page.getByLabel("Søk etter land").fill("Norge");
-    await page.getByLabel("Velg land fra listen").selectOption("norway");
+    await page.getByLabel("Søk etter land").press("Enter");
     await shot(page,"country");
    }
    if(viewport.width===390&&theme==="light")await shot(page,"mobile");

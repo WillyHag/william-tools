@@ -20,7 +20,7 @@ jobs:
           npx tsc --noEmit
           npm run lint
       - name: Geografi og Numerix
-        run: node --test tests/geography-history.test.mjs tests/geography-mastery.test.mjs tests/geography-profile.test.mjs tests/quiz.test.mjs tests/quiz-history.test.mjs tests/numerix-engine.test.mjs tests/numerix-performance.test.mjs tests/numerix-rewards.test.mjs
+        run: node --test tests/geography-history.test.mjs tests/geography-mastery.test.mjs tests/geography-map-camera.test.mjs tests/geography-profile.test.mjs tests/quiz.test.mjs tests/quiz-history.test.mjs tests/numerix-engine.test.mjs tests/numerix-performance.test.mjs tests/numerix-rewards.test.mjs
       - name: Bygg
         run: npm run build
       - name: Nettlesertest i lokal forhåndsvisning
@@ -36,3 +36,4 @@ jobs:
           node tests/geography-platform-browser.mjs
           node tests/geography-navigation-browser.mjs
           node tests/geography-mastery-browser.mjs
+          node tests/geography-mastery-navigation-browser.mjs
