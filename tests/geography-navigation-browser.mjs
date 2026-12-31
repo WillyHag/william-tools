@@ -1,4 +1,5 @@
 import {setting} from "./profile-settings-helper.mjs";
+import {endGame,zoomMap} from "./mobile-game-test-helpers.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -23,7 +24,31 @@ try {
   await page.locator("#quiz-review-map svg[role=img]").waitFor();
   if(theme==="dark") await page.getByRole("button",{name:"Bytt til mørk modus"}).click();
   await page.getByRole("button",{name:/Start quizzen/}).click();
-  const input=page.getByRole("searchbox"), nav=page.getByRole("navigation",{name:"Kartutsnitt"}), map=page.locator("#quiz-review-map svg[role=img]");
+  const input=page.locator("#quiz-answer"), nav=page.getByRole("navigation",{name:"Kartutsnitt"}), map=page.locator("#quiz-review-map svg[role=img]");
+  if(width<600){
+   await input.pressSequentially("NorgeJapanCanada");
+   assert.equal(await nav.isVisible(),false);
+   assert.ok(await input.evaluate(e=>e===document.activeElement));
+   const timer=await page.getByRole("timer").innerText(), before=await map.getAttribute("viewBox");
+   await page.getByRole("button",{name:"Pause",exact:true}).click();
+   for(const [label,id] of names.slice(1)){
+    const group=countries.filter(c=>isInContinent(c,id));
+    const count=group.filter(c=>["norway","japan","canada"].includes(c.id)).length;
+    assert.equal(await page.locator(".geo-menu-counts div").filter({hasText:label}).locator("dd").innerText(),count+"/"+group.length);
+   }
+   await page.getByRole("button",{name:"Fortsett runden"}).click();
+   assert.ok(await input.evaluate(e=>e===document.activeElement));
+   await zoomMap(page);
+   assert.notEqual(await map.getAttribute("viewBox"),before);
+   await input.pressSequentially("NigerNigeriaUKUkraineGuineaGuinea-Bissau");
+   assert.equal(await page.locator(".hud strong").first().innerText(),"9");
+   const seconds=s=>s.split(":").map(Number).reduce((n,v)=>n*60+v,0);
+   assert.ok(seconds(await page.getByRole("timer").innerText())<=seconds(timer));
+   await endGame(page);
+   await context.close();
+   console.log(width,height,theme,"mobilnavigasjon bestått");
+   continue;
+  }
   await input.pressSequentially("NorgeJapanCanada");
   const found=new Set(["norway","japan","canada"]);
   const timer=await page.getByRole("timer").innerText();
@@ -64,7 +89,7 @@ try {
    await page.locator("#quiz-review-map svg[role=img]").waitFor();
    if(theme==="dark") await page.getByRole("button",{name:"Bytt til mørk modus"}).click();
    await page.getByRole("button",{name:/Start quizzen/}).click();
-   await page.getByRole("searchbox").pressSequentially("NorgeJapanCanada");
+   await page.locator("#quiz-answer").pressSequentially("NorgeJapanCanada");
    if(theme==="light") await page.screenshot({path:shots+"/after-"+width+".png"});
   }
   if(width===1280&&theme==="light") {

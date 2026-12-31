@@ -1,3 +1,4 @@
+import {endGame} from "./mobile-game-test-helpers.mjs";
 import {setting} from "./profile-settings-helper.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
@@ -165,8 +166,8 @@ try{
  await p.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Land for land",exact:true}).click();
  await p.getByRole("link",{name:/Spill Land for land/}).click();
  await p.getByRole("button",{name:/Start quizzen/}).click();
- await p.getByRole("searchbox").pressSequentially("Norge");
- await p.getByRole("button",{name:"Avslutt runden"}).click();
+ await p.locator("#quiz-answer").pressSequentially("Norge");
+ await endGame(p);
  assert.equal(await p.evaluate(key=>localStorage.getItem(key),MASTERY_KEY),null);
  await p.getByRole("link",{name:"Se statistikk"}).click();
  await p.getByRole("heading",{name:"Mestring",exact:true}).waitFor();
@@ -193,8 +194,8 @@ try{
  assert.equal(await p.evaluate(()=>localStorage.getItem("unrelated-test-sentinel")),"keep");
  await p.getByRole("link",{name:/Spill Land for land/}).click();
  await p.getByRole("button",{name:/Start quizzen/}).click();
- await p.getByRole("searchbox").pressSequentially("Norge");
- await p.getByRole("button",{name:"Avslutt runden"}).click();
+ await p.locator("#quiz-answer").pressSequentially("Norge");
+ await endGame(p);
  assert.equal(await p.evaluate(key=>localStorage.getItem(key),MASTERY_KEY),null);
  await p.getByRole("link",{name:"Se statistikk"}).click();
  await p.getByRole("heading",{name:"Mestring",exact:true}).waitFor();
@@ -203,9 +204,9 @@ try{
  await p.waitForFunction(key=>!!localStorage.getItem(key),MASTERY_KEY);
  await p.goto(base);
  await p.getByRole("button",{name:/Start quizzen/}).click();
- await p.getByRole("searchbox").pressSequentially("Norge");
+ await p.locator("#quiz-answer").pressSequentially("Norge");
  await p.waitForFunction(()=>document.querySelector(".hud strong")?.textContent?.trim()==="1");
- await p.getByRole("button",{name:"Avslutt runden"}).click();
+ await endGame(p);
  await p.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||"{}").countries?.norway?.recall?.n===1,MASTERY_KEY);
  await local.close();
  console.log("Øving, kartplassering, profil og separat lagring bestått");

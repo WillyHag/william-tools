@@ -1,3 +1,4 @@
+import {endGame} from "./mobile-game-test-helpers.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -50,8 +51,8 @@ try {
     await page.getByRole("button", { name: "Bytt til lys modus" }).click();
     async function play() {
       await page.getByRole("button", { name: /Start quizzen|Én runde til/ }).click();
-      await page.getByRole("searchbox").pressSequentially("Norge");
-      await page.getByRole("button", { name: "Avslutt runden" }).click();
+      await page.locator("#quiz-answer").pressSequentially("Norge");
+      await endGame(page);
       await page.getByText("Sett navnet ditt på kartet.").waitFor();
     }
     await play();
@@ -84,7 +85,7 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem("william-min-okonomi-v1")), "synthetic-finance-sentinel");
     await page.getByRole("button", { name: "Dagens utfordring" }).click();
     await page.getByRole("button", { name: "Start quizzen" }).click();
-    await page.getByRole("searchbox").waitFor();
+    await page.locator("#quiz-answer").waitFor();
     assert.ok(submissions.some(x => x.action === "daily-start"));
     assert.deepEqual(external, []);
     await context.close();
