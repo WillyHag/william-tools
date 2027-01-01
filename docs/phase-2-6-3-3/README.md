@@ -1,22 +1,11 @@
-# Fase 2.6.3.3 · Safari-sammenligning
+# Fase 2.6.3.4 · Endelig Safari-felt
 
-## Observasjoner
+Grunnleggerens fysiske test av de integrerte variantene viste ingen kontaktlinje og korrekt Kuwait-forslag for A–D. A og B hadde riktig typografi. A er beholdt med vanlig tekstfelt og uten dokumentisolasjon. Den midlertidige tastaturtesten, variantparameteren og iframe-løsningen er fjernet.
 
-I lokal Chromium med mobilvisning hadde både Land for land og Verdensquiz ett inputfelt og ingen skjemaer under aktiv spilling. Feltet hadde id `game-entry`, etiketten «Svar i geografispillet», plassholderen «Skriv svar», ingen name og vanlig tekst med stavekontroll. Diagnostikken hadde samme relevante attributter, men synlig etikett, en enkel div under section og ingen automatisk fokus. Spillfeltet hadde en lengre kjede gjennom HUD, spillbrett og plattform, en skjermleseretikett, en knapp for tømming og React-styrt verdi. Spillet fokuserer feltet ved start og fortsettelse.
+## Sammenligning
 
-Disse forskjellene gir mulige forklaringer. Den konkrete klassifiseringen i Safari kan ikke fastslås med Chromium eller WebKit-testing alene.
+Før endringen i 392ffc6 lå mobilfeltet i et skjema med `name="quiz-answer"`, id `quiz-answer`, etiketten «Skriv et land» og plassholderen «Norge / Norway». I 392ffc6 ble skjemaet fjernet på mobil, navnet utelatt og id, etikett og plassholder gjort nøytrale. Feltet beholdt teksttastatur, stavekontroll og autocorrect. Variant A i 74e447e brukte samme felt og samme omgivende DOM som 392ffc6. Parameteren valgte variant og inngikk i React-nøkkelen, men A hadde ingen egen synlig struktur eller feltattributter. Den ordinære ruten bruker nå A uten parameter.
 
-## Varianter
+Skjemakontekst og feltsignaler kan påvirke Safari. Testene fastslår ikke hvorfor kontaktlinjen forsvant ved den siste fysiske testen. Nettleserens egne innstillinger og tilstand kan også spille inn. En ny fysisk kontroll av de ordinære rutene gjenstår.
 
-- A · Gjeldende integrerte tekstfelt.
-- B · Integrert søkefelt med ellers samme etikett og skrivehjelp.
-- C · Tekstfelt i eget dokument via en iframe og React-portal. Feltet har ingen skjematilknytning. Spillhendelser og fokus kobles til samme spilllogikk.
-- D · Søkefelt i samme isolerte dokument som C. Sammenligningen med B og C skiller dokumentkontekst fra felttype.
-
-Alle bruker samme spillflate. C og D har egen dokumentkontekst, men beholder styrt React-verdi og fokus ved spillstart. Det avviker fra den frittstående diagnostikken. Varianten kan derfor fortsatt gi en annen Safari-opplevelse. Ingen variant er fysisk bekreftet i spillet.
-
-## Bruk
-
-Åpne hver lenke på samme iPhone, start en runde og skriv `kuqait`. Noter kontaktlinjen og ordforlaget. Kontroller erstatning, rask skriving, kartbevegelser, pause og fortsettelse. Bruk samme tastaturinnstillinger gjennom sammenligningen.
-
-Parameteren `inputTest` gjelder bare mobil i forhåndsvisning og lokal utvikling. Produksjon velger A uansett parameter. Desktop beholder eksisterende felt.
+Automatiske regresjonstester dekker feltattributter, fokus, overlappende landnavn, duplikater, syntetisk teksterstatning, pause og fjerning av diagnostikkruten. Eksisterende tester dekker kartbevegelser og mobiloppsett.

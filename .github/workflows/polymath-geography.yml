@@ -23,8 +23,6 @@ jobs:
         run: node --test tests/geography-history.test.mjs tests/geography-mastery.test.mjs tests/geography-map-camera.test.mjs tests/geography-mobile-map.test.mjs tests/geography-profile.test.mjs tests/quiz.test.mjs tests/quiz-history.test.mjs tests/numerix-engine.test.mjs tests/numerix-performance.test.mjs tests/numerix-rewards.test.mjs tests/progression-balance.test.mjs tests/daily-sharing.test.mjs
       - name: Bygg
         run: npm run build
-      - name: Forhåndsvisningssperre for feltvarianter
-        run: node --test tests/geography-input-variants.test.mjs
       - name: Nettlesertest i lokal forhåndsvisning
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" --no-save --no-package-lock --ignore-scripts playwright@1.55.0 axe-core@4.11.0
@@ -39,9 +37,8 @@ jobs:
           node tests/progression-browser.mjs
           node tests/geography-platform-browser.mjs
           node tests/geography-navigation-browser.mjs
+          node tests/geography-game-input-browser.mjs
           AXE_PATH="$RUNNER_TEMP/qa/node_modules/axe-core/axe.min.js" node tests/geography-mobile-browser.mjs
-          node tests/geography-keyboard-diagnostic-browser.mjs
-          node tests/geography-input-variants-browser.mjs
           node tests/geography-mastery-browser.mjs
           node tests/geography-mastery-navigation-browser.mjs
           node tests/daily-sharing-browser.cjs
@@ -53,4 +50,4 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3181/spill > /dev/null
           TEST_ORIGIN=http://localhost:3181 BROWSER_ENGINE=webkit PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" node tests/geography-mobile-browser.mjs
-          TEST_ORIGIN=http://localhost:3181 BROWSER_ENGINE=webkit PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" node tests/geography-input-variants-browser.mjs
+          TEST_ORIGIN=http://localhost:3181 BROWSER_ENGINE=webkit PLAYWRIGHT_PATH="$RUNNER_TEMP/qa/node_modules/playwright" node tests/geography-game-input-browser.mjs

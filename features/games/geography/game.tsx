@@ -10,9 +10,8 @@ import { useGeographyMastery } from "./mastery-context";
 import {streakAt} from "../progression/daily-history";
 import {ShareResult} from "../sharing/share-dialog";
 import {gameLevel,geoFromRound,type Outcome} from "../progression/balance";
-import type {InputVariant} from "./input-variants";
 
-export default function GeographyGame({daily,inputVariant="a"}:{daily:boolean;inputVariant?:InputVariant}) {
+export default function GeographyGame({daily}:{daily:boolean}) {
   const publicBeta=useContext(PublicBeta);
   const {theme,progression,award,setDailyAttempt,day}=usePlatform();
   const {record,rounds}=useGeographyHistory();
@@ -31,7 +30,7 @@ export default function GeographyGame({daily,inputVariant="a"}:{daily:boolean;in
     </nav>
     <div className="gp-game-level"><span>Land for land · nivå {level.level}</span>
       <progress value={progression.xp["land-for-land"]-level.from} max={level.to-level.from} aria-label="Spillnivå"/></div>
-    <WorldQuiz integrated inputVariant={inputVariant} platformTheme={theme} platformStreak={streakAt(progression.dailyHistory,day).current} onDailyStart={day=>setDailyAttempt("land-for-land",day,"progress")} onRound={r=>{
+    <WorldQuiz integrated platformTheme={theme} platformStreak={streakAt(progression.dailyHistory,day).current} onDailyStart={day=>setDailyAttempt("land-for-land",day,"progress")} onRound={r=>{
       if(r.scope==="Daily"&&r.state==="abandoned")setDailyAttempt("land-for-land",r.startedAt.slice(0,10),"interrupted");
       record(r);mastery.recordRound(r);
       const o=award({type:"geo",round:geoFromRound(r)});

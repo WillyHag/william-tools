@@ -12,9 +12,11 @@ På den rendrerte mobilflaten fant vi ett synlig inputfelt i et skjema. Feltet h
 
 [Apple](https://developer.apple.com/documentation/safari-developer-tools/autofill) beskriver flere signaler fra skjema, etiketter og felttyper og opplyser at Safari ignorerer `autocomplete="off"` til fordel for brukerens AutoFill-innstillinger. [WebKits HTML-kode](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/html/Autofill.cpp) tolker standardens autocomplete-verdier. Koden fastslår ikke hvorfor Safaris egen kontaktlinje vises på denne iPhonen. Etikett, plassholder, skjemakontekst og feltnavn kan påvirke nettleserens vurdering. Det er ingen dokumentert nettsideinnstilling som garanterer at kontaktlinjen skjules. Native skriveforslag beholdes i spillfeltet.
 
-## Tastaturtest
+## Tastaturtest (historikk)
 
-Den midlertidige ruten `/spill/land-for-land/tastaturtest` er tilgjengelig i forhåndsvisning og lokal utvikling. Produksjonssperren gjelder også når offentlig beta er aktiv. Én variant vises om gangen.
+Den midlertidige ruten og testene ble fjernet i fase 2.6.3.4.
+
+Den midlertidige ruten `/spill/land-for-land/tastaturtest` var tilgjengelig i forhåndsvisning og lokal utvikling. Én variant ble vist om gangen.
 
 - A gjengir dagens feltattributter og skjemakontekst.
 - B bruker tekstfelt uten skjema med samme feltnavn og etikett.
@@ -23,7 +25,7 @@ Den midlertidige ruten `/spill/land-for-land/tastaturtest` er tilgjengelig i for
 
 Testfeltet har ingen lagring, analyse eller innsending av tekst. Skjemainnsending stoppes også med en rutespesifikk `form-action 'none'`-policy. Testen bruker nettleserens feltverdi direkte. Den inneholder ingen kontaktdata eller skjulte felt.
 
-## Test på fysisk iPhone
+## Tidligere testprosedyre på fysisk iPhone
 
 1. Åpne tastaturtesten i Safari fra Vercel Preview. Bruk samme tastatur og språk som i spillrunden.
 2. Prøv A til D hver for seg. Skriv `kuqait`, noter om «Autofyll kontakt» vises og om «kuwait» foreslås. Trykk på forslaget og kontroller at teksten erstattes.
