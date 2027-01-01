@@ -215,7 +215,7 @@ export default function GamePlatform({ children, initialDay }: { children: React
           </button>
         </div>
       </div></header>
-      <div className="gp-content">{ready&&progression.loaded?children:<p role="status">Laster spillflaten …</p>}</div>
+      <div className="gp-content" aria-busy={!ready || !progression.loaded}>{children}</div>
       {progression.notice&&<p className="gp-note" role="status">{progression.notice}</p>}
       {celebration&&<ProgressionCelebration outcome={celebration} onDismiss={dismissCelebration}/>}
       <footer className="gp-footer"><span>{brand.name} · {brand.tagline}</span>
