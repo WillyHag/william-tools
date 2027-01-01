@@ -4,6 +4,7 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent, SetStateAction } from
 import { countries, isInContinent, type Country } from "../lib/countries";
 import {countryCamera,type MapView,type Projection} from "./map-camera";
 import {countryDisplayName,type CountryNameDisplay} from "../lib/country-display";
+import {compactFrame,resizeFrame,type MobileMapCommand} from "./mobile-map";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 type Geo={type:string;arcs:unknown;properties?:{name?:string}};
 type Topo={arcs:number[][][];transform:{scale:[number,number];translate:[number,number]};objects:{countries:{geometries:Geo[]}}};
@@ -115,7 +116,7 @@ const masteryColors={
 export type MapStatus = "loading" | "ready" | "error";
 export type CameraRequest={sequence:number;type:"country";id:string}|{sequence:number;type:"previous"}|
   {sequence:number;type:"scope"}|{sequence:number;type:"continent"}|{sequence:number;type:"world"};
-export default function WorldMap({status, onStatus, activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId,onNavigate,masteryLevels,highlightCountry,hideLegend=false,cameraRequest,onCameraHistoryChange,onCameraRestored,visibleLevels,visibleCountryIds,nameDisplay}:{status:MapStatus;onStatus:(status:MapStatus)=>void;activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null;onNavigate?:(scope:string,pointer:boolean)=>void;masteryLevels?:ReadonlyMap<string,number>;highlightCountry?:string|null;hideLegend?:boolean;cameraRequest?:CameraRequest|null;onCameraHistoryChange?:(available:boolean)=>void;onCameraRestored?:(id:string|null)=>void;visibleLevels?:ReadonlySet<number>;visibleCountryIds?:ReadonlySet<string>;nameDisplay?:CountryNameDisplay}) {
+export default function WorldMap({status, onStatus, activeCountries,found,language,scope,theme="dark",reveal=false,focusRequest,onCountrySelect,incorrectCountryId,onNavigate,masteryLevels,highlightCountry,hideLegend=false,cameraRequest,onCameraHistoryChange,onCameraRestored,visibleLevels,visibleCountryIds,nameDisplay,compact=false,mobileCommand}:{status:MapStatus;onStatus:(status:MapStatus)=>void;activeCountries:Country[];found:Set<string>;language:"no"|"en";scope:string;focusRequest?:{id:string;sequence:number}|null;reveal?:boolean;theme?:"dark"|"light";onCountrySelect?:(countryId:string|null)=>void;incorrectCountryId?:string|null;onNavigate?:(scope:string,pointer:boolean)=>void;masteryLevels?:ReadonlyMap<string,number>;highlightCountry?:string|null;hideLegend?:boolean;cameraRequest?:CameraRequest|null;onCameraHistoryChange?:(available:boolean)=>void;onCameraRestored?:(id:string|null)=>void;visibleLevels?:ReadonlySet<number>;visibleCountryIds?:ReadonlySet<string>;nameDisplay?:CountryNameDisplay;compact?:boolean;mobileCommand?:{type:MobileMapCommand;sequence:number}|null}) {
   const mapCountryName=(c:Country)=>countryDisplayName(c,nameDisplay??(language==="no"?"no":"en"));
   const [projections,setProjections]=useState<{world:Shape[];pacific:Shape[]}>({world:[],pacific:[]});
   const [projectionOverride,setProjectionOverride]=useState<{scope:string;projection:Projection}|null>(null);
@@ -124,8 +125,26 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
   const minX=projection==="pacific"?500:0, maxX=minX+1000;
   const [attempt, setAttempt] = useState(0);
   const portrait = useSyncExternalStore(subscribePortrait, portraitSnapshot, serverPortrait);
-  const baseView=(portrait && portraitViews[scope]) || continentViews[scope] || continentViews.World;
+  const [aspect,setAspect]=useState<number|null>(null);
+  const scopeFrame=(portrait && portraitViews[scope]) || continentViews[scope] || continentViews.World;
+  const baseView=useMemo(()=>
+    compact&&aspect?compactFrame(scopeFrame,aspect,scope==="World",scope==="Oceania"?500:0):scopeFrame
+  ,[scopeFrame,scope,compact,aspect]);
   const [viewState,setViewState]=useState(()=>({baseView,view:baseView}));
+  const previousScope=useRef(scope);
+  const previousAspect=useRef(aspect);
+  useLayoutEffect(()=>{
+    const sameScope=previousScope.current===scope;
+    const resized=previousAspect.current!==null&&aspect!==previousAspect.current;
+    previousScope.current=scope;
+    previousAspect.current=aspect;
+    setViewState(previous=>{
+      if(previous.baseView===baseView)return previous;
+      return {baseView,view:compact&&sameScope&&resized
+        ?resizeFrame(previous.view,baseView,scope==="Oceania"?500:0)
+        :baseView};
+    });
+  },[baseView,compact,scope,aspect]);
   const view=viewState.baseView===baseView?viewState.view:baseView;
   const currentView=useRef(view);
   useLayoutEffect(()=>{currentView.current=view;},[view]);
@@ -283,20 +302,21 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
   }, [attempt, onStatus]);
 
   const zoomBy=useCallback(function zoomBy(factor:number,focusX?:number,focusY?:number,coalesce=false) {
-    const limit=cameraRequest?Math.min(1000,500*baseView.width/baseView.height):baseView.width;
+    const limit=compact?1000:cameraRequest?Math.min(1000,500*baseView.width/baseView.height):baseView.width;
     if(Math.max(MIN_MAP_WIDTH,Math.min(limit,currentView.current.width*factor))!==currentView.current.width)rememberCamera(coalesce);
     setView(current=>{
       const width=Math.max(MIN_MAP_WIDTH,Math.min(limit,current.width*factor));
-      const height=width*baseView.height/baseView.width;
+      const height=Math.min(500,width*baseView.height/baseView.width);
       const pointX=focusX??current.x+current.width/2;
       const pointY=focusY??current.y+current.height/2;
       const x=pointX-((pointX-current.x)/current.width)*width;
       const y=pointY-((pointY-current.y)/current.height)*height;
       return {x:Math.max(minX,Math.min(maxX-width,x)),y:Math.max(0,Math.min(500-height,y)),width,height};
     });
-  },[baseView,setView,minX,maxX,cameraRequest,rememberCamera]);
+  },[baseView,setView,minX,maxX,cameraRequest,rememberCamera,compact]);
   function beginPan(event:PointerEvent<SVGSVGElement>) {
     if(event.pointerType==="mouse" && event.button!==0)return;
+    if(compact)event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
     if(pointers.current.size===1){
@@ -327,12 +347,18 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       const origin=pinchOrigin.current;
       const centerX=(a.x+b.x)/2, centerY=(a.y+b.y)/2;
       const distance=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
-      const width=Math.max(MIN_MAP_WIDTH,Math.min(baseView.width,origin.width*origin.distance/distance));
-      const height=width*baseView.height/baseView.width;
-      const focusX=origin.x+(origin.centerX-rect.left)/rect.width*origin.width;
-      const focusY=origin.y+(origin.centerY-rect.top)/rect.height*origin.height;
-      const x=focusX-(centerX-rect.left)/rect.width*width;
-      const y=focusY-(centerY-rect.top)/rect.height*height;
+      const width=Math.max(MIN_MAP_WIDTH,Math.min(compact?1000:baseView.width,origin.width*origin.distance/distance));
+      const height=Math.min(500,width*baseView.height/baseView.width);
+      const oldUnit=Math.max(origin.width/rect.width,origin.height/rect.height);
+      const newUnit=Math.max(width/rect.width,height/rect.height);
+      const focusX=compact?origin.x+((origin.centerX-rect.left- (rect.width-origin.width/oldUnit)/2)*oldUnit)
+        :origin.x+(origin.centerX-rect.left)/rect.width*origin.width;
+      const focusY=compact?origin.y+((origin.centerY-rect.top- (rect.height-origin.height/oldUnit)/2)*oldUnit)
+        :origin.y+(origin.centerY-rect.top)/rect.height*origin.height;
+      const x=compact?focusX-(centerX-rect.left-(rect.width-width/newUnit)/2)*newUnit
+        :focusX-(centerX-rect.left)/rect.width*width;
+      const y=compact?focusY-(centerY-rect.top-(rect.height-height/newUnit)/2)*newUnit
+        :focusY-(centerY-rect.top)/rect.height*height;
       setView({x:Math.max(minX,Math.min(maxX-width,x)),y:Math.max(0,Math.min(500-height,y)),width,height});
       return;
     }
@@ -342,8 +368,9 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       rememberCamera();gestureMoved.current=true;
     }
     if(!gestureMoved.current)return;
-    const dx=(event.clientX-origin.pointerX)/rect.width*origin.width;
-    const dy=(event.clientY-origin.pointerY)/rect.height*origin.height;
+    const units=compact?Math.max(origin.width/rect.width,origin.height/rect.height):null;
+    const dx=units===null?(event.clientX-origin.pointerX)/rect.width*origin.width:(event.clientX-origin.pointerX)*units;
+    const dy=units===null?(event.clientY-origin.pointerY)/rect.height*origin.height:(event.clientY-origin.pointerY)*units;
     setView(current=>({...current,x:Math.max(minX,Math.min(maxX-current.width,origin.x-dx)),y:Math.max(0,Math.min(500-current.height,origin.y-dy))}));
   }
   function endPan(event:PointerEvent<SVGSVGElement>,cancelled=false) {
@@ -391,10 +418,33 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
   useEffect(()=>{
     const svg=svgRef.current;
     if(!svg)return;
-    const observer=new ResizeObserver(entries=>setMapWidth(entries[0].contentRect.width || 800));
+    const observer=new ResizeObserver(entries=>{
+      const {width,height}=entries[0].contentRect;
+      if(width)setMapWidth(width);
+      if(compact&&width&&height)setAspect(Math.round(width/height*1000)/1000);
+    });
     observer.observe(svg);
     return ()=>observer.disconnect();
-  },[]);
+  },[compact]);
+  const handledCommand=useRef(0);
+  useEffect(()=>{
+    if(!compact||!mobileCommand||handledCommand.current===mobileCommand.sequence)return;
+    const frame=requestAnimationFrame(()=>{
+      handledCommand.current=mobileCommand.sequence;
+      if(mobileCommand.type==="zoom-in"||mobileCommand.type==="zoom-out"){
+        zoomBy(mobileCommand.type==="zoom-in"?.8:1.25);
+        return;
+      }
+      setView(current=>{
+        const dx=current.width*.25,dy=current.height*.25;
+        return {...current,x:Math.max(minX,Math.min(maxX-current.width,current.x+
+          (mobileCommand.type==="east"?dx:mobileCommand.type==="west"?-dx:0))),
+          y:Math.max(0,Math.min(500-current.height,current.y+
+            (mobileCommand.type==="south"?dy:mobileCommand.type==="north"?-dy:0)))};
+      });
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[compact,mobileCommand,zoomBy,setView,minX,maxX]);
   const anchors=useMemo(()=>{
     // Measure the projected polygons, including every island of an archipelago.
     const anchors=new Map<string,{id:string;area:number;x:number;y:number;largest:number}>();
@@ -461,9 +511,9 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
     (!visibleLevels||visibleLevels.has(masteryLevels?.get(id)??0))&&(!visibleCountryIds||visibleCountryIds.has(id));
   function resetMap(){
     if(cameraRequest)rememberCamera();
-    stopAnimation();setProjectionOverride(null);setViewState({baseView,view:baseView});
+    stopAnimation();setProjectionOverride(null);setViewState({baseView,view:compact?scopeFrame:baseView});
   }
-  return <div className="mt-2 overflow-hidden border border-rule bg-panel sm:mt-5">
+  return <div className={"world-map mt-2 overflow-hidden border border-rule bg-panel sm:mt-5"+(compact?" geo-compact-map":"")}>
     <div className="map-controls">
     {onNavigate && <nav className="geo-quick-nav" aria-label="Kartutsnitt">
       {["World","Europe","Asia","Africa","North America","South America","Oceania"].map(id=>{
@@ -489,6 +539,12 @@ export default function WorldMap({status, onStatus, activeCountries,found,langua
       </div>
     </div>
     </div>
+    {compact&&<button type="button" className="geo-map-reset" onMouseDown={e=>e.preventDefault()} onClick={resetMap}
+      aria-label={"Nullstill kart til "+scopeLabel} title={"Nullstill kart til "+scopeLabel}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/>
+      </svg>
+    </button>}
     <svg viewBox={view.x+" "+view.y+" "+view.width+" "+view.height} role="img" aria-label={language==="no"?"Verdenskart som kan zoomes og flyttes":"World map that can be zoomed and panned"} onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={(event)=>endPan(event,true)} ref={svgRef} onDoubleClick={doubleClickZoom} className="block h-auto w-full select-none touch-none cursor-default">
       <defs><linearGradient id="map-atmosphere" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor={theme==="light"?"#e1ede5":"#142f29"}/><stop offset="100%" stopColor={theme==="light"?"#faf5e7":"#071113"}/></linearGradient><filter id="country-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation={view.width*.0022} result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="country-miss-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation={view.width*.0028} result="blur"/><feFlood floodColor="#ffad99" floodOpacity=".85" result="tint"/><feComposite in="tint" in2="blur" operator="in" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke={theme==="light"?"#52716a":"#a7c1a4"} strokeOpacity={theme==="light"?".12":".06"}/></pattern></defs>
       <rect x={minX} width={maxX-minX} height="500" fill="url(#map-atmosphere)"/><rect x={minX} width={maxX-minX} height="500" fill="url(#atlas-grid)"/><path d={`M${minX} 250H${maxX}M500 0V500`} stroke={theme==="light"?"#71917f":"#b2d48e"} strokeOpacity=".14" strokeDasharray="3 8"/>

@@ -1,3 +1,4 @@
+import {restartGame} from "./mobile-game-test-helpers.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
@@ -20,7 +21,7 @@ try {
     await page.goto(origin + "/verdensquiz");
     if (mobile) await page.getByRole("button", { name: "English" }).click();
     await page.getByRole("button", { name: /Start quizzen/ }).click();
-    const field = page.getByRole("searchbox");
+    const field = page.locator(":is(#quiz-answer,#game-entry)");
     const count = async () => Number(await page.locator(".hud strong").first().innerText());
     const type = async value => {
       if (mobile) {
@@ -59,7 +60,7 @@ try {
     await field.press("ControlOrMeta+A");
     await type("Canada");
     assert.equal(await count(), 13);
-    await page.getByRole("button", { name: "Start på nytt" }).click();
+    await restartGame(page);
     await type("UK");
     assert.equal(await count(), 1);
     await type("UK");
@@ -79,7 +80,7 @@ try {
     await field.press("Enter");
     assert.equal(await field.inputValue(), "");
     assert.match(await page.getByRole("status").last().innerText(), /allerede|already/);
-    await page.getByRole("button", { name: "Start på nytt" }).click();
+    await restartGame(page);
     await type("Niger");
     assert.equal(await count(), 1);
     console.log((mobile ? "Mobile" : "Desktop") + ": instant, overlapping, duplicate and sequential input passed");

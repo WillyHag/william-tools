@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { mapPoint } from "./map-pointer.mjs";
+import { endGame } from "./mobile-game-test-helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -30,7 +32,7 @@ async function fresh(width, height) {
     return route.fulfill({ json: { entries } });
   });
   await page.route("**/countries-50m.json", route => route.fulfill({
-    path: require.resolve("world-atlas/countries-50m.json"),
+    path: fileURLToPath(new URL("../public/atlas/countries-50m.json", import.meta.url)),
     contentType: "application/json", headers: { "access-control-allow-origin": "*" },
   }));
   return page;
@@ -95,11 +97,11 @@ async function views(width, height) {
   await capture(page, 6);
   await page.getByRole("switch", { name: "Husk resultatene mine" }).click();
   await button(page, /Start quizzen/).click();
-  const answer = page.getByRole("searchbox");
+  const answer = page.locator(":is(#quiz-answer,#game-entry)");
   for (const country of ["Japan", "Norge", "Canada", "Brasil", "Australia"]) await answer.fill(country);
   await page.locator(".hud strong").first().filter({ hasText: /^5$/ }).waitFor();
   await capture(page, 7);
-  await button(page, "Avslutt runden").click();
+  await endGame(page);
   await page.locator(".round-summary").waitFor();
   const missed = button(page, /vis på kartet/).filter({ hasText: "Sverige" }).first();
   const colors = await missed.evaluate(el => {
@@ -197,7 +199,7 @@ async function interactions() {
   await scan(page, "dark-game");
   await page.reload();
   await button(page,/Bytt til lys/).waitFor();
-  const map = page.locator("#quiz-review-map svg").first();
+  const map = page.locator("#quiz-review-map svg[role=img]").first();
   const view = () => map.getAttribute("viewBox");
   await page.locator("path[data-country-id]").first().waitFor({ state: "attached" });
   const initial = await view();
@@ -215,13 +217,14 @@ async function interactions() {
   assert.equal(await view(), initial);
   await button(page,/Start quizzen/).click();
   await button(page,"Pause").click();
-  const paused = page.getByText(/Runden er pauset/);
+  await page.getByRole("heading",{name:"Runden er pauset"}).waitFor();
+  const paused = page.getByText(/Tid igjen ·/);
   const time = await paused.innerText();
   await page.waitForTimeout(1200);
   assert.equal(await paused.innerText(), time);
   await button(page,"Fortsett runden").click();
   await page.getByRole("timer").waitFor();
-  await button(page,"Avslutt runden").click();
+  await endGame(page);
 
   await button(page, /Finn landet på kartet/).click();
   await button(page, /Start quizzen/).click();
@@ -237,9 +240,9 @@ async function interactions() {
   const position = await mapPoint(map, wrong);
   assert.ok(position, "wrong country is visible");
   await page.mouse.click(position.x, position.y);
-  await page.getByText(/−2 sek · du valgte/).waitFor();
+  await page.getByRole("status").filter({hasText:/−2 sek · du valgte/}).waitFor();
   await button(page, "Hopp over").click();
-  await button(page, "Avslutt runden").click();
+  await endGame(page);
 
   // Discover today's countries from the same isolated game's review, without
   // duplicating the selection algorithm or submitting a leaderboard result.
@@ -247,16 +250,16 @@ async function interactions() {
   await button(page, "Dagens utfordring").click();
   await button(page, /Start quizzen/).click();
   await page.getByText(/Første forsøk/).waitFor();
-  await button(page, "Avslutt runden").click();
+  await endGame(page);
   const daily = button(page, /vis på kartet/);
   assert.equal(await daily.count(), 30);
   const country = await daily.first().innerText();
   await button(page, /Én runde til/).click();
   await page.getByText(/Første forsøk/).waitFor();
-  await page.getByRole("searchbox").fill(country);
-  if (await page.getByRole("searchbox").inputValue()) await page.getByRole("searchbox").press("Enter");
+  await page.locator(":is(#quiz-answer,#game-entry)").fill(country);
+  if (await page.locator(":is(#quiz-answer,#game-entry)").inputValue()) await page.locator(":is(#quiz-answer,#game-entry)").press("Enter");
   await page.locator(".hud strong").first().filter({hasText:/^1$/}).waitFor();
-  await button(page, "Avslutt runden").click();
+  await endGame(page);
   await page.locator(".challenge").filter({hasText:"1 dag på rad"}).waitFor();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("william-world-quiz-daily-streak-v1")).streak), 1);
   await page.goto(origin + "/verdensquiz/toppliste");

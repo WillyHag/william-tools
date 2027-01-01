@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { mapPoint } from "./map-pointer.mjs";
+import {zoomMap,resetMap} from "./mobile-game-test-helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
@@ -41,7 +42,8 @@ try {
       await page.getByRole("button", { name: "Hopp over" }).click();
     }
     assert.ok(skips < 197, "Oceania target reached");
-    const map = page.locator("#quiz-review-map svg").first();
+    const map = page.locator("#quiz-review-map svg[role=img]").first();
+    if(mobile)await resetMap(page);
     const initial = await map.getAttribute("viewBox");
     assert.equal(initial, mobile ? "775 205 355 215" : "750 210 400 200");
     await page.locator("#quiz-review-map").scrollIntoViewIfNeeded();
@@ -54,7 +56,7 @@ try {
       await map.scrollIntoViewIfNeeded();
       assert.ok(await mapPoint(map, country.id), country.english + " must be visible and selectable");
     }
-    await page.getByRole("button", { name: /Zoom inn på kartet/ }).click();
+    await zoomMap(page);
     const zoomed = await map.getAttribute("viewBox");
     assert.notEqual(zoomed, initial);
     await map.scrollIntoViewIfNeeded();
@@ -73,7 +75,7 @@ try {
       await page.mouse.up();
     }
     assert.notEqual(await map.getAttribute("viewBox"), zoomed, "manual pan");
-    await page.getByRole("button", { name: /Nullstill til/ }).click();
+    await resetMap(page);
     assert.equal(await map.getAttribute("viewBox"), initial);
     const target = await page.locator(".hud [aria-live] strong").innerText();
     const id = oceanian.find(country => country.norwegian === target)?.id;

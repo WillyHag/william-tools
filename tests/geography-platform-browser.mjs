@@ -1,3 +1,4 @@
+import {endGame,zoomMap} from "./mobile-game-test-helpers.mjs";
 import {setting} from "./profile-settings-helper.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
@@ -31,7 +32,7 @@ try {
    await page.getByRole("navigation",{name:"Profilfaner"}).getByRole("link",{name:"Land for land",exact:true}).click();
    await page.getByRole("link",{name:"Spill Land for land"}).click();
    await page.getByRole("button",{name:/Start quizzen/}).click();
-   const input=page.getByRole("searchbox");
+   const input=page.locator(":is(#quiz-answer,#game-entry)");
    const count=async()=>Number(await page.locator(".hud strong").first().innerText());
    const type=async s=>input.pressSequentially(s);
    for(const [name,n] of [["UK",1],["Ukraine",2],["Niger",3],["Nigeria",4],["Guinea",5],["Guinea-Bissau",6],["Norge",7],["Japan",8]]) {
@@ -42,7 +43,7 @@ try {
    await type("UK");assert.equal(await input.inputValue(),"");
    assert.match(await page.locator(".hud [role=status]").last().innerText(),/allerede/);
    await input.press("Enter");assert.equal(await count(),8);
-   await page.getByRole("button",{name:"Avslutt runden"}).click();
+   await endGame(page);
    await page.getByText("Avsluttet runde",{exact:false}).first().waitFor();
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("polymath-geography-history-v1")).rounds.length),1);
    await page.getByRole("link",{name:"Se statistikk"}).click();
@@ -54,13 +55,13 @@ try {
    await page.getByRole("button",{name:/Start quizzen/}).click();
    await page.locator("#quiz-review-map svg").first().waitFor();
    await page.screenshot({path:`${screenshots}/map-light-1440.png`,fullPage:true});
-   await page.getByRole("button",{name:/Zoom inn på kartet/}).click();
+   await zoomMap(page);
    await page.getByRole("button",{name:"Hopp over"}).click();
-   await page.getByRole("button",{name:"Avslutt runden"}).click();
+   await endGame(page);
    await page.getByRole("button",{name:/Øv på land du bommet på eller hoppet over/}).click();
    await page.getByRole("button",{name:/Start quizzen/}).click();
-   await page.getByRole("searchbox").waitFor();
-   await page.getByRole("button",{name:"Avslutt runden"}).click();
+   await page.locator(":is(#quiz-answer,#game-entry)").waitFor();
+   await endGame(page);
    await page.getByRole("link",{name:"← Arkade"}).click();
    await page.waitForURL("**/spill/arkade");
    await page.locator('a[href="/spill/land-for-land?modus=dagens"]').click();
@@ -71,7 +72,7 @@ try {
    const dailyStart=page.waitForResponse(r=>r.url().includes("/api/leaderboard") && r.request().method()==="POST");
    await page.getByRole("button",{name:/Start quizzen/}).click();
    await dailyStart;
-   await page.getByRole("button",{name:"Avslutt runden"}).click();
+   await endGame(page);
    assert.equal(posts.length,1);
    assert.equal(posts[0].action,"daily-start","Bare eksisterende kontroll for dagens forsøk");
    await page.getByRole("link",{name:"Min statistikk"}).click();
@@ -89,11 +90,11 @@ try {
   const page=await touch.newPage();
   await page.goto(origin+"/spill/land-for-land");
   await page.getByRole("button",{name:/Start quizzen/}).click();
-  const input=page.getByRole("searchbox");
+  const input=page.locator(":is(#quiz-answer,#game-entry)");
   await input.pressSequentially("Norge");
   assert.ok(await input.evaluate(e=>e===document.activeElement));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await page.getByRole("button",{name:"Avslutt runden"}).click();
+  await endGame(page);
   await touch.close();
  }
  const privateContext=await browser.newContext({viewport:{width:390,height:844}});
@@ -108,8 +109,8 @@ try {
  await privatePage.goto(origin+"/spill/land-for-land");
  await privatePage.getByRole("link",{name:"Innstillinger for Land for land"}).waitFor();
  await privatePage.getByRole("button",{name:/Start quizzen/}).click();
- await privatePage.getByRole("searchbox").pressSequentially("Norge");
- await privatePage.getByRole("button",{name:"Avslutt runden"}).click();
+ await privatePage.locator(":is(#quiz-answer,#game-entry)").pressSequentially("Norge");
+ await endGame(privatePage);
  assert.equal(await privatePage.evaluate(()=>localStorage.getItem("polymath-geography-history-v1")),null);
  await privatePage.getByRole("link",{name:"Se statistikk"}).click();
  assert.ok((await privatePage.locator("#land-for-land-statistikk").innerText()).includes("1/197"));

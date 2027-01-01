@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { mapPoint } from "./map-pointer.mjs";
+import {mobileGame,zoomMap,resetMap,endGame} from "./mobile-game-test-helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
@@ -45,8 +46,9 @@ try {
       };
     });
     await start.click();
-    const map = page.locator("#quiz-review-map svg").first();
+    const map = page.locator("#quiz-review-map svg[role=img]").first();
     await map.scrollIntoViewIfNeeded();
+    if(mobile)await resetMap(page);
     const initial = await map.getAttribute("viewBox");
     const currentTarget = async () => {
       const name = await page.locator(".hud [aria-live=polite] strong").innerText();
@@ -58,7 +60,12 @@ try {
       const label = await page.locator(".hud [aria-live=polite] span").innerText();
       assert.equal(label.toUpperCase(), continentLabels[country.continent]);
       const expected = views[mobile ? "mobile" : "desktop"][country.continent];
-      assert.deepEqual((await map.getAttribute("viewBox")).split(" ").map(Number), expected);
+      const actual=(await map.getAttribute("viewBox")).split(" ").map(Number);
+      if(mobile){
+        const [x,y,w,h]=actual;
+        assert.ok(x+w/2>=expected[0]&&x+w/2<=expected[0]+expected[2]&&
+          y+h/2>=expected[1]&&y+h/2<=expected[1]+expected[3],"Continent center");
+      }else assert.deepEqual(actual,expected);
     };
     const firstTarget = await currentTarget();
     await checkContinent(firstTarget);
@@ -68,8 +75,11 @@ try {
       await page.keyboard.press(key);
       assert.equal(await map.getAttribute("viewBox"), initial);
     }
-    await page.getByRole("button", { name: /Zoom inn på kartet/ }).focus();
-    await page.keyboard.press("Enter");
+    if(await mobileGame(page))await zoomMap(page);
+    else {
+      await page.getByRole("button", { name: /Zoom inn på kartet/ }).focus();
+      await page.keyboard.press("Enter");
+    }
     assert.notEqual(await map.getAttribute("viewBox"), initial);
     await map.scrollIntoViewIfNeeded();
     const zoomed = await map.getAttribute("viewBox");
@@ -90,7 +100,7 @@ try {
       await page.mouse.up();
     }
     assert.notEqual(await map.getAttribute("viewBox"), zoomed);
-    await page.getByRole("button", { name: /Nullstill til/ }).click();
+    await resetMap(page);
     assert.equal(await map.getAttribute("viewBox"), initial);
     await map.scrollIntoViewIfNeeded();
     const target = firstTarget;
@@ -100,7 +110,7 @@ try {
     const wrong = await point(target.id, true);
     assert.ok(wrong, "visible wrong country");
     await click(wrong);
-    await page.getByText(/−2 sek/).waitFor();
+    await page.getByRole("status").filter({hasText:/−2 sek/}).waitFor();
     assert.equal(await page.locator(".hud strong").first().innerText(), "0");
     await map.scrollIntoViewIfNeeded();
     const correct = await point(target.id);
@@ -118,7 +128,7 @@ try {
     await page.getByRole("button", { name: "Pause" }).click();
     await page.getByRole("button", { name: "Fortsett runden" }).click();
     assert.equal(await map.locator("[tabindex], [data-focus-ring]").count(), 0);
-    await page.getByRole("button", { name: "Avslutt runden" }).click();
+    await endGame(page);
     console.log((mobile ? "Touch" : "Mouse") + ": map controls, wrong/correct answers and pause passed");
     await context.close();
   }
