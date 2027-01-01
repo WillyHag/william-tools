@@ -9,7 +9,7 @@ const guides = {
     text: "Spill samler daglige utfordringer og klassiske runder med tall og geografi. Du kan begynne uten innlogging. Velg et spill, eller gå til Arkade for å se alle spillene.",
   },
   "/spill/arkade": {
-    heading: "Slik bruker du Arkade",
+    heading: "Velg spill og spillmodus",
     text: "Velg Numerix for tallpuslespill eller Land for land for geografi. Klassiske runder kan spilles flere ganger, og begge spill har en daglig utfordring.",
   },
   "/spill/numerix": {
@@ -37,8 +37,8 @@ export function SearchGuide({ path }: { path: PublicGamePath }) {
       <h2>{guide.heading}</h2>
       <div><p>{guide.text}</p>
         <nav aria-label="Flere spill og utfordringer" className="gp-actions">
-          {path !== "/spill/numerix" && <Link href="/spill/numerix" prefetch={false}>Spill Numerix →</Link>}
-          {path !== "/spill/land-for-land" && <Link href="/spill/land-for-land" prefetch={false}>Spill Land for land →</Link>}
+          {path !== "/spill/numerix" && path !== "/spill/arkade" && <Link href="/spill/numerix" prefetch={false}>Spill Numerix →</Link>}
+          {path !== "/spill/land-for-land" && path !== "/spill/arkade" && <Link href="/spill/land-for-land" prefetch={false}>Spill Land for land →</Link>}
           {path !== "/spill" && <Link href="/spill" prefetch={false}>Dagens utfordringer →</Link>}
           {path === "/spill" && <Link href="/spill/arkade" prefetch={false}>Åpne Arkade →</Link>}
         </nav>
